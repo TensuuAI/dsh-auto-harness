@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Auto harness",
-    "description": "记录会话快照、探针分支和逐条规则风险，并且不把这些检测写进主会话记录。"
+    "description": "自适应 Agent 运行时监督，通过会话分支探针检测指令遵循漂移，动态优化检测策略并主动干预风险。给马具加上自动刹车，让 Harness 逐步走向自动驾驶。From Harness to Autopilot."
   }
 }

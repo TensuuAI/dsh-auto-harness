@@ -1,17 +1,48 @@
 import type { ProbeRequest } from '../contracts/probe.ts'
 import type { ProbeResult } from '../contracts/runner.ts'
 import type { ProbeRunner } from '../probeRunner/runner.ts'
-import { resolveHarnessConfig, type HarnessConfig } from '../config.ts'
+import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfig } from '../config.ts'
+import { StatusBoard } from '../settings/status.ts'
+import { harnessForSurface, readSetting, surfaceOf, type SettingSource, type SurfaceMode } from '../settings/surface.ts'
 import { ObserveCapture, type ObserveCaptureOptions } from './capture.ts'
 import { HarnessRuntime, type HarnessNotice } from './runtime.ts'
 import type { ObserveHost } from './types.ts'
 
 export const name = 'dsh-auto-harness-observe'
 
+interface StatusResponse {
+  writeHead(code: number, headers?: Record<string, string>): void
+  end(body?: string): void
+}
+
+interface WebServerLike {
+  register(route: {
+    kind: 'exact'
+    path: string
+    auth: 'required'
+    handler: (req: { method?: string }, res: StatusResponse) => void
+  }): () => void
+}
+
+interface SettingsLike {
+  configure(presentation: { auto: boolean }, owner: unknown): () => void
+}
+
+interface CordisHost extends ObserveHost {
+  fiber?: { ctx?: { fiber?: unknown } }
+  inject?: (deps: readonly string[], callback: (ctx: CordisHost) => void) => unknown
+  effect?: (execute: () => (() => void)) => unknown
+  webServer?: WebServerLike
+  settings?: SettingsLike
+}
+
 export interface ObservePluginConfig {
   runId?: string
   now?: () => string
   harness?: HarnessConfig
+  enabled?: SettingSource<boolean>
+  mode?: SettingSource<SurfaceMode>
+  contextTokenInterval?: SettingSource<number>
   cooldownMs?: number
   sample?: () => number
   clock?: () => number
@@ -19,15 +50,25 @@ export interface ObservePluginConfig {
   reminderWindowMs?: number
   onNotice?: (notice: HarnessNotice) => void
   tracePath?: string
+  status?: StatusBoard
 }
 
-function pluginHarness(config: ObservePluginConfig): HarnessConfig {
-  if (config.harness !== undefined) return config.harness
+function legacyHarness(): HarnessConfig {
   return resolveHarnessConfig({
     enabled: true,
     inspectorModel: { provider: 'unset', model: 'unset' },
     runningMode: 'observe',
     adaptiveLearning: true,
+  })
+}
+
+function currentHarness(config: ObservePluginConfig): HarnessConfig {
+  if (config.harness !== undefined) return config.harness
+  if (config.mode === undefined) return legacyHarness()
+  return harnessForSurface({
+    enabled: readSetting(config.enabled, true),
+    mode: readSetting(config.mode, 'observe'),
+    contextTokenInterval: readSetting(config.contextTokenInterval, DEFAULT_CONTEXT_TOKEN_INTERVAL),
   })
 }
 
@@ -49,18 +90,21 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     ...config.now === undefined ? {} : { now: config.now },
   }
   const capture = new ObserveCapture(options)
+  const status = config.status ?? new StatusBoard()
   const runtimeOptions = {
     capture,
-    config: pluginHarness(config),
+    config: () => currentHarness(config),
     cooldownMs: config.cooldownMs ?? 60_000,
     sample: config.sample ?? (() => 0.99),
     clock: config.clock ?? (() => Date.now()),
     maxReminders: config.maxReminders ?? 3,
     reminderWindowMs: config.reminderWindowMs ?? 600_000,
+    status,
     ...config.onNotice === undefined ? {} : { onNotice: config.onNotice },
   }
   const traced = tracePath(config)
   const runtime = new HarnessRuntime(traced === undefined ? runtimeOptions : { ...runtimeOptions, tracePath: traced })
+  mountStatus(ctx, status, () => surfaceOf(currentHarness(config)))
   ctx.on('llm/stream', (request, next) => {
     const start = capture.telemetry().length
     const snapshot = capture.recordRequest(request)
@@ -70,6 +114,43 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     capture.recordEvent(session, event)
   })
   return capture
+}
+
+const STATUS_PATH = '/dsh-auto-harness/status'
+
+function mountStatus(
+  ctx: ObserveHost,
+  status: StatusBoard,
+  settings: () => { enabled: boolean, mode: string, contextTokenInterval: number },
+): void {
+  const host = ctx as CordisHost
+  if (typeof host.inject !== 'function') return
+  host.inject(['webServer'], (scope) => {
+    const server = scope.webServer
+    if (server === undefined || typeof scope.effect !== 'function') return
+    scope.effect(() => server.register({
+      kind: 'exact',
+      path: STATUS_PATH,
+      auth: 'required',
+      handler: (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+          res.end('{"error":"method"}')
+          return
+        }
+        const body = JSON.stringify(status.snapshot(settings()))
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(req.method === 'HEAD' ? undefined : body)
+      },
+    }))
+  })
+  const fiber = host.fiber
+  if (fiber === undefined) return
+  host.inject(['settings'], (scope) => {
+    const settingsService = scope.settings
+    if (settingsService === undefined || typeof scope.effect !== 'function') return
+    scope.effect(() => settingsService.configure({ auto: false }, fiber))
+  })
 }
 
 /** V0.1 observe probes replay the captured snapshot. Fork is not this path. */

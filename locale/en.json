@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Auto harness",
-    "description": "Records session snapshots, probe branches, and per-rule risk without writing those checks into the primary transcript."
+    "description": "Adaptive agent runtime supervision. Session-branch probes detect instruction-following drift, the detection policy adapts, and risk draws an active intervention. Automatic brakes on the harness, so Harness can move toward autopilot. From Harness to Autopilot."
   }
 }

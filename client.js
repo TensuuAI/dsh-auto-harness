@@ -1,0 +1,209 @@
+/** Settings and status page for the auto harness bundle. */
+window.__ModuleLoader__.load({
+  id: 'dsh-auto-harness',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+    const NS = 'dshAutoHarness'
+
+    return {
+      inject: ['slots', 'locale', 'remote'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(NS, {
+          zh: {
+            title: '自动马具',
+            lead: '切换观察、警告或干预，并查看最近的检测、探针结论和规则风险。这些记录不会写入主会话。',
+            enabled: '启用检测',
+            mode: '模式',
+            observe: '观察',
+            warn: '警告',
+            intervene: '干预',
+            interval: '上下文间隔（前缀字节）',
+            save: '保存',
+            saving: '正在保存',
+            saved: '已保存',
+            saveFailed: '没有保存',
+            ticks: '最近检测',
+            probes: '探针结论',
+            rules: '规则风险',
+            empty: '还没有记录',
+            session: '会话',
+            action: '动作',
+            fire: '触发',
+            kind: '类型',
+            rule: '规则',
+            status: '状态',
+            tier: '等级',
+            pass: '通过',
+            fail: '未通过',
+            yes: '是',
+            no: '否',
+            unavailable: '状态暂时不可用',
+          },
+          en: {
+            title: 'Auto harness',
+            lead: 'Switch observe, warn, or intervene, and review recent checks, probe verdicts, and rule risk. These records stay out of the primary session.',
+            enabled: 'Enable checks',
+            mode: 'Mode',
+            observe: 'Observe',
+            warn: 'Warn',
+            intervene: 'Intervene',
+            interval: 'Context interval (prefix bytes)',
+            save: 'Save',
+            saving: 'Saving',
+            saved: 'Saved',
+            saveFailed: 'Not saved',
+            ticks: 'Recent checks',
+            probes: 'Probe verdicts',
+            rules: 'Rule risk',
+            empty: 'Nothing recorded yet',
+            session: 'Session',
+            action: 'Action',
+            fire: 'Fire',
+            kind: 'Kind',
+            rule: 'Rule',
+            status: 'Status',
+            tier: 'Tier',
+            pass: 'Pass',
+            fail: 'Fail',
+            yes: 'Yes',
+            no: 'No',
+            unavailable: 'Status is unavailable',
+          },
+        }))
+        const t = ctx.locale.bind(NS)
+        ctx.slots.inject('settings.section', () => ctx.slots.register({
+          name: 'settings.section',
+          id: 'dsh-auto-harness',
+          order: 40,
+          locale: NS,
+          label: () => t('title'),
+        }, function HarnessSettingsPage() {
+          const [status, setStatus] = React.useState(null)
+          const [error, setError] = React.useState(false)
+          const [draft, setDraft] = React.useState(null)
+          const [saveState, setSaveState] = React.useState('idle')
+
+          const load = React.useCallback(() => {
+            fetch('/dsh-auto-harness/status', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+              .then((response) => {
+                if (!response.ok) throw new Error('status')
+                return response.json()
+              })
+              .then((body) => {
+                setStatus(body)
+                setError(false)
+                setDraft((current) => current ?? {
+                  enabled: body.settings.enabled === true,
+                  mode: body.settings.mode === 'warn' || body.settings.mode === 'intervene' ? body.settings.mode : 'observe',
+                  contextTokenInterval: Number(body.settings.contextTokenInterval) || 65536,
+                })
+              })
+              .catch(() => { setError(true) })
+          }, [])
+
+          React.useEffect(() => {
+            load()
+            const timer = setInterval(load, 3000)
+            return () => { clearInterval(timer) }
+          }, [load])
+
+          const save = () => {
+            if (draft === null) return
+            setSaveState('saving')
+            const interval = Math.max(1, Math.floor(Number(draft.contextTokenInterval) || 1))
+            ctx.remote.settings.describe().then((described) => {
+              const view = described?.ok === true ? described.value : described
+              const row = (view?.namespaces ?? []).find((item) => item.ns === 'dsh-auto-harness')
+              return ctx.remote.settings.mutate('dsh-auto-harness', [
+                { op: 'set', path: ['enabled'], value: draft.enabled === true },
+                { op: 'set', path: ['mode'], value: draft.mode },
+                { op: 'set', path: ['contextTokenInterval'], value: interval },
+              ], row?.revision)
+            }).then((result) => {
+              if (result?.ok === false) throw new Error('mutate')
+              setSaveState('saved')
+              setDraft(null)
+              load()
+            }).catch(() => { setSaveState('failed') })
+          }
+
+          const settings = draft ?? status?.settings
+          const mode = settings?.mode === 'warn' || settings?.mode === 'intervene' ? settings.mode : 'observe'
+          return h('section', { 'aria-label': t('title'), style: { display: 'grid', gap: '16px', maxWidth: '880px' } },
+            h('div', null,
+              h('h2', { style: { margin: '0 0 8px' } }, t('title')),
+              h('p', { style: { margin: 0 } }, t('lead'))),
+            error ? h('p', { role: 'status' }, t('unavailable')) : null,
+            settings === undefined ? null : h('form', {
+              'aria-label': t('title'),
+              onSubmit: (event) => { event.preventDefault(); save() },
+              style: { display: 'grid', gap: '12px' },
+            },
+            h('label', null,
+              h('input', {
+                type: 'checkbox',
+                checked: settings.enabled === true,
+                onChange: (event) => setDraft({ ...settings, mode, enabled: event.target.checked }),
+              }),
+              ' ',
+              t('enabled')),
+            h('fieldset', { style: { border: '1px solid var(--border, #ccc)', padding: '12px' } },
+              h('legend', null, t('mode')),
+              ...['observe', 'warn', 'intervene'].map((value) => h('label', { key: value, style: { marginRight: '16px' } },
+                h('input', {
+                  type: 'radio',
+                  name: 'harness-mode',
+                  checked: mode === value,
+                  onChange: () => setDraft({ ...settings, mode: value, enabled: settings.enabled === true }),
+                }),
+                ' ',
+                t(value)))),
+            h('label', null, t('interval'),
+              h('input', {
+                type: 'number',
+                min: 1,
+                step: 1,
+                value: settings.contextTokenInterval,
+                onChange: (event) => setDraft({
+                  ...settings,
+                  mode,
+                  enabled: settings.enabled === true,
+                  contextTokenInterval: event.target.value,
+                }),
+                style: { display: 'block', marginTop: '4px', width: '160px' },
+              })),
+            h('div', null,
+              h('button', { type: 'submit' }, saveState === 'saving' ? t('saving') : t('save')),
+              saveState === 'saved' ? h('span', { role: 'status' }, ` ${t('saved')}`) : null,
+              saveState === 'failed' ? h('span', { role: 'status' }, ` ${t('saveFailed')}`) : null)),
+            h('div', null,
+              h('h3', { style: { margin: '0 0 8px' } }, t('ticks')),
+              table(h, t, ['session', 'action', 'fire', 'kind', 'rule'], (status?.ticks ?? []).map((tick) => [
+                tick.sessionId, tick.action, tick.fire ? t('yes') : t('no'), tick.kind ?? '', tick.ruleId ?? '',
+              ]))),
+            h('div', null,
+              h('h3', { style: { margin: '0 0 8px' } }, t('probes')),
+              (status?.probes ?? []).length === 0
+                ? h('p', null, t('empty'))
+                : (status.probes ?? []).map((probe) => h('article', { key: `${probe.sessionId}:${probe.snapshotId}` },
+                  h('p', null, `${probe.task} · ${probe.sessionId}`),
+                  h('ul', null, probe.verdicts.map((verdict) => h('li', { key: verdict.ruleId },
+                    `${verdict.ruleId}: ${verdict.pass ? t('pass') : t('fail')}. ${verdict.reason}`)))))),
+            h('div', null,
+              h('h3', { style: { margin: '0 0 8px' } }, t('rules')),
+              table(h, t, ['rule', 'status', 'tier'], (status?.rules ?? []).map((rule) => [
+                rule.ruleId, rule.status, rule.tier,
+              ]))))
+        }))
+      },
+    }
+  },
+})
+
+function table(h, t, columns, rows) {
+  if (rows.length === 0) return h('p', null, t('empty'))
+  return h('table', null,
+    h('thead', null, h('tr', null, columns.map((column) => h('th', { key: column, scope: 'col' }, t(column))))),
+    h('tbody', null, rows.map((row, index) => h('tr', { key: index }, row.map((cell, cellIndex) => h('td', { key: cellIndex }, cell))))))
+}

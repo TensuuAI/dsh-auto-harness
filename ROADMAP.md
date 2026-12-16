@@ -41,7 +41,7 @@ Done from that list: token-interval, compaction, random, and manual triggers, wi
 
 The spec's adaptive harness is the model profile, history analysis, learned check points, sweet spots, random exploration, and strategy rollback.
 
-Done from that list: risk-ranked checks, a shorter interval after a fail, a high tier, or a compaction that stales a rule, and a near-budget stretch of token and random checks. `src/intervention` adds observe, warn, and a targeted reminder. The reminder is not written into the primary transcript. Cooldown and a per-rule cap guard it. The profile store, sweet-spot search, and strategy rollback are not built. A model suggestion must not change a hard safety policy by itself.
+Done from that list: risk-ranked checks, a shorter interval after a fail, a high tier, or a compaction that stales a rule, and a near-budget stretch of token and random checks. `src/intervention` adds observe, warn, and a targeted reminder. The reminder is not written into the primary transcript. Cooldown and a per-rule cap guard it. The DSH Web settings page switches those modes and shows recent checks, probe verdicts, and rule risk. The profile store, sweet-spot search, and strategy rollback are not built. A model suggestion must not change a hard safety policy by itself.
 
 ## V0.3 — autobrake
 

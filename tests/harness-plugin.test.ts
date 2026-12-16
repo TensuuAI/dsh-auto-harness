@@ -60,6 +60,9 @@ describe('harness plugin', () => {
     assert.equal(intervention?.type, 'intervention')
     assert.equal(intervention?.type === 'intervention' && intervention.mutatedPrimary, false)
     assert.equal(intervention?.type === 'intervention' && intervention.action, 'warn')
+    const probe = capture.telemetry().find((row) => row.type === 'probe')
+    assert.equal(probe?.type === 'probe' && probe.task, 'hard-rules')
+    assert.equal(capture.telemetry().some((row) => row.type === 'rule_verdict' && row.ruleId === 'no-auto-git-commit' && row.pass === false), true)
   })
 
   it('records a reminder in assist mode and does not append it to the session', async () => {

@@ -143,6 +143,7 @@ export {
   type VerdictRisk,
   type VerdictStatus,
 } from './inspector/index.ts'
+export { Config } from './settings/schema.ts'
 export { apply, name as pluginName } from './observe/plugin.ts'
 export {
   ADAPTIVE_REASONS,
