@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshAutoHarness'
 
     return {
-      inject: ['slots', 'locale', 'remote'],
+      inject: ['slots', 'locale', 'remote', 'remote.settings'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, {
           zh: {
