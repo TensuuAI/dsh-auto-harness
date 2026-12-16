@@ -1,6 +1,6 @@
 # Roadmap
 
-Design source: the V0.2 spec. Status below is this repository on `cursor/phase1-contract-scaffold-7ddb`, audited against DSH `0.3.0-rc.2` (`5cbf6b8d`). Local commits only. `tests/dsh-runtime` now boots that DSH profile with a local `LlmRuntime` adapter.
+Design source: the V0.2 spec. Status below is this repository on `cursor/phase1-contract-scaffold-7ddb`, audited against DSH `0.3.0-rc.2` (`5cbf6b8d`). `tests/dsh-runtime` boots that DSH profile with a local `LlmRuntime` adapter. `npm run test:cache-bench` measures a live DeepSeek prefix.
 
 The product can move toward automatic braking later. The first research target is narrower: can a probe predict a real violation at low cost, and does an adaptive schedule beat a fixed one.
 
@@ -15,18 +15,19 @@ The product can move toward automatic braking later. The first research target i
 | User config, six prompt templates, isolated inspector create call, metadata guard, probe bank, structured verdicts | In `src/config.ts`, `src/templates`, `src/inspector` |
 | Design, research plan, this roadmap | `docs/DESIGN.md`, `research/RESEARCH_PLAN.md`, `ROADMAP.md` |
 | Custom `AGENTS.md` loader | Not built, and not planned |
-| Live DSH headless profile, local `LlmRuntime` adapter, real fork child | `npm run test:dsh-runtime`. Prefix extends; full hash does not. Provider cache-hit tokens are still unmeasured |
+| Live DSH headless profile, local `LlmRuntime` adapter, real fork child | `npm run test:dsh-runtime`. Prefix extends; full hash does not |
+| Live DeepSeek prefix-cache measurement | `npm run test:cache-bench`. Account route, `deepseek-flash`. Fork cache read 1920 of 2143 prompt tokens |
 
 ## P0 — technical validation
 
-The headless profile boots with `dsh-base` mounted. `tests/dsh-runtime` covers the first five checks against a local adapter. Provider cache-hit tokens are still open.
+The headless profile boots with `dsh-base` mounted. `tests/dsh-runtime` covers the first five checks against a local adapter. `npm run test:cache-bench` records provider usage for one parent turn and one seeded fork.
 
 - Open an inspector with `ctx.agents.create({ sessionId, meta: { cwd }, agentOptions })` and confirm the log has no primary events and `isSeeded` is false. Confirmed.
 - Confirm Model B is the route when the fresh log has no `model/selection`. Confirmed (`inspector-model-b`).
 - Confirm `@deepseek-ai/dsh-agent-instructions` injects the workspace chain on that session's first `agent/pre-step`, and that this repo still has no file walker. Confirmed.
 - Capture a primary `llm/stream` and diff a disposable fork child. Record drift. Do not treat the fork as input-equal. Confirmed. The live child extended the prefix by two messages and the full hashes differed.
 - Confirm capture-only leaves no `tool/call` on the parent. Confirmed. `probe_tool` did not run.
-- Record cache-hit tokens for the replay path and for a prefix-extending fork. Not measured.
+- Record cache-hit tokens for a parent turn and a seeded fork. Measured on `deepseek-account` / `deepseek-flash`: parent input 1991, cache read 0, output 2, 632 ms; fork input 223, cache read 1920, cache write 0, output 2, 1434 ms. Fork cache-hit rate `1920 / 2143`. The snapshot check did not call that fork a prefix extension: `systemPrompt` and `tools` differed. Snapshot Replay cache tokens are still unmeasured.
 
 ## V0.1 — monitoring harness
 

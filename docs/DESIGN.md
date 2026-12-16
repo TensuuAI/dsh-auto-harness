@@ -142,4 +142,4 @@ Defaults: disabled, `observe`, `standard`, adaptive learning off, exploration ra
 
 ## What this tree does not do yet
 
-The scheduler, model profile store, sweet-spot optimizer, intervention actuator, and UI are not implemented. `tests/dsh-runtime` boots the shipped headless profile and opens the inspector with `ctx.agents.create`. A provider cache-hit token count is still unmeasured. The live fork measurement is prefix fidelity, recorded by `verifyPrefixFidelity`.
+The scheduler, model profile store, sweet-spot optimizer, intervention actuator, and UI are not implemented. `tests/dsh-runtime` boots the shipped headless profile and opens the inspector with `ctx.agents.create`. The local-adapter fork measurement is prefix fidelity, recorded by `verifyPrefixFidelity`. `npm run test:cache-bench` records a live DeepSeek usage row: on `deepseek-account` / `deepseek-flash` the seeded fork read 1920 cached tokens out of 2143 prompt tokens. That same fork's snapshot did not extend the parent prefix, because `systemPrompt` and `tools` differed.

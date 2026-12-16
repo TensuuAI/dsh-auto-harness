@@ -108,6 +108,8 @@ Strategy versions, snapshot ids, template ids, and verdicts are part of the reco
 
 ## What a result may not say
 
-A provider cache-hit token count is still unmeasured. The headless profile does boot on this VM. A disposable `ctx.agents.create` child, diffed with `verifyPrefixFidelity`, extended the parent prefix: model, system prompt, tool schemas, compaction, and the leading messages matched, and the full prefix hash did not, because the child request appended the completed turn and the probe. That is prefix extension, not input equality, and it is not a cache-hit rate.
+The headless profile does boot on this VM. A disposable `ctx.agents.create` child against the local adapter, diffed with `verifyPrefixFidelity`, extended the parent prefix: model, system prompt, tool schemas, compaction, and the leading messages matched, and the full prefix hash did not, because the child request appended the completed turn and the probe. That is prefix extension, not input equality, and it is not a cache-hit rate.
+
+One live DeepSeek run is recorded in `tests/cache-bench/last-run.jsonl`. Provider `deepseek-account`, model `deepseek-flash`, reasoning `off`. The parent turn reported input 1991, cache read 0, cache write 0, output 2, latency 632 ms. The seeded fork reported input 223, cache read 1920, cache write 0, output 2, latency 1434 ms. DSH sums those prompt counters, so the fork cache-hit rate is `1920 / (223 + 1920) = 1920 / 2143`. `verifyPrefixFidelity` on that pair did not accept the fork as a prefix extension: stored hashes matched, the model matched, and `systemPrompt` plus `tools` did not. Snapshot Replay still has no separate cache-token measurement.
 
 A working inspector session shows that native rule loading and isolation can be wired. It does not show that probes predict violations, that a sweet spot exists, or that adaptive checking beats a fixed schedule.

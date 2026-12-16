@@ -15,5 +15,5 @@
     "rootDir": "."
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["tests/dsh-runtime/**"]
+  "exclude": ["tests/dsh-runtime/**", "tests/cache-bench/**"]
 }
