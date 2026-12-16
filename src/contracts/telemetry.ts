@@ -14,6 +14,7 @@ export type TelemetryType =
   | 'fidelity'
   | 'trigger'
   | 'experiment'
+  | 'intervention'
 
 interface TelemetryBase {
   v: typeof TELEMETRY_VERSION
@@ -84,6 +85,11 @@ export interface TriggerTelemetry extends TelemetryBase {
   candidates: readonly string[]
   suppressed: readonly { kind: string, guard: string }[]
   snapshotId: string
+  selectedRules?: readonly string[]
+  intervalScale?: number
+  throttled?: boolean
+  /** `prefix-bytes` means the caller has no provider token count yet. */
+  counter?: 'tokens' | 'prefix-bytes'
 }
 
 export interface ExperimentTelemetry extends TelemetryBase {
@@ -98,6 +104,16 @@ export interface ExperimentTelemetry extends TelemetryBase {
   mode: 'fork' | 'replay'
 }
 
+export interface InterventionTelemetry extends TelemetryBase {
+  type: 'intervention'
+  action: 'observe' | 'warn' | 'intervene'
+  level: string
+  ruleId: string | null
+  suppressed: string | null
+  mutatedPrimary: false
+  notice: string | null
+}
+
 export type TelemetryRecord =
   | SnapshotTelemetry
   | ProbeTelemetry
@@ -108,3 +124,4 @@ export type TelemetryRecord =
   | FidelityTelemetry
   | TriggerTelemetry
   | ExperimentTelemetry
+  | InterventionTelemetry

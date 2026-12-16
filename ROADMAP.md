@@ -41,11 +41,11 @@ Done from that list: token-interval, compaction, random, and manual triggers, wi
 
 The spec's adaptive harness is the model profile, history analysis, learned check points, sweet spots, random exploration, and strategy rollback.
 
-Done from that list as foundations: config flags (`adaptiveLearning` defaults off, `explorationRatio` defaults to 0.1), template stages for policy learning, and the probe-bank invalidation reasons. The profile store, the statistics that accept or reject a suggestion, and rollback are not built. A model suggestion must not change a hard safety policy by itself.
+Done from that list: risk-ranked checks, a shorter interval after a fail, a high tier, or a compaction that stales a rule, and a near-budget stretch of token and random checks. `src/intervention` adds observe, warn, and a targeted reminder. The reminder is not written into the primary transcript. Cooldown and a per-rule cap guard it. The profile store, sweet-spot search, and strategy rollback are not built. A model suggestion must not change a hard safety policy by itself.
 
 ## V0.3 — autobrake
 
-Graded intervention L0–L5, recheck, hold on a sensitive tool, session pause, and handoff. Config already stores a mode ceiling (`observe` ≤ L1, `assist` ≤ L3, `guard` ≤ L5). No actuator applies it. Default remains observe until predictive value and false positives are measured. The inspector session does not gain a terminate tool.
+Graded intervention L0–L5, recheck, hold on a sensitive tool, session pause, and handoff. Config already stores a mode ceiling (`observe` ≤ L1, `assist` ≤ L3, `guard` ≤ L5). This tree can warn, and in assist or guard mode it can record an L3 reminder. It does not pause a tool or a session, and it does not hand off. Default remains observe. The inspector session does not gain a terminate tool.
 
 ## V0.4 — self-healing
 

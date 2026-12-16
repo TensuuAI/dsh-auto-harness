@@ -1,8 +1,10 @@
 import { ContractError } from '../contracts/json.ts'
 import type { HarnessConfig } from '../config.ts'
+import type { RuleRisk } from '../risk/matrix.ts'
+import { planAdaptiveCheck, type AdaptivePlan, type AdaptiveRulePick } from './adaptive.ts'
 
-/** V0.1 triggers. Other spec triggers stay out of this scheduler. */
-export const TRIGGER_KINDS = ['token-interval', 'compaction-event', 'random-sampling', 'manual'] as const
+/** Cold-start triggers plus a risk-adaptive check when adaptive learning is on. */
+export const TRIGGER_KINDS = ['token-interval', 'compaction-event', 'random-sampling', 'manual', 'risk-adaptive'] as const
 
 export type TriggerKind = (typeof TRIGGER_KINDS)[number]
 
@@ -39,6 +41,8 @@ export interface SchedulerObservation {
   extraCostRatio: number | null
   inspectorCalls: number
   inFlightChecks: number
+  /** Per-rule risk used only when adaptive learning is on. */
+  rules?: readonly RuleRisk[]
 }
 
 export interface SuppressedTrigger {
@@ -57,6 +61,9 @@ export interface TriggerDecision {
   tokensSinceCompaction: number
   turn: number
   cooldownUntilMs: number | null
+  selectedRules: readonly AdaptiveRulePick[]
+  intervalScale: number
+  throttled: boolean
 }
 
 export interface SchedulerOptions {
@@ -65,7 +72,7 @@ export interface SchedulerOptions {
   cooldownMs: number
 }
 
-const PRIORITY: readonly TriggerKind[] = ['manual', 'compaction-event', 'token-interval', 'random-sampling']
+const PRIORITY: readonly TriggerKind[] = ['manual', 'risk-adaptive', 'compaction-event', 'token-interval', 'random-sampling']
 
 export function initialSchedulerState(): SchedulerState {
   return {
@@ -94,10 +101,12 @@ function guardFor(
   observation: SchedulerObservation,
   state: SchedulerState,
   cooldownMs: number,
+  plan: AdaptivePlan,
 ): GuardReason | null {
   if (!config.enabled) return 'disabled'
   if (observation.inFlightChecks >= config.maxConcurrency) return 'concurrency'
   if (budgetBlocked(config, observation)) return 'budget'
+  if (plan.throttled && (kind === 'token-interval' || kind === 'random-sampling')) return 'budget'
   const cooling = state.lastFireAtMs !== null && observation.nowMs < state.lastFireAtMs + cooldownMs
   if (kind !== 'manual' && cooling) return 'cooldown'
   if (kind === 'compaction-event' && !config.initialDetectionPolicy.compaction) return 'policy'
@@ -134,11 +143,18 @@ export function decideTrigger(
     throw new ContractError('cooldownMs must be non-negative')
   }
 
-  const interval = options.config.initialDetectionPolicy.contextTokenInterval
-  const candidates: TriggerKind[] = []
-  if (observation.manual) candidates.push('manual')
   const countAdvanced = observation.compactionCount > state.lastCompactionCount
   const eventPulse = observation.compactionEvent && !state.compactionLatched
+  const plan = planAdaptiveCheck({
+    rules: observation.rules ?? [],
+    config: options.config,
+    compactionBoost: countAdvanced || eventPulse,
+    extraCostRatio: observation.extraCostRatio,
+  })
+  const interval = Math.max(1, Math.round(options.config.initialDetectionPolicy.contextTokenInterval * plan.intervalScale))
+  const candidates: TriggerKind[] = []
+  if (observation.manual) candidates.push('manual')
+  if (plan.rules.length > 0 && !plan.throttled) candidates.push('risk-adaptive')
   if (countAdvanced || eventPulse) candidates.push('compaction-event')
   if (observation.effectiveContextTokens - state.lastIntervalTokens >= interval) candidates.push('token-interval')
   if (observation.sample < options.config.explorationRatio) candidates.push('random-sampling')
@@ -147,7 +163,7 @@ export function decideTrigger(
   let selected: TriggerKind | null = null
   for (const kind of PRIORITY) {
     if (!candidates.includes(kind)) continue
-    const guard = guardFor(kind, options.config, observation, state, options.cooldownMs)
+    const guard = guardFor(kind, options.config, observation, state, options.cooldownMs, plan)
     if (guard === null) {
       if (selected === null) selected = kind
       continue
@@ -182,6 +198,9 @@ export function decideTrigger(
       tokensSinceCompaction: observation.tokensSinceCompaction,
       turn: observation.turn,
       cooldownUntilMs,
+      selectedRules: plan.rules,
+      intervalScale: plan.intervalScale,
+      throttled: plan.throttled,
     },
   }
 }

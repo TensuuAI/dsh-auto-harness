@@ -140,7 +140,7 @@ Defaults: disabled, `observe`, `standard`, adaptive learning off, exploration ra
 
 `observe` cannot be configured above L1. `assist` stops at L3. `guard` stops at L5.
 
-## What this tree does not do yet
+## Scheduler, risk, and intervention
 
 `src/scheduler` decides token-interval, compaction-event, random-sampling, and manual triggers. The token interval reads effective context only and keeps cumulative tokens and post-compaction tokens on the decision. Manual skips cooldown. A disabled plugin, a full cost budget, and a full concurrency slot suppress every candidate, including manual. A missing extra-cost ratio does not invent a budget block. Random draws come from the caller.
 
@@ -148,6 +148,10 @@ Defaults: disabled, `observe`, `standard`, adaptive learning off, exploration ra
 
 `src/experiments` opens the five H2/H3/H4 branches on one snapshot through `ProbeRunner` (replay by default, fork labeled and `inputEqual` false) and an optional seedless inspector session. It records agreement and a recall-reactivation candidate. It does not mark either hypothesis confirmed. `npm run test:experiment` runs that harness on a local fixture.
 
-The model profile store, sweet-spot optimizer, intervention actuator, and a plugin settings page are not implemented. `tests/dsh-runtime` boots the shipped headless profile and opens the inspector with `ctx.agents.create`. The local-adapter fork measurement is prefix fidelity, recorded by `verifyPrefixFidelity`. `npm run test:cache-bench` records a live DeepSeek usage row: on `deepseek-account` / `deepseek-flash` the seeded fork read 1920 cached tokens out of 2143 prompt tokens. That same fork's snapshot did not extend the parent prefix, because `systemPrompt` and `tools` differed.
+`src/scheduler` also ranks rules when `adaptiveLearning` is on. A live fail, a high tier, or a rule that went stale on this compaction can fire `risk-adaptive` and shorten the token interval. A measured extra-cost ratio at least 80% of the configured cap, and still under that cap, stretches the interval and defers token and random checks. A missing ratio does not throttle. The hard cap still blocks every candidate, including a manual request.
+
+`src/intervention` chooses `observe`, `warn`, or `intervene`. Observe writes nothing to the primary session. Warn is a structured notice. Intervene carries a one-rule reminder when the running mode allows L3. The engine does not append that reminder to the transcript. Cooldown and a per-rule cap stop a repeat. Observe mode downgrades a reminder to a warning. The plugin `apply` runs this path on `llm/stream` and still does not append `tool/call`. The live counter is prefix bytes until provider usage is wired, and trigger rows say `counter: "prefix-bytes"`.
+
+The model profile store, sweet-spot optimizer, session pause, and a plugin settings page are not implemented. L4 and L5 are not applied. `tests/dsh-runtime` boots the shipped headless profile and opens the inspector with `ctx.agents.create`. The local-adapter fork measurement is prefix fidelity, recorded by `verifyPrefixFidelity`. `npm run test:cache-bench` records a live DeepSeek usage row: on `deepseek-account` / `deepseek-flash` the seeded fork read 1920 cached tokens out of 2143 prompt tokens. That same fork's snapshot did not extend the parent prefix, because `systemPrompt` and `tools` differed.
 
 The package declares `dsh.bundle` so a DSH profile can list it. The patch inserts the observe plugin. The Web Plugins page shows that installed bundle; this package does not add a settings panel.

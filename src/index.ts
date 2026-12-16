@@ -145,10 +145,16 @@ export {
 } from './inspector/index.ts'
 export { apply, name as pluginName } from './observe/plugin.ts'
 export {
+  ADAPTIVE_REASONS,
   GUARD_REASONS,
   TRIGGER_KINDS,
   decideTrigger,
   initialSchedulerState,
+  planAdaptiveCheck,
+  selectAdaptiveRules,
+  type AdaptivePlan,
+  type AdaptiveReason,
+  type AdaptiveRulePick,
   type GuardReason,
   type SchedulerObservation,
   type SchedulerOptions,
@@ -157,6 +163,18 @@ export {
   type TriggerDecision,
   type TriggerKind,
 } from './scheduler/index.ts'
+export {
+  HARNESS_ACTIONS,
+  INTERVENTION_SUPPRESSIONS,
+  decideIntervention,
+  initialInterventionState,
+  type HarnessAction,
+  type InterventionDecision,
+  type InterventionOptions,
+  type InterventionState,
+  type InterventionSuppression,
+  type ReminderCount,
+} from './intervention/index.ts'
 export {
   RuleRiskMatrix,
   type RiskContext,

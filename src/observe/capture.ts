@@ -161,6 +161,16 @@ export class ObserveCapture {
     return forwardCaptureOnly(source, (call) => { this.recordInterceptedCall(call) })
   }
 
+  takeSeq(): number {
+    const seq = this.seq
+    this.seq += 1
+    return seq
+  }
+
+  appendRecord(record: TelemetryRecord): void {
+    this.push(record)
+  }
+
   private push(record: TelemetryRecord): void {
     this.records.push(record)
   }

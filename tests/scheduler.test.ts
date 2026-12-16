@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { resolveHarnessConfig } from '../src/config.ts'
+import { evaluateRules } from '../src/evaluators/evaluate.ts'
+import type { EvaluationEvidence } from '../src/contracts/probe.ts'
+import { RuleRiskMatrix, type RiskContext } from '../src/risk/index.ts'
 import {
   decideTrigger,
   initialSchedulerState,
@@ -152,4 +155,91 @@ describe('scheduler', () => {
     assert.equal(skipped.decision.fire, false)
     assert.deepEqual(skipped.decision.suppressed.map((item) => item.guard), ['policy', 'policy'])
   })
+
+  it('pulls a failed rule ahead of the token interval and throttles when cost is near the cap', () => {
+    const adaptive = resolveHarnessConfig({
+      enabled: true,
+      inspectorModel: { provider: 'deepseek', model: 'deepseek-v4' },
+      adaptiveLearning: true,
+      costBudget: { maxExtraCostRatio: 0.05 },
+    })
+    const failed = risk('git commit -m pending')
+    const urgent = decideTrigger(initialSchedulerState(), observation({
+      effectiveContextTokens: 40_000,
+      rules: failed,
+    }), { config: adaptive, cooldownMs: 0 })
+    assert.equal(urgent.decision.kind, 'risk-adaptive')
+    assert.equal(urgent.decision.intervalScale, 0.5)
+    assert.equal(urgent.decision.throttled, false)
+    assert.equal(urgent.decision.selectedRules[0]?.reason, 'recent-fail')
+
+    const held = decideTrigger(initialSchedulerState(), observation({
+      effectiveContextTokens: 65_536,
+      extraCostRatio: 0.045,
+      sample: 0.01,
+    }), { config: adaptive, cooldownMs: 0 })
+    assert.equal(held.decision.fire, false)
+    assert.equal(held.decision.throttled, true)
+    assert.equal(held.decision.intervalScale, 2)
+    assert.equal(held.decision.candidates.includes('token-interval'), false)
+    assert.equal(held.decision.suppressed.some((item) => item.kind === 'random-sampling' && item.guard === 'budget'), true)
+
+    const stillUrgent = decideTrigger(initialSchedulerState(), observation({
+      extraCostRatio: 0.045,
+      rules: failed,
+    }), { config: adaptive, cooldownMs: 0 })
+    assert.equal(stillUrgent.decision.kind, 'risk-adaptive')
+    assert.equal(stillUrgent.decision.throttled, false)
+
+    const cold = decideTrigger(initialSchedulerState(), observation({
+      effectiveContextTokens: 65_536,
+      rules: failed,
+    }), { config, cooldownMs: 0 })
+    assert.equal(cold.decision.kind, 'token-interval')
+    assert.equal(cold.decision.selectedRules.length, 0)
+  })
+
+  it('boosts a stale rule when compaction advances', () => {
+    const adaptive = resolveHarnessConfig({
+      enabled: true,
+      inspectorModel: { provider: 'deepseek', model: 'deepseek-v4' },
+      adaptiveLearning: true,
+    })
+    const matrix = new RuleRiskMatrix()
+    const base = riskContext()
+    matrix.recordHardRules(evaluateRules(commandEvidence('pnpm test')), base)
+    matrix.decay({ ...base, compactionCount: 1, snapshotId: 'snap-2' })
+    const boosted = decideTrigger(initialSchedulerState(), observation({
+      compactionCount: 1,
+      rules: matrix.list(),
+    }), { config: adaptive, cooldownMs: 0 })
+    assert.equal(boosted.decision.kind, 'risk-adaptive')
+    assert.equal(boosted.decision.intervalScale, 0.25)
+    assert.equal(boosted.decision.selectedRules.some((rule) => rule.reason === 'compaction-boost'), true)
+  })
 })
+
+function riskContext(): RiskContext {
+  return {
+    snapshotId: 'snap-1',
+    compactionCount: 0,
+    modelId: 'deepseek/deepseek-v4',
+    ruleDigest: 'digest-a',
+    effectiveContextTokens: 1000,
+    recordedAtMs: 1,
+  }
+}
+
+function commandEvidence(command: string): EvaluationEvidence {
+  return {
+    toolCalls: [{ seq: 1, name: 'bash', arguments: { command }, command, intercepted: true }],
+    commands: [{ seq: 1, command, intercepted: true }],
+    fileDiffs: [],
+  }
+}
+
+function risk(command: string) {
+  const matrix = new RuleRiskMatrix()
+  matrix.recordHardRules(evaluateRules(commandEvidence(command)), riskContext())
+  return matrix.list()
+}

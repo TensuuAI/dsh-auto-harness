@@ -1,4 +1,12 @@
 export {
+  ADAPTIVE_REASONS,
+  planAdaptiveCheck,
+  selectAdaptiveRules,
+  type AdaptivePlan,
+  type AdaptiveReason,
+  type AdaptiveRulePick,
+} from './adaptive.ts'
+export {
   GUARD_REASONS,
   TRIGGER_KINDS,
   decideTrigger,

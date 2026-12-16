@@ -31,7 +31,8 @@
     "test": "node --import tsx --test tests/**/*.test.ts",
     "test:dsh-runtime": "node --import tsx --test tests/dsh-runtime.integration.test.ts",
     "test:cache-bench": "node --import tsx tests/cache-bench.command.ts",
-    "test:experiment": "node --import tsx src/experiments/cli.ts"
+    "test:experiment": "node --import tsx src/experiments/cli.ts",
+    "test:live-smoke": "node --import tsx tests/experiments/live-smoke.command.ts"
   },
   "devDependencies": {
     "@types/node": "^22.19.3",
