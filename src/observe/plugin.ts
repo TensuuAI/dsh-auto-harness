@@ -124,7 +124,6 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
 
 function mountReminder(ctx: ObserveHost, text: () => string): void {
   const host = ctx as ObserveHost & {
-    effect?: (execute: () => () => void) => unknown
     systemPrompt?: {
       section(section: { name: string, order: number, interpolate: false, text: () => string }): () => void
     }
@@ -136,15 +135,12 @@ function mountReminder(ctx: ObserveHost, text: () => string): void {
     return
   }
   if (prompt === undefined) return
-  const section = prompt
-  const register = () => section.section({
+  prompt.section({
     name: 'dsh-auto-harness:reminder',
     order: 10_300,
     interpolate: false,
     text,
   })
-  if (host.effect !== undefined) host.effect(register)
-  else register()
 }
 
 const STATUS_PATH = '/dsh-auto-harness/status'
