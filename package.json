@@ -1,0 +1,23 @@
+{
+  "name": "dsh-auto-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phase 1 contracts for DeepSeek Harness observe-mode snapshots, probe runs, and deterministic hard-rule evaluation.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/**/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.3",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}
