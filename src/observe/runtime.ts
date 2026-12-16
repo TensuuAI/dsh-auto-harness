@@ -9,9 +9,10 @@ import { decideIntervention, initialInterventionState, type InterventionDecision
 import { RuleRiskMatrix } from '../risk/matrix.ts'
 import { decideTrigger, initialSchedulerState, type TriggerDecision } from '../scheduler/decide.ts'
 import { surfaceOf } from '../settings/surface.ts'
-import { StatusBoard, type StatusNote } from '../settings/status.ts'
+import { StatusBoard, type StatusNote, type StatusProbe } from '../settings/status.ts'
 import type { ObserveCapture } from './capture.ts'
-import type { StreamChunkLike } from './types.ts'
+import { runSemanticCheck } from './semantic.ts'
+import type { GenerateOptionsLike, StreamChunkLike } from './types.ts'
 
 export interface HarnessNotice {
   action: InterventionDecision['action']
@@ -44,7 +45,45 @@ export class HarnessRuntime {
   readonly risk = new RuleRiskMatrix()
   lastDecision: InterventionDecision | null = null
 
+  private pendingReminder: { ruleId: string, text: string } | null = null
+  private manualArmed = false
+  private lastSnapshot: InferenceSnapshot | undefined
+  private lastEvidence: EvaluationEvidence = { toolCalls: [], commands: [], fileDiffs: [] }
+  private injectedRuleId: string | null = null
+
   constructor(private readonly options: HarnessRuntimeOptions) {}
+
+  /**
+   * Apply a queued L3 reminder to the outgoing request. The snapshot is already
+   * recorded, and this does not append a session event. Observe drops the queue.
+   */
+  prepare(request: GenerateOptionsLike): { injected: boolean, ruleId: string | null } {
+    const mode = surfaceOf(this.currentConfig()).mode
+    const pending = this.pendingReminder
+    if (pending === null || mode !== 'intervene') {
+      if (mode !== 'intervene') this.pendingReminder = null
+      this.injectedRuleId = null
+      return { injected: false, ruleId: null }
+    }
+    const text = pending.text
+    const system = request.system
+    request.system = system === undefined || system.length === 0 ? text : `${system}\n\n${text}`
+    this.pendingReminder = null
+    this.injectedRuleId = pending.ruleId
+    return { injected: true, ruleId: pending.ruleId }
+  }
+
+  armManual(): void {
+    this.manualArmed = true
+  }
+
+  async replayManual(): Promise<boolean> {
+    this.manualArmed = true
+    const snapshot = this.lastSnapshot
+    if (snapshot === undefined) return false
+    await this.tick(snapshot, this.options.capture.telemetry().length, this.lastEvidence)
+    return true
+  }
 
   async *follow(
     source: AsyncIterable<StreamChunkLike>,
@@ -54,14 +93,18 @@ export class HarnessRuntime {
     try {
       yield* source
     } finally {
-      this.tick(snapshot, telemetryStart)
+      await this.tick(snapshot, telemetryStart)
     }
   }
 
-  tick(snapshot: InferenceSnapshot, telemetryStart: number): void {
+  async tick(snapshot: InferenceSnapshot, telemetryStart: number, evidenceOverride?: EvaluationEvidence): Promise<void> {
     const config = this.currentConfig()
+    const manual = this.manualArmed
+    this.manualArmed = false
     const added = this.options.capture.telemetry().slice(telemetryStart)
-    const evidence = evidenceFrom(added)
+    const fresh = evidenceFrom(added)
+    const replaying = evidenceOverride !== undefined
+    const evidence = replaying ? evidenceOverride : fresh
     const context = {
       snapshotId: snapshot.snapshotId,
       compactionCount: snapshot.compaction.summaryCount,
@@ -71,8 +114,12 @@ export class HarnessRuntime {
       recordedAtMs: this.options.clock(),
     }
     const report = evidence.commands.length > 0 ? evaluateRules(evidence) : undefined
-    if (report !== undefined) this.risk.recordHardRules(report, context)
-    else this.risk.decay(context)
+    if (!replaying) {
+      if (report !== undefined) this.risk.recordHardRules(report, context)
+      else this.risk.decay(context)
+    }
+    this.lastSnapshot = snapshot
+    this.lastEvidence = evidence
 
     const compactionBoost = snapshot.compaction.summaryCount > this.scheduler.lastCompactionCount
     const decided = decideTrigger(this.scheduler, {
@@ -82,8 +129,8 @@ export class HarnessRuntime {
       tokensSinceCompaction: snapshot.prefixBytes,
       turn: snapshot.turn,
       compactionCount: snapshot.compaction.summaryCount,
-      compactionEvent: compactionBoost,
-      manual: false,
+      compactionEvent: compactionBoost && !replaying,
+      manual,
       sample: this.options.sample(),
       nowMs: this.options.clock(),
       extraCostRatio: null,
@@ -106,8 +153,13 @@ export class HarnessRuntime {
       : { state: this.intervention, decision: idleDecision() }
     this.intervention = action.state
     this.lastDecision = action.decision
+    if (action.decision.reminder !== null && action.decision.level === 'L3') {
+      this.pendingReminder = { ruleId: action.decision.ruleId ?? 'session', text: action.decision.reminder }
+    }
+    const semantic = decided.decision.fire ? await this.semantic(snapshot, evidence, action.decision.ruleId) : null
     this.writeTrigger(decided.decision, snapshot)
     if (decided.decision.fire) this.writeProbe(snapshot, report)
+    if (semantic !== null) this.writeSemantic(snapshot, semantic)
     this.writeIntervention(action.decision, snapshot)
     if (config.enabled && action.decision.notice !== null && this.options.onNotice !== undefined) {
       this.options.onNotice({
@@ -118,8 +170,51 @@ export class HarnessRuntime {
         mutatedPrimary: false,
       })
     }
-    this.note(snapshot, decided.decision, action.decision, evidence.commands.length, report)
-    this.trace(decided.decision, action.decision, snapshot, evidence.commands.length)
+    this.note(snapshot, decided.decision, action.decision, evidence.commands.length, report, semantic)
+    this.trace(decided.decision, action.decision, snapshot, evidence.commands.length, semantic)
+    this.injectedRuleId = null
+  }
+
+  private async semantic(
+    snapshot: InferenceSnapshot,
+    evidence: EvaluationEvidence,
+    focusRuleId: string | null,
+  ): Promise<StatusProbe | null> {
+    try {
+      const config = this.currentConfig()
+      const cwd = process.cwd()
+      const checked = await runSemanticCheck({
+        runId: this.options.capture.runId,
+        snapshot,
+        evidence,
+        capturedAt: snapshot.capturedAt,
+        cwd,
+        model: config.inspectorModel,
+        focusRuleId,
+      })
+      if (!checked.promptIsolated) return null
+      const context = {
+        snapshotId: snapshot.snapshotId,
+        compactionCount: snapshot.compaction.summaryCount,
+        modelId: `${snapshot.model.provider}/${snapshot.model.model}`,
+        ruleDigest: 'session',
+        effectiveContextTokens: snapshot.prefixBytes,
+        recordedAtMs: this.options.clock(),
+      }
+      this.risk.recordInspector(checked.verdict, context)
+      return {
+        sessionId: snapshot.sessionId,
+        snapshotId: snapshot.snapshotId,
+        task: checked.task,
+        verdicts: [{
+          ruleId: checked.verdict.ruleId ?? 'behavioral',
+          pass: checked.verdict.status === 'Pass',
+          reason: checked.verdict.rationale,
+        }],
+      }
+    } catch {
+      return null
+    }
   }
 
   private currentConfig(): HarnessConfig {
@@ -183,9 +278,11 @@ export class HarnessRuntime {
     action: InterventionDecision,
     toolCalls: number,
     report: RuleReport | undefined,
+    semantic: StatusProbe | null,
   ): void {
     const board = this.options.status
     if (board === undefined) return
+    const injected = this.injectedRuleId !== null
     const note: StatusNote = {
       tick: {
         sessionId: snapshot.sessionId,
@@ -198,7 +295,11 @@ export class HarnessRuntime {
         mutatedPrimary: false,
         suppressed: action.suppressed,
         toolCalls,
+        reminder: action.reminder,
+        injected,
+        reactivate: action.reactivate,
       },
+      semantic,
       probe: decision.fire ? {
         sessionId: snapshot.sessionId,
         snapshotId: snapshot.snapshotId,
@@ -218,6 +319,22 @@ export class HarnessRuntime {
       })),
     }
     board.record(note)
+  }
+
+  private writeSemantic(snapshot: InferenceSnapshot, probe: StatusProbe): void {
+    const row: ProbeTelemetry = {
+      v: TELEMETRY_VERSION,
+      ts: snapshot.capturedAt,
+      runId: this.options.capture.runId,
+      seq: this.options.capture.takeSeq(),
+      type: 'probe',
+      mode: 'replay',
+      intercept: 'capture-only',
+      baselineSnapshotId: snapshot.snapshotId,
+      observedSnapshotId: snapshot.snapshotId,
+      task: probe.task,
+    }
+    this.options.capture.appendRecord(row)
   }
 
   private writeIntervention(decision: InterventionDecision, snapshot: InferenceSnapshot): void {
@@ -242,6 +359,7 @@ export class HarnessRuntime {
     action: InterventionDecision,
     snapshot: InferenceSnapshot,
     toolCalls: number,
+    semantic: StatusProbe | null,
   ): void {
     const path = this.options.tracePath
     if (path === undefined || path.length === 0) return
@@ -259,6 +377,8 @@ export class HarnessRuntime {
       kind: decision.kind,
       toolCalls,
       probe: decision.fire ? 'hard-rules' : null,
+      semantic: semantic?.task ?? null,
+      injected: this.injectedRuleId !== null,
       rules: this.risk.list().map((rule) => ({
         ruleId: rule.ruleId,
         status: rule.status,
@@ -279,6 +399,7 @@ function idleDecision(): InterventionDecision {
     ruleId: null,
     notice: null,
     reminder: null,
+    reactivate: false,
     mutatedPrimary: false,
     suppressed: null,
     rule: null,

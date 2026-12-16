@@ -107,10 +107,11 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
   }
   const traced = tracePath(config)
   const runtime = new HarnessRuntime(traced === undefined ? runtimeOptions : { ...runtimeOptions, tracePath: traced })
-  mountStatus(ctx, status, () => surfaceOf(currentHarness(config)))
+  mountStatus(ctx, status, () => surfaceOf(currentHarness(config)), () => runtime.replayManual(), () => { runtime.armManual() })
   ctx.on('llm/stream', (request, next) => {
     const start = capture.telemetry().length
     const snapshot = capture.recordRequest(request)
+    runtime.prepare(request)
     return runtime.follow(capture.forwardCaptureOnly(next()), snapshot, start)
   })
   ctx.on('session/event', (session, event) => {
@@ -120,6 +121,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
 }
 
 const STATUS_PATH = '/dsh-auto-harness/status'
+const CHECK_PATH = '/dsh-auto-harness/check'
 const STATUS_FILE = join('dsh-auto-harness', 'status.json')
 
 function storeOptions(path: string | undefined): { path: string } | undefined {
@@ -137,25 +139,49 @@ function mountStatus(
   ctx: ObserveHost,
   status: StatusBoard,
   settings: () => { enabled: boolean, mode: string, contextTokenInterval: number },
+  replay: () => Promise<boolean>,
+  arm: () => void,
 ): void {
   const host = ctx as CordisHost
   if (typeof host.inject !== 'function') return
   host.inject(['webServer'], (scope) => {
     const server = scope.webServer
     if (server === undefined || typeof scope.effect !== 'function') return
+    const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
     scope.effect(() => server.register({
       kind: 'exact',
       path: STATUS_PATH,
       auth: 'required',
       handler: (req, res) => {
         if (req.method !== 'GET' && req.method !== 'HEAD') {
-          res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+          res.writeHead(405, headers)
           res.end('{"error":"method"}')
           return
         }
         const body = JSON.stringify(status.snapshot(settings()))
-        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.writeHead(200, headers)
         res.end(req.method === 'HEAD' ? undefined : body)
+      },
+    }))
+    scope.effect(() => server.register({
+      kind: 'exact',
+      path: CHECK_PATH,
+      auth: 'required',
+      handler: (req, res) => {
+        if (req.method !== 'POST') {
+          res.writeHead(405, headers)
+          res.end('{"error":"method"}')
+          return
+        }
+        return replay().then((ran) => {
+          if (!ran) arm()
+          const body = JSON.stringify({ ...status.snapshot(settings()), armed: !ran })
+          res.writeHead(200, headers)
+          res.end(body)
+        }).catch(() => {
+          res.writeHead(500, headers)
+          res.end('{"error":"check"}')
+        })
       },
     }))
   })

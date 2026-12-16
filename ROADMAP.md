@@ -35,17 +35,17 @@ The headless profile boots with `dsh-base` mounted. `tests/dsh-runtime` covers t
 
 Done in this tree: capture, snapshot, replay-by-default, hard rules, local JSONL.
 
-Done from that list: token-interval, compaction, random, and manual triggers, with cooldown and budget guards, plus a five-branch JSONL record. Still open: driving the inspector model to emit probes, a UI notice, and a persisted experiment log beyond the JSONL rows.
+Done from that list: token-interval, compaction, random, and manual triggers, with cooldown and budget guards, plus a five-branch JSONL record. A fired check also replays the intercepted commands and renders an isolated inspector prompt. That render does not call the inspector model and does not read the primary transcript. Still open: a persisted experiment log beyond the JSONL rows.
 
 ## V0.2 — adaptive harness
 
 The spec's adaptive harness is the model profile, history analysis, learned check points, sweet spots, random exploration, and strategy rollback.
 
-Done from that list: risk-ranked checks, a shorter interval after a fail, a high tier, or a compaction that stales a rule, and a near-budget stretch of token and random checks. `src/intervention` adds observe, warn, and a targeted reminder. The reminder is not written into the primary transcript. Cooldown and a per-rule cap guard it. The DSH Web settings page switches those modes and shows recent checks, probe verdicts, and rule risk. The profile store, sweet-spot search, and strategy rollback are not built. A model suggestion must not change a hard safety policy by itself.
+Done from that list: risk-ranked checks, a shorter interval after a fail, a high tier, or a compaction that stales a rule, and a near-budget stretch of token and random checks. `src/intervention` adds observe, warn, and a targeted reminder. The reminder is not written into the primary transcript. In intervene mode an L3 reminder is appended to the next request's system text after the snapshot is captured. Observe clears a queued reminder and does not change the request. Cooldown and a per-rule cap guard it. The DSH Web settings page switches those modes, runs a check on demand, and shows recent checks, probe verdicts, rule risk, and intervention events. `npm run analyze` reads experiment JSONL for H2, H3, H4, cache hit rate, and the fork/parent token ratio. The profile store, sweet-spot search, and strategy rollback are not built. A model suggestion must not change a hard safety policy by itself.
 
 ## V0.3 — autobrake
 
-Graded intervention L0–L5, recheck, hold on a sensitive tool, session pause, and handoff. Config already stores a mode ceiling (`observe` ≤ L1, `assist` ≤ L3, `guard` ≤ L5). This tree can warn, and in assist or guard mode it can record an L3 reminder. It does not pause a tool or a session, and it does not hand off. Default remains observe. The inspector session does not gain a terminate tool.
+Graded intervention L0–L5, recheck, hold on a sensitive tool, session pause, and handoff. Config already stores a mode ceiling (`observe` ≤ L1, `assist` ≤ L3, `guard` ≤ L5). This tree can warn. Assist or guard at L3 queues a one-rule reminder for the next request's system text. A ceiling of L2 reactivates the rule without that text. It does not pause a tool or a session, and it does not hand off. Default remains observe. The inspector session does not gain a terminate tool.
 
 ## V0.4 — self-healing
 

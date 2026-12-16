@@ -206,8 +206,12 @@ describe('settings surface', () => {
             mutatedPrimary: false,
             suppressed: null,
             toolCalls: 0,
+            reminder: null,
+            injected: false,
+            reactivate: false,
           },
           probe: null,
+          semantic: null,
           rules: [],
         })
       }
@@ -223,7 +227,11 @@ describe('settings surface', () => {
           mutatedPrimary: false,
           suppressed: null,
           toolCalls: 1,
+          reminder: null,
+          injected: false,
+          reactivate: false,
         },
+        semantic: null,
         probe: {
           sessionId: 'session-secret',
           snapshotId: 'snap-secret',

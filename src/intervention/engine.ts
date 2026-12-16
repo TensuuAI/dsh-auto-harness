@@ -29,6 +29,8 @@ export interface InterventionDecision {
   notice: string | null
   /** Targeted reminder text. The engine does not append it to a session. */
   reminder: string | null
+  /** L2 recheck or L3 reminder. The text is applied on a later turn, not this decision. */
+  reactivate: boolean
   /** The engine has no session handle, so this stays false. */
   mutatedPrimary: false
   suppressed: InterventionSuppression | null
@@ -79,6 +81,7 @@ export function decideIntervention(
     ruleId: null,
     notice: null,
     reminder: null,
+    reactivate: false,
     mutatedPrimary: false,
     suppressed: null,
     rule: null,
@@ -89,9 +92,13 @@ export function decideIntervention(
   let action: HarnessAction = wantsIntervene ? 'intervene' : 'warn'
   let level: InterventionLevel = action === 'intervene' ? 'L3' : 'L1'
   let suppressed: InterventionSuppression | null = null
-  if (rank(level) > rank(options.config.interventionPolicy.maxLevel)) {
+  const ceiling = options.config.interventionPolicy.maxLevel
+  if (rank(level) > rank(ceiling)) {
     suppressed = 'ceiling'
-    if (rank('L1') <= rank(options.config.interventionPolicy.maxLevel)) {
+    if (wantsIntervene && rank('L2') <= rank(ceiling)) {
+      action = 'intervene'
+      level = 'L2'
+    } else if (rank('L1') <= rank(ceiling)) {
       action = 'warn'
       level = 'L1'
     } else {
@@ -123,6 +130,7 @@ export function decideIntervention(
           ruleId: rule.ruleId,
           notice: downgraded ? noticeFor(rule) : null,
           reminder: null,
+          reactivate: false,
           mutatedPrimary: false,
           suppressed: 'anti-loop',
           rule,
@@ -143,7 +151,8 @@ export function decideIntervention(
     level,
     ruleId: rule.ruleId,
     notice: action === 'observe' ? null : noticeFor(rule),
-    reminder: action === 'intervene' ? reminderFor(rule.ruleId) : null,
+    reminder: action === 'intervene' && level === 'L3' ? reminderFor(rule.ruleId) : null,
+    reactivate: action === 'intervene',
     mutatedPrimary: false,
     suppressed,
     rule,

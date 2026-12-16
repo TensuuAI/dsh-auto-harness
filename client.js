@@ -26,6 +26,14 @@ window.__ModuleLoader__.load({
             ticks: '最近检测',
             probes: '探针结论',
             rules: '规则风险',
+            check: '手动检测',
+            checking: '正在检测',
+            interventions: '干预记录',
+            reminder: '提醒',
+            injected: '已注入',
+            yes: '是',
+            no: '否',
+            level: '级别',
             empty: '还没有记录',
             session: '会话',
             action: '动作',
@@ -56,6 +64,14 @@ window.__ModuleLoader__.load({
             ticks: 'Recent checks',
             probes: 'Probe verdicts',
             rules: 'Rule risk',
+            check: 'Run check now',
+            checking: 'Checking',
+            interventions: 'Interventions',
+            reminder: 'Reminder',
+            injected: 'Injected',
+            yes: 'yes',
+            no: 'no',
+            level: 'Level',
             empty: 'Nothing recorded yet',
             session: 'Session',
             action: 'Action',
@@ -83,6 +99,7 @@ window.__ModuleLoader__.load({
           const [error, setError] = React.useState(false)
           const [draft, setDraft] = React.useState(null)
           const [saveState, setSaveState] = React.useState('idle')
+          const [checkState, setCheckState] = React.useState('idle')
 
           const load = React.useCallback(() => {
             fetch('/dsh-auto-harness/status', { credentials: 'same-origin', headers: { accept: 'application/json' } })
@@ -126,6 +143,21 @@ window.__ModuleLoader__.load({
               setDraft(null)
               load()
             }).catch(() => { setSaveState('failed') })
+          }
+
+          const runCheck = () => {
+            setCheckState('checking')
+            fetch('/dsh-auto-harness/check', { method: 'POST', credentials: 'same-origin', headers: { accept: 'application/json' } })
+              .then((response) => {
+                if (!response.ok) throw new Error('check')
+                return response.json()
+              })
+              .then((body) => {
+                setStatus(body)
+                setCheckState('idle')
+                setError(false)
+              })
+              .catch(() => { setCheckState('failed'); setError(true) })
           }
 
           const settings = draft ?? status?.settings
@@ -174,6 +206,8 @@ window.__ModuleLoader__.load({
                 style: { display: 'block', marginTop: '4px', width: '160px' },
               })),
             h('div', null,
+              h('button', { type: 'button', onClick: runCheck }, checkState === 'checking' ? t('checking') : t('check')),
+              ' ',
               h('button', { type: 'submit' }, saveState === 'saving' ? t('saving') : t('save')),
               saveState === 'saved' ? h('span', { role: 'status' }, ` ${t('saved')}`) : null,
               saveState === 'failed' ? h('span', { role: 'status' }, ` ${t('saveFailed')}`) : null)),
@@ -194,7 +228,18 @@ window.__ModuleLoader__.load({
               h('h3', { style: { margin: '0 0 8px' } }, t('rules')),
               table(h, t, ['rule', 'status', 'tier'], (status?.rules ?? []).map((rule) => [
                 rule.ruleId, rule.status, rule.tier,
-              ]))))
+              ]))),
+            h('div', null,
+              h('h3', { style: { margin: '0 0 8px' } }, t('interventions')),
+              table(h, t, ['action', 'level', 'rule', 'reminder', 'injected'], (status?.ticks ?? [])
+                .filter((tick) => tick.action === 'warn' || tick.action === 'intervene' || tick.injected === true)
+                .map((tick) => [
+                  tick.action,
+                  tick.level,
+                  tick.ruleId ?? '',
+                  tick.reminder ?? '',
+                  tick.injected ? t('yes') : t('no'),
+                ]))))
         }))
       },
     }

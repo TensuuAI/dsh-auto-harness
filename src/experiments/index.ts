@@ -1,3 +1,4 @@
+export { analyzeFiles, analyzeJsonl, type AnalysisReport, type FileAnalysis, type HypothesisPair } from './analyze.ts'
 export { runFixtureExperiment } from './cli.ts'
 export {
   EXPERIMENT_BRANCHES,

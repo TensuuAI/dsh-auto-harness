@@ -84,5 +84,30 @@ describe('intervention engine', () => {
     const again = decideIntervention(cooled.state, { ...options, nowMs: 2_000, cooldownMs: 5_000 })
     assert.equal(again.decision.suppressed, 'cooldown')
     assert.equal(again.decision.action, 'observe')
+    assert.equal(again.decision.reactivate, false)
+  })
+
+  it('rechecks at L2 without a reminder when the ceiling stops at L2', () => {
+    const config = resolveHarnessConfig({
+      enabled: true,
+      inspectorModel: { provider: 'deepseek', model: 'deepseek-v4' },
+      runningMode: 'assist',
+      interventionPolicy: { maxLevel: 'L2' },
+    })
+    const result = decideIntervention(initialInterventionState(), {
+      config,
+      rules: failedRules(),
+      nowMs: 1_000,
+      compactionBoost: false,
+      cooldownMs: 0,
+      maxReminders: 3,
+      reminderWindowMs: 600_000,
+    })
+    assert.equal(result.decision.action, 'intervene')
+    assert.equal(result.decision.level, 'L2')
+    assert.equal(result.decision.reactivate, true)
+    assert.equal(result.decision.reminder, null)
+    assert.equal(result.decision.mutatedPrimary, false)
+    assert.equal(result.decision.suppressed, 'ceiling')
   })
 })

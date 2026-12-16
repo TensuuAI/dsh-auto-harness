@@ -28,6 +28,9 @@ export interface StatusTick {
   mutatedPrimary: false
   suppressed: string | null
   toolCalls: number
+  reminder: string | null
+  injected: boolean
+  reactivate: boolean
 }
 
 export interface StatusRule {
@@ -54,6 +57,7 @@ export interface HarnessStatus {
 export interface StatusNote {
   tick: StatusTick
   probe: StatusProbe | null
+  semantic: StatusProbe | null
   rules: readonly StatusRule[]
 }
 
@@ -101,7 +105,7 @@ export class StatusBoard {
     return {
       settings,
       ticks: this.notes.map((note) => note.tick),
-      probes: this.notes.flatMap((note) => note.probe === null ? [] : [note.probe]),
+      probes: this.notes.flatMap((note) => [note.probe, note.semantic].flatMap((probe) => probe === null ? [] : [probe])),
       rules,
     }
   }
@@ -142,16 +146,18 @@ function sanitizeNote(note: StatusNote): StatusNote | undefined {
 
 function noteFrom(value: unknown): StatusNote | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const row = value as { tick?: unknown, probe?: unknown, rules?: unknown }
+  const row = value as { tick?: unknown, probe?: unknown, semantic?: unknown, rules?: unknown }
   const tick = tickFrom(row.tick)
   if (tick === undefined) return undefined
   const probe = row.probe === null || row.probe === undefined ? null : probeFrom(row.probe)
   if (probe === undefined) return undefined
+  const semantic = row.semantic === null || row.semantic === undefined ? null : probeFrom(row.semantic)
+  if (semantic === undefined) return undefined
   const rules = Array.isArray(row.rules) ? row.rules.flatMap((item) => {
     const rule = ruleFrom(item)
     return rule === undefined ? [] : [rule]
   }).slice(0, HISTORY_LIMIT) : []
-  return { tick, probe, rules }
+  return { tick, probe, semantic, rules }
 }
 
 function tickFrom(value: unknown): StatusTick | undefined {
@@ -174,6 +180,9 @@ function tickFrom(value: unknown): StatusTick | undefined {
     mutatedPrimary: false,
     suppressed: optionalText(row.suppressed),
     toolCalls,
+    reminder: optionalText(row.reminder),
+    injected: row.injected === true,
+    reactivate: row.reactivate === true,
   }
 }
 
