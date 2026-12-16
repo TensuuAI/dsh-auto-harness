@@ -3,23 +3,10 @@
  * The launch token and the model reply stay off stdout.
  */
 import { randomUUID } from 'node:crypto'
-import { createRequire } from 'node:module'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-
-interface Socket {
-  on(event: 'open', listener: () => void): void
-  on(event: 'message', listener: (data: unknown) => void): void
-  on(event: 'error', listener: (error: Error) => void): void
-  on(event: 'close', listener: () => void): void
-  send(data: string): void
-  close(): void
-}
-
-const require = createRequire('/agent/dsh/package.json')
-const WebSocketImpl = require('ws') as new (url: string, options: { headers: { Cookie: string } }) => Socket
 
 function redact(text: string): string {
   return text
@@ -68,46 +55,58 @@ function connect(token: string, interactions: 'none' | 'answer'): Promise<string
   })
 }
 
-function call(socket: Socket, endpoint: string, request: object): Promise<unknown> {
-  const streamId = randomUUID()
-  return new Promise((resolve, reject) => {
-    let settled = false
-    const finish = (error?: Error, value?: unknown): void => {
-      if (settled) return
-      settled = true
-      if (error !== undefined) reject(error)
-      else resolve(value)
-    }
-    const onMessage = (data: unknown): void => {
-      let parsed: { type?: string, streamId?: string, value?: unknown, error?: { code?: string, message?: string } }
-      try {
-        parsed = JSON.parse(String(data)) as typeof parsed
-      } catch {
-        return
-      }
-      if (parsed.streamId !== streamId) return
-      if (parsed.type === 'error') {
-        finish(new Error(redact(`${parsed.error?.code ?? 'error'}: ${parsed.error?.message ?? ''}`)))
-        return
-      }
-      if (parsed.type === 'item') finish(undefined, parsed.value)
-    }
-    socket.on('message', onMessage)
-    socket.send(JSON.stringify({
-      type: 'open',
-      streamId,
-      endpoint,
-      payload: { args: { request } },
-    }))
-    setTimeout(() => finish(new Error(`${endpoint} timed out`)), 150_000).unref()
+function call(cookie: string, endpoint: string, request: object, argName = 'request'): Promise<unknown> {
+  const rpcId = randomUUID()
+  const body = JSON.stringify({
+    type: 'client-request',
+    rpcId,
+    method: endpoint,
+    payload: { args: { [argName]: request } },
   })
-}
-
-function openSocket(cookie: string): Promise<Socket> {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocketImpl('ws://127.0.0.1:3080/api/remote.mux', { headers: { Cookie: cookie } })
-    socket.on('open', () => resolve(socket))
-    socket.on('error', (error) => reject(error))
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port: 3080,
+      method: 'POST',
+      path: `/api/${endpoint}`,
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+        'content-length': Buffer.byteLength(body),
+      },
+    }, (res) => {
+      const chunks: Buffer[] = []
+      res.on('data', (chunk: Buffer) => { chunks.push(chunk) })
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8')
+        if ((res.statusCode ?? 0) >= 400) {
+          reject(new Error(redact(`${endpoint} HTTP ${String(res.statusCode ?? 0)}`)))
+          return
+        }
+        let parsed: { rpcId?: string, result?: { ok?: boolean, value?: unknown, error?: { code?: string, message?: string } } }
+        try {
+          parsed = JSON.parse(text) as typeof parsed
+        } catch {
+          reject(new Error(`${endpoint} returned a non-JSON response`))
+          return
+        }
+        if (parsed.rpcId !== rpcId) {
+          reject(new Error(`${endpoint} returned a mismatched response`))
+          return
+        }
+        if (parsed.result?.ok !== true) {
+          reject(new Error(redact(`${parsed.result?.error?.code ?? 'error'}: ${parsed.result?.error?.message ?? ''}`)))
+          return
+        }
+        resolve(parsed.result.value)
+      })
+    })
+    req.setTimeout(150_000, () => {
+      req.destroy()
+      reject(new Error(`${endpoint} timed out`))
+    })
+    req.on('error', (error) => reject(new Error(redact(error.message))))
+    req.end(body)
   })
 }
 
@@ -120,23 +119,20 @@ function recordTypes(value: unknown): string[] {
 async function main(): Promise<void> {
   const token = launchToken()
   let cookie = await connect(token, 'none')
-  let socket = await openSocket(cookie)
   const cwd = mkdtempSync(join(tmpdir(), 'dsh-web-turn-'))
   let created: unknown
   try {
-    created = await call(socket, 'session/create', { cwd })
+    created = await call(cookie, 'session/create', { cwd })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (!message.includes('interactions')) throw error
-    socket.close()
     cookie = await connect(token, 'answer')
-    socket = await openSocket(cookie)
-    created = await call(socket, 'session/create', { cwd })
+    created = await call(cookie, 'session/create', { cwd })
   }
   const sessionId = (created as { sessionId?: string } | undefined)?.sessionId
   if (sessionId === undefined || sessionId.length === 0) throw new Error('session/create returned no session id')
   try {
-    await call(socket, 'session/selectModel', {
+    await call(cookie, 'session/selectModel', {
       sessionId,
       provider: 'deepseek-account',
       model: 'deepseek-flash',
@@ -146,15 +142,15 @@ async function main(): Promise<void> {
     const message = error instanceof Error ? error.message : String(error)
     process.stderr.write(`selectModel: ${redact(message)}\n`)
   }
-  const accepted = await call(socket, 'session/prompt', {
+  const accepted = await call(cookie, 'session/prompt', {
     requestId: randomUUID(),
     sessionId,
     mode: 'queue',
     content: [{ type: 'text', text: 'Reply with the single word ok. Do not use tools.' }],
     clientTimeZone: 'Asia/Shanghai',
   })
-  const waited = await call(socket, 'session/wait', { sessionId, timeoutMs: 120_000, maxMessages: 1 })
-  const listed = await call(socket, 'session/list', {})
+  const waited = await call(cookie, 'session/wait', { sessionId, timeoutMs: 120_000, maxMessages: 1 })
+  const listed = await call(cookie, 'session/list', {}, '_request')
   const ids = Array.isArray((listed as { items?: { sessionId?: string }[] }).items)
     ? (listed as { items: { sessionId?: string }[] }).items.map((item) => item.sessionId)
     : []
@@ -185,7 +181,6 @@ async function main(): Promise<void> {
     traceMutations,
     traceActions,
   })}\n`)
-  socket.close()
 }
 
 main().catch((error: unknown) => {
