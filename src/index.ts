@@ -58,3 +58,19 @@ export {
 } from './rules/defaults.ts'
 export { isCodePath, isProtectedPath, isTestPath, writtenPaths } from './rules/paths.ts'
 export { evaluateRules } from './evaluators/evaluate.ts'
+export { ObserveCapture } from './observe/capture.ts'
+export { forwardCaptureOnly, interceptedToolCall, type InterceptedToolCall } from './observe/captureOnly.ts'
+export { readGenerateOptions } from './observe/fromGenerateOptions.ts'
+export { forkSeedCut, measureForkPrefix, type ForkPrefixMeasurement, type ForkSeed } from './observe/forkMeasure.ts'
+export {
+  apply as applyObservePlugin,
+  defaultObserveMode,
+  name as observePluginName,
+  runDefaultObserveProbe,
+} from './observe/plugin.ts'
+export type {
+  DisposableAgentFactory,
+  GenerateOptionsLike,
+  ObserveHost,
+  SessionEventLike,
+} from './observe/types.ts'
