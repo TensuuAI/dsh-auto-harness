@@ -46,6 +46,7 @@ export class HarnessRuntime {
   lastDecision: InterventionDecision | null = null
 
   private pendingReminder: { ruleId: string, text: string } | null = null
+  private servedReminder: string | null = null
   private manualArmed = false
   private lastSnapshot: InferenceSnapshot | undefined
   private lastEvidence: EvaluationEvidence = { toolCalls: [], commands: [], fileDiffs: [] }
@@ -54,23 +55,53 @@ export class HarnessRuntime {
   constructor(private readonly options: HarnessRuntimeOptions) {}
 
   /**
-   * Apply a queued L3 reminder to the outgoing request. The snapshot is already
-   * recorded, and this does not append a session event. Observe drops the queue.
+   * Text for the next system-prompt assembly. A frozen model request cannot
+   * grow a `system` field, so intervene mode contributes this section instead.
+   * Observe contributes nothing and drops a queued reminder.
+   */
+  reminderText(): string {
+    const mode = surfaceOf(this.currentConfig()).mode
+    if (mode !== 'intervene') {
+      this.pendingReminder = null
+      this.servedReminder = null
+      return ''
+    }
+    return this.pendingReminder?.text ?? this.servedReminder ?? ''
+  }
+
+  /**
+   * Apply a queued L3 reminder when the outgoing request can accept it.
+   * The snapshot is already recorded. A frozen request is left unchanged.
    */
   prepare(request: GenerateOptionsLike): { injected: boolean, ruleId: string | null } {
     const mode = surfaceOf(this.currentConfig()).mode
     const pending = this.pendingReminder
     if (pending === null || mode !== 'intervene') {
-      if (mode !== 'intervene') this.pendingReminder = null
+      if (mode !== 'intervene') {
+        this.pendingReminder = null
+        this.servedReminder = null
+      }
       this.injectedRuleId = null
       return { injected: false, ruleId: null }
     }
-    const text = pending.text
-    const system = request.system
-    request.system = system === undefined || system.length === 0 ? text : `${system}\n\n${text}`
+    if (!writeSystem(request, pending.text)) {
+      this.injectedRuleId = null
+      return { injected: false, ruleId: null }
+    }
+    this.servedReminder = pending.text
     this.pendingReminder = null
     this.injectedRuleId = pending.ruleId
     return { injected: true, ruleId: pending.ruleId }
+  }
+
+  /** Mark a reminder that arrived through the system prompt of a frozen request. */
+  acceptPrompt(systemPrompt: string): boolean {
+    const pending = this.pendingReminder
+    if (pending === null || !systemPrompt.includes(pending.text)) return false
+    this.servedReminder = pending.text
+    this.pendingReminder = null
+    this.injectedRuleId = pending.ruleId
+    return true
   }
 
   armManual(): void {
@@ -421,4 +452,17 @@ function evidenceFrom(records: readonly TelemetryRecord[]): EvaluationEvidence {
     commands.push({ seq: row.seq, command: row.command, intercepted: true })
   }
   return { toolCalls, commands, fileDiffs: [] }
+}
+
+function writeSystem(request: GenerateOptionsLike, text: string): boolean {
+  const descriptor = Object.getOwnPropertyDescriptor(request, 'system')
+  if (descriptor !== undefined && descriptor.writable === false && descriptor.set === undefined) return false
+  if (descriptor === undefined && !Object.isExtensible(request)) return false
+  const system = request.system
+  try {
+    request.system = system === undefined || system.length === 0 ? text : `${system}\n\n${text}`
+  } catch {
+    return false
+  }
+  return true
 }

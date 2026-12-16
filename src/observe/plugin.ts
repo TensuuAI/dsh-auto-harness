@@ -107,17 +107,44 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
   }
   const traced = tracePath(config)
   const runtime = new HarnessRuntime(traced === undefined ? runtimeOptions : { ...runtimeOptions, tracePath: traced })
+  mountReminder(ctx, () => runtime.reminderText())
   mountStatus(ctx, status, () => surfaceOf(currentHarness(config)), () => runtime.replayManual(), () => { runtime.armManual() })
   ctx.on('llm/stream', (request, next) => {
     const start = capture.telemetry().length
     const snapshot = capture.recordRequest(request)
-    runtime.prepare(request)
+    const written = runtime.prepare(request)
+    if (!written.injected) runtime.acceptPrompt(snapshot.systemPrompt)
     return runtime.follow(capture.forwardCaptureOnly(next()), snapshot, start)
   })
   ctx.on('session/event', (session, event) => {
     capture.recordEvent(session, event)
   })
   return capture
+}
+
+function mountReminder(ctx: ObserveHost, text: () => string): void {
+  const host = ctx as ObserveHost & {
+    effect?: (execute: () => () => void) => unknown
+    systemPrompt?: {
+      section(section: { name: string, order: number, interpolate: false, text: () => string }): () => void
+    }
+  }
+  let prompt: NonNullable<typeof host.systemPrompt> | undefined
+  try {
+    prompt = host.systemPrompt
+  } catch {
+    return
+  }
+  if (prompt === undefined) return
+  const section = prompt
+  const register = () => section.section({
+    name: 'dsh-auto-harness:reminder',
+    order: 10_300,
+    interpolate: false,
+    text,
+  })
+  if (host.effect !== undefined) host.effect(register)
+  else register()
 }
 
 const STATUS_PATH = '/dsh-auto-harness/status'

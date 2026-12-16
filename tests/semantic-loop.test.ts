@@ -94,6 +94,29 @@ describe('semantic probe and next-turn reminder', () => {
     assert.equal(typeof content === 'string' && content.includes('Reactivate rule'), false)
   })
 
+  it('leaves a frozen request unchanged instead of failing the turn', async () => {
+    const plugin = host()
+    apply(plugin, {
+      runId: 'frozen',
+      now: () => '2026-12-16T09:00:00.000Z',
+      clock: () => 1_000,
+      cooldownMs: 0,
+      harness: resolveHarnessConfig({
+        enabled: true,
+        inspectorModel: { provider: 'unset', model: 'unset' },
+        runningMode: 'assist',
+        adaptiveLearning: true,
+        interventionPolicy: { maxLevel: 'L3' },
+      }),
+    })
+    const first = Object.freeze(request())
+    await drive(plugin, first, [commitChunk, { type: 'finish', reason: { kind: 'stop' } }])
+    const second = Object.freeze(request())
+    await drive(plugin, second, [{ type: 'finish', reason: { kind: 'stop' } }])
+    assert.equal(Object.hasOwn(second, 'system'), false)
+    assert.equal(second.messages.length, 1)
+  })
+
   it('drops a queued reminder when the surface returns to observe', async () => {
     const plugin = host()
     let mode: 'intervene' | 'observe' = 'intervene'
