@@ -1,0 +1,49 @@
+# Overlay on the shipped headless profile. DeepSeek is disabled so the
+# turn cannot reach a live provider. agent-instructions stays enabled.
+- id: headless-startup
+  disabled: true
+
+- id: headless-runner
+  disabled: true
+
+- id: llm-deepseek
+  disabled: true
+
+- id: shell-env
+  config:
+    dshHome: './.dsh-home'
+
+- id: skill-filesystem
+  config:
+    dshHome: './.dsh-home'
+    agentsHome: './.agents-home'
+
+- id: session-persistence-jsonl
+  config:
+    root: './.sessions'
+
+- insert:
+    - id: harness-local-llm
+      name: ./local-adapter.ts
+
+    - id: harness-root-agent
+      name: ./root-agent.ts
+      config:
+        provider: harness-local
+        model: harness-local
+        cwd: !!js process.cwd()
+
+- id: sandbox-policy
+  inject: []
+  config:
+    mode: workspace-write
+    workspaceRoot: !!js process.cwd()
+
+- id: web-deepseek-api
+  config:
+    searchApiKeyEnv: DSH_HARNESS_UNSET_SEARCH_KEY
+    fetchApiKeyEnv: DSH_HARNESS_UNSET_FETCH_KEY
+
+- id: web-search-deepseek
+  config:
+    apiKeyEnv: DSH_HARNESS_UNSET_SEARCH_KEY

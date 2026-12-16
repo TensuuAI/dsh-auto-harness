@@ -28,7 +28,7 @@ A probe request keeps the tool schemas of the captured call. The plugin reads th
 
 That is the zero-side-effect path for both text probes and tool-intent probes. The system prompt and tool list are not rewritten, so the captured prefix stays eligible for reuse. `tools/pre-execute` deny is not this path: DSH appends `tool/call` before that hook.
 
-The parent loop assembles assistant blocks from the chunks the waterfall returns (`AssistantStreamAttempt` in `packages/core/agent-loop`). A live process was not booted for this checkout, so that assembler reaction is still unverified on a running harness.
+The parent loop assembles assistant blocks from the chunks the waterfall returns (`AssistantStreamAttempt` in `packages/core/agent-loop`). On a booted headless profile the capture-only filter dropped a real `probe_tool` chunk, left the original finish reason `tool-calls`, and the parent turn still completed with the text reply. The parent log contained no `tool/call`, and the tool body did not run.
 
 ### Snapshot Replay is the research baseline
 
@@ -142,4 +142,4 @@ Defaults: disabled, `observe`, `standard`, adaptive learning off, exploration ra
 
 ## What this tree does not do yet
 
-The scheduler, model profile store, sweet-spot optimizer, intervention actuator, and UI are not implemented. The inspector adapter does not boot DSH. Opening a session requires a host that supplies `ctx.agents.create` inside a process where `dsh-base` has mounted `@deepseek-ai/dsh-agent-instructions`. Cache hit rate on a live fork is unmeasured.
+The scheduler, model profile store, sweet-spot optimizer, intervention actuator, and UI are not implemented. `tests/dsh-runtime` boots the shipped headless profile and opens the inspector with `ctx.agents.create`. A provider cache-hit token count is still unmeasured. The live fork measurement is prefix fidelity, recorded by `verifyPrefixFidelity`.

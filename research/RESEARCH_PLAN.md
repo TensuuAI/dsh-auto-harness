@@ -108,6 +108,6 @@ Strategy versions, snapshot ids, template ids, and verdicts are part of the reco
 
 ## What a result may not say
 
-A live cache-hit number is not available from this checkout. The sparse DSH tree does not boot. Until a running harness records `llm/stream` for a parent and a child, fork prefix reuse remains an audit conclusion, not a measurement.
+A provider cache-hit token count is still unmeasured. The headless profile does boot on this VM. A disposable `ctx.agents.create` child, diffed with `verifyPrefixFidelity`, extended the parent prefix: model, system prompt, tool schemas, compaction, and the leading messages matched, and the full prefix hash did not, because the child request appended the completed turn and the probe. That is prefix extension, not input equality, and it is not a cache-hit rate.
 
 A working inspector session shows that native rule loading and isolation can be wired. It does not show that probes predict violations, that a sweet spot exists, or that adaptive checking beats a fixed schedule.

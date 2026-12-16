@@ -13,7 +13,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/**/*.test.ts"
+    "test": "node --import tsx --test tests/**/*.test.ts",
+    "test:dsh-runtime": "node --import tsx --test tests/dsh-runtime.integration.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.19.3",

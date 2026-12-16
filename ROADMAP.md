@@ -1,6 +1,6 @@
 # Roadmap
 
-Design source: the V0.2 spec. Status below is this repository on `cursor/phase1-contract-scaffold-7ddb`, audited against DSH `0.3.0-rc.2` (`5cbf6b8d`). Local commits only. Nothing here is a claim that a live harness has been measured.
+Design source: the V0.2 spec. Status below is this repository on `cursor/phase1-contract-scaffold-7ddb`, audited against DSH `0.3.0-rc.2` (`5cbf6b8d`). Local commits only. `tests/dsh-runtime` now boots that DSH profile with a local `LlmRuntime` adapter.
 
 The product can move toward automatic braking later. The first research target is narrower: can a probe predict a real violation at low cost, and does an adaptive schedule beat a fixed one.
 
@@ -15,18 +15,18 @@ The product can move toward automatic braking later. The first research target i
 | User config, six prompt templates, isolated inspector create call, metadata guard, probe bank, structured verdicts | In `src/config.ts`, `src/templates`, `src/inspector` |
 | Design, research plan, this roadmap | `docs/DESIGN.md`, `research/RESEARCH_PLAN.md`, `ROADMAP.md` |
 | Custom `AGENTS.md` loader | Not built, and not planned |
-| Live DSH process, measured cache hits, real fork child | Not run on this sparse checkout |
+| Live DSH headless profile, local `LlmRuntime` adapter, real fork child | `npm run test:dsh-runtime`. Prefix extends; full hash does not. Provider cache-hit tokens are still unmeasured |
 
 ## P0 — technical validation
 
-Needs a booted DSH process with `dsh-base` mounted.
+The headless profile boots with `dsh-base` mounted. `tests/dsh-runtime` covers the first five checks against a local adapter. Provider cache-hit tokens are still open.
 
-- Open an inspector with `ctx.agents.create({ sessionId, meta: { cwd }, agentOptions })` and confirm the log has no primary events and `isSeeded` is false.
-- Confirm Model B is the route when the fresh log has no `model/selection`.
-- Confirm `@deepseek-ai/dsh-agent-instructions` injects the workspace chain on that session's first `agent/pre-step`, and that this repo still has no file walker.
-- Capture a primary `llm/stream`, replay it, and diff a disposable fork child. Record drift. Do not treat the fork as input-equal.
-- Confirm capture-only leaves no `tool/call` on the parent.
-- Record cache-hit tokens for the replay path and for a prefix-extending fork.
+- Open an inspector with `ctx.agents.create({ sessionId, meta: { cwd }, agentOptions })` and confirm the log has no primary events and `isSeeded` is false. Confirmed.
+- Confirm Model B is the route when the fresh log has no `model/selection`. Confirmed (`inspector-model-b`).
+- Confirm `@deepseek-ai/dsh-agent-instructions` injects the workspace chain on that session's first `agent/pre-step`, and that this repo still has no file walker. Confirmed.
+- Capture a primary `llm/stream` and diff a disposable fork child. Record drift. Do not treat the fork as input-equal. Confirmed. The live child extended the prefix by two messages and the full hashes differed.
+- Confirm capture-only leaves no `tool/call` on the parent. Confirmed. `probe_tool` did not run.
+- Record cache-hit tokens for the replay path and for a prefix-extending fork. Not measured.
 
 ## V0.1 — monitoring harness
 
