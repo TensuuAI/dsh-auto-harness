@@ -124,22 +124,20 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
 
 function mountReminder(ctx: ObserveHost, text: () => string): void {
   const host = ctx as ObserveHost & {
-    systemPrompt?: {
-      section(section: { name: string, order: number, interpolate: false, text: () => string }): () => void
-    }
+    inject?: (deps: readonly string[], callback: (scope: {
+      systemPrompt?: {
+        section(section: { name: string, order: number, interpolate: false, text: () => string }): () => void
+      }
+    }) => void) => unknown
   }
-  let prompt: NonNullable<typeof host.systemPrompt> | undefined
-  try {
-    prompt = host.systemPrompt
-  } catch {
-    return
-  }
-  if (prompt === undefined) return
-  prompt.section({
-    name: 'dsh-auto-harness:reminder',
-    order: 10_300,
-    interpolate: false,
-    text,
+  if (typeof host.inject !== 'function') return
+  host.inject(['systemPrompt'], (scope) => {
+    scope.systemPrompt?.section({
+      name: 'dsh-auto-harness:reminder',
+      order: 10_300,
+      interpolate: false,
+      text,
+    })
   })
 }
 
