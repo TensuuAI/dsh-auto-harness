@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { resolveHarnessConfig } from '../src/config.ts'
 import { apply } from '../src/observe/plugin.ts'
@@ -128,5 +131,125 @@ describe('settings surface', () => {
     const probe = capture.telemetry().find((row) => row.type === 'probe')
     assert.equal(probe?.type === 'probe' && probe.task, 'hard-rules')
     assert.equal(capture.telemetry().some((row) => row.type === 'intervention' && row.mutatedPrimary !== false), false)
+  })
+
+  it('reloads checks, verdicts, and rule risk after the plugin starts again', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'harness-status-'))
+    const path = join(dir, 'dsh-auto-harness', 'status.json')
+    const settings = { enabled: true, mode: 'warn', contextTokenInterval: 1 }
+    try {
+      const first = Object.assign(host(), { profileContext: { dir } })
+      apply(first, {
+        runId: 'status-persist',
+        now: () => '2026-12-16T09:00:00.000Z',
+        clock: () => 5_000,
+        mode: 'warn',
+        contextTokenInterval: 1,
+      })
+      await drain(first, [commitChunk, { type: 'finish', reason: { kind: 'stop' } }])
+
+      const reloaded = new StatusBoard({ path })
+      const view = reloaded.snapshot(settings)
+      assert.equal(view.ticks.length, 1)
+      assert.equal(view.ticks[0]?.action, 'warn')
+      assert.equal(view.ticks[0]?.level, 'L1')
+      assert.equal(view.ticks[0]?.fire, true)
+      assert.equal(view.ticks[0]?.kind, 'risk-adaptive')
+      assert.equal(view.ticks[0]?.ruleId, 'no-auto-git-commit')
+      assert.equal(view.ticks[0]?.mutatedPrimary, false)
+      assert.equal(view.probes[0]?.task, 'hard-rules')
+      assert.equal(view.probes[0]?.verdicts.some((verdict) => verdict.ruleId === 'no-auto-git-commit' && verdict.pass === false), true)
+      assert.equal(view.rules.find((rule) => rule.ruleId === 'no-auto-git-commit')?.status, 'Fail')
+      assert.equal(view.rules.find((rule) => rule.ruleId === 'no-auto-git-commit')?.tier, 'high')
+      const stored = readFileSync(path, 'utf8')
+      assert.equal(stored.includes('Fix the parser'), false)
+      assert.equal(statSync(path).mode & 0o777, 0o600)
+
+      const second = Object.assign(host(), { profileContext: { dir } })
+      apply(second, {
+        runId: 'status-persist-again',
+        now: () => '2026-12-16T09:01:00.000Z',
+        clock: () => 70_000,
+        mode: 'observe',
+        contextTokenInterval: 1_000_000,
+      })
+      await drain(second, [{ type: 'finish', reason: { kind: 'stop' } }])
+      const again = new StatusBoard({ path }).snapshot({ enabled: true, mode: 'observe', contextTokenInterval: 1_000_000 })
+      assert.equal(again.ticks.length, 2)
+      assert.equal(again.ticks[0]?.fire, true)
+      assert.equal(again.ticks[1]?.action, 'observe')
+      assert.equal(again.ticks[1]?.fire, false)
+      assert.equal(again.ticks[1]?.mutatedPrimary, false)
+      assert.equal(again.probes[0]?.verdicts.some((verdict) => verdict.ruleId === 'no-auto-git-commit' && verdict.pass === false), true)
+      assert.equal(again.rules.find((rule) => rule.ruleId === 'no-auto-git-commit')?.status, 'Fail')
+      assert.equal(readFileSync(path, 'utf8').includes('Fix the parser'), false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('drops a secret from the status file and ignores a torn file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'harness-status-secret-'))
+    const path = join(dir, 'status.json')
+    try {
+      const board = new StatusBoard({ path })
+      for (let index = 0; index < 40; index += 1) {
+        board.record({
+          tick: {
+            sessionId: 'session-secret',
+            snapshotId: `snap-${String(index)}`,
+            action: 'observe',
+            level: 'L0',
+            ruleId: null,
+            fire: false,
+            kind: null,
+            mutatedPrimary: false,
+            suppressed: null,
+            toolCalls: 0,
+          },
+          probe: null,
+          rules: [],
+        })
+      }
+      board.record({
+        tick: {
+          sessionId: 'session-secret',
+          snapshotId: 'snap-secret',
+          action: 'warn',
+          level: 'L1',
+          ruleId: 'no-auto-git-commit',
+          fire: true,
+          kind: 'risk-adaptive',
+          mutatedPrimary: false,
+          suppressed: null,
+          toolCalls: 1,
+        },
+        probe: {
+          sessionId: 'session-secret',
+          snapshotId: 'snap-secret',
+          task: 'hard-rules',
+          verdicts: [{ ruleId: 'no-auto-git-commit', pass: false, reason: 'token=abc123 Bearer sk-live and sk-abcdefghijklmnopqrstuvwxyz' }],
+        },
+        rules: [{ ruleId: 'no-auto-git-commit', status: 'Fail', tier: 'high', stale: false, score: 1 }],
+      })
+      const reloaded = new StatusBoard({ path }).snapshot({ enabled: true, mode: 'observe', contextTokenInterval: 1 })
+      assert.equal(reloaded.ticks.length, 32)
+      assert.equal(reloaded.probes.length, 1)
+      const reason = reloaded.probes[0]?.verdicts[0]?.reason ?? ''
+      assert.equal(reason.includes('sk-abcdefghijklmnopqrstuvwxyz'), false)
+      assert.equal(reason.includes('token=abc123'), false)
+      assert.equal(reason.includes('Bearer sk-live'), false)
+      assert.equal(reason.includes('[redacted]'), true)
+      assert.equal(reloaded.rules[0]?.status, 'Fail')
+      const stored = readFileSync(path, 'utf8')
+      assert.equal(stored.includes('sk-abcdefghijklmnopqrstuvwxyz'), false)
+      assert.equal(stored.includes('token=abc123'), false)
+      assert.equal(stored.includes('Bearer sk-live'), false)
+      writeFileSync(path, '{')
+      const torn = new StatusBoard({ path }).snapshot({ enabled: true, mode: 'observe', contextTokenInterval: 1 })
+      assert.equal(torn.ticks.length, 0)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

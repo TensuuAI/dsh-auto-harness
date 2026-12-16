@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import type { ProbeRequest } from '../contracts/probe.ts'
 import type { ProbeResult } from '../contracts/runner.ts'
 import type { ProbeRunner } from '../probeRunner/runner.ts'
@@ -51,6 +52,8 @@ export interface ObservePluginConfig {
   onNotice?: (notice: HarnessNotice) => void
   tracePath?: string
   status?: StatusBoard
+  /** Overrides the profile status file. An empty string keeps the board in memory. */
+  statusPath?: string
 }
 
 function legacyHarness(): HarnessConfig {
@@ -90,7 +93,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     ...config.now === undefined ? {} : { now: config.now },
   }
   const capture = new ObserveCapture(options)
-  const status = config.status ?? new StatusBoard()
+  const status = config.status ?? new StatusBoard(storeOptions(statusFile(ctx, config)))
   const runtimeOptions = {
     capture,
     config: () => currentHarness(config),
@@ -117,6 +120,18 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
 }
 
 const STATUS_PATH = '/dsh-auto-harness/status'
+const STATUS_FILE = join('dsh-auto-harness', 'status.json')
+
+function storeOptions(path: string | undefined): { path: string } | undefined {
+  return path === undefined ? undefined : { path }
+}
+
+function statusFile(ctx: ObserveHost, config: ObservePluginConfig): string | undefined {
+  if (config.status !== undefined) return undefined
+  if (config.statusPath !== undefined) return config.statusPath.length === 0 ? undefined : config.statusPath
+  const dir = (ctx as { profileContext?: { dir?: unknown } }).profileContext?.dir
+  return typeof dir === 'string' && dir.length > 0 ? join(dir, STATUS_FILE) : undefined
+}
 
 function mountStatus(
   ctx: ObserveHost,

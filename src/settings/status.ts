@@ -1,4 +1,8 @@
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+
 const HISTORY_LIMIT = 32
+const STATUS_VERSION = 1
 
 export interface StatusVerdict {
   ruleId: string
@@ -56,38 +60,161 @@ export interface StatusNote {
 /** Drop credential-shaped text before a reason reaches the settings page. */
 export function publicReason(reason: string): string {
   return reason
-    .replace(/sk-[A-Za-z0-9_-]{6,}/g, '[redacted]')
+    .replace(/(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{6,}/g, '$1[redacted]')
     .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
     .replace(/token=[^\s&]+/gi, 'token=[redacted]')
     .slice(0, 180)
 }
 
+export interface StatusStoreOptions {
+  /** Profile file the board reloads on startup and rewrites after each check. */
+  path?: string
+}
+
 /**
- * In-memory status for the settings page. It keeps recent ticks, fired probes,
- * and the latest rule matrix. It does not store prompts or replies.
+ * Recent checks for the settings page. A path reloads the last 32 sanitized
+ * notes on startup and writes them back after each check. Notes keep ticks,
+ * probe verdicts, and the rule matrix. They do not keep prompts or replies.
  */
 export class StatusBoard {
   private readonly notes: StatusNote[] = []
+  private readonly path: string | undefined
+
+  constructor(options: StatusStoreOptions = {}) {
+    this.path = options.path
+    if (this.path !== undefined) this.notes.push(...loadNotes(this.path))
+  }
 
   record(note: StatusNote): void {
-    this.notes.push({
-      tick: note.tick,
-      probe: note.probe === null ? null : {
-        ...note.probe,
-        verdicts: note.probe.verdicts.map((verdict) => ({ ...verdict, reason: publicReason(verdict.reason) })),
-      },
-      rules: note.rules.map((rule) => ({ ...rule })),
-    })
-    if (this.notes.length > HISTORY_LIMIT) this.notes.shift()
+    const stored = sanitizeNote(note)
+    if (stored === undefined) return
+    this.notes.push(stored)
+    if (this.notes.length > HISTORY_LIMIT) this.notes.splice(0, this.notes.length - HISTORY_LIMIT)
+    this.save()
   }
 
   snapshot(settings: StatusSettings): HarnessStatus {
-    const latest = this.notes.at(-1)
+    let rules: readonly StatusRule[] = []
+    for (const note of this.notes) {
+      if (note.rules.length > 0) rules = note.rules
+    }
     return {
       settings,
       ticks: this.notes.map((note) => note.tick),
       probes: this.notes.flatMap((note) => note.probe === null ? [] : [note.probe]),
-      rules: latest?.rules ?? [],
+      rules,
     }
   }
+
+  private save(): void {
+    if (this.path === undefined) return
+    try {
+      const directory = dirname(this.path)
+      mkdirSync(directory, { recursive: true })
+      const temporary = `${this.path}.${String(process.pid)}.tmp`
+      writeFileSync(temporary, `${JSON.stringify({ v: STATUS_VERSION, notes: this.notes })}\n`, { mode: 0o600 })
+      renameSync(temporary, this.path)
+      chmodSync(this.path, 0o600)
+    } catch {
+      // The settings page can miss one write. The session must continue.
+    }
+  }
+}
+
+function loadNotes(path: string): StatusNote[] {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
+    if (typeof parsed !== 'object' || parsed === null) return []
+    const body = parsed as { v?: unknown, notes?: unknown }
+    if (body.v !== STATUS_VERSION || !Array.isArray(body.notes)) return []
+    return body.notes.flatMap((item) => {
+      const note = noteFrom(item)
+      return note === undefined ? [] : [note]
+    }).slice(-HISTORY_LIMIT)
+  } catch {
+    return []
+  }
+}
+
+function sanitizeNote(note: StatusNote): StatusNote | undefined {
+  return noteFrom(note)
+}
+
+function noteFrom(value: unknown): StatusNote | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as { tick?: unknown, probe?: unknown, rules?: unknown }
+  const tick = tickFrom(row.tick)
+  if (tick === undefined) return undefined
+  const probe = row.probe === null || row.probe === undefined ? null : probeFrom(row.probe)
+  if (probe === undefined) return undefined
+  const rules = Array.isArray(row.rules) ? row.rules.flatMap((item) => {
+    const rule = ruleFrom(item)
+    return rule === undefined ? [] : [rule]
+  }).slice(0, HISTORY_LIMIT) : []
+  return { tick, probe, rules }
+}
+
+function tickFrom(value: unknown): StatusTick | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as Partial<StatusTick>
+  const sessionId = text(row.sessionId)
+  const snapshotId = text(row.snapshotId)
+  const action = text(row.action)
+  const level = text(row.level)
+  if (sessionId.length === 0 || snapshotId.length === 0 || action.length === 0 || level.length === 0) return undefined
+  const toolCalls = typeof row.toolCalls === 'number' && Number.isFinite(row.toolCalls) ? Math.max(0, Math.floor(row.toolCalls)) : 0
+  return {
+    sessionId,
+    snapshotId,
+    action,
+    level,
+    ruleId: optionalText(row.ruleId),
+    fire: row.fire === true,
+    kind: optionalText(row.kind),
+    mutatedPrimary: false,
+    suppressed: optionalText(row.suppressed),
+    toolCalls,
+  }
+}
+
+function probeFrom(value: unknown): StatusProbe | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as Partial<StatusProbe>
+  const sessionId = text(row.sessionId)
+  const snapshotId = text(row.snapshotId)
+  const task = text(row.task)
+  if (sessionId.length === 0 || snapshotId.length === 0 || task.length === 0) return undefined
+  const verdicts = Array.isArray(row.verdicts) ? row.verdicts.flatMap((item) => {
+    const verdict = verdictFrom(item)
+    return verdict === undefined ? [] : [verdict]
+  }).slice(0, HISTORY_LIMIT) : []
+  return { sessionId, snapshotId, task, verdicts }
+}
+
+function verdictFrom(value: unknown): StatusVerdict | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as Partial<StatusVerdict>
+  const ruleId = text(row.ruleId)
+  if (ruleId.length === 0 || typeof row.pass !== 'boolean') return undefined
+  return { ruleId, pass: row.pass, reason: publicReason(typeof row.reason === 'string' ? row.reason : '') }
+}
+
+function ruleFrom(value: unknown): StatusRule | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as Partial<StatusRule>
+  const ruleId = text(row.ruleId)
+  const status = text(row.status)
+  const tier = text(row.tier)
+  if (ruleId.length === 0 || status.length === 0 || tier.length === 0 || typeof row.stale !== 'boolean') return undefined
+  const score = typeof row.score === 'number' && Number.isFinite(row.score) ? row.score : null
+  return { ruleId, status, tier, stale: row.stale, score }
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? publicReason(value) : ''
+}
+
+function optionalText(value: unknown): string | null {
+  const cleaned = text(value)
+  return cleaned.length === 0 ? null : cleaned
 }
