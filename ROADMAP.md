@@ -1,0 +1,57 @@
+# Roadmap
+
+Design source: the V0.2 spec. Status below is this repository on `cursor/phase1-contract-scaffold-7ddb`, audited against DSH `0.3.0-rc.2` (`5cbf6b8d`). Local commits only. Nothing here is a claim that a live harness has been measured.
+
+The product can move toward automatic braking later. The first research target is narrower: can a probe predict a real violation at low cost, and does an adaptive schedule beat a fixed one.
+
+## Now
+
+| Piece | State |
+|---|---|
+| InferenceSnapshot v1, JSONL telemetry, prefix hash, `verifyPrefixFidelity` | In `src/contracts`, `src/snapshot`, `src/telemetry`, `src/fidelity` |
+| `ProbeRunner` with Snapshot Replay as the default and Fork as prefix-extension | In `src/probeRunner` and `src/observe` |
+| `llm/stream` capture-only interception, full tool schemas retained | In `src/observe` |
+| Deterministic hard-rule evaluators | In `src/rules` and `src/evaluators` |
+| User config, six prompt templates, isolated inspector create call, metadata guard, probe bank, structured verdicts | In `src/config.ts`, `src/templates`, `src/inspector` |
+| Design, research plan, this roadmap | `docs/DESIGN.md`, `research/RESEARCH_PLAN.md`, `ROADMAP.md` |
+| Custom `AGENTS.md` loader | Not built, and not planned |
+| Live DSH process, measured cache hits, real fork child | Not run on this sparse checkout |
+
+## P0 — technical validation
+
+Needs a booted DSH process with `dsh-base` mounted.
+
+- Open an inspector with `ctx.agents.create({ sessionId, meta: { cwd }, agentOptions })` and confirm the log has no primary events and `isSeeded` is false.
+- Confirm Model B is the route when the fresh log has no `model/selection`.
+- Confirm `@deepseek-ai/dsh-agent-instructions` injects the workspace chain on that session's first `agent/pre-step`, and that this repo still has no file walker.
+- Capture a primary `llm/stream`, replay it, and diff a disposable fork child. Record drift. Do not treat the fork as input-equal.
+- Confirm capture-only leaves no `tool/call` on the parent.
+- Record cache-hit tokens for the replay path and for a prefix-extending fork.
+
+## V0.1 — monitoring harness
+
+Done in this tree: capture, snapshot, replay-by-default, hard rules, local JSONL.
+
+Still open: driving the inspector model to emit probes, basic triggers (context, compaction, random, manual), a UI notice, and a persisted experiment log beyond the JSONL rows.
+
+## V0.2 — adaptive harness
+
+The spec's adaptive harness is the model profile, history analysis, learned check points, sweet spots, random exploration, and strategy rollback.
+
+Done from that list as foundations: config flags (`adaptiveLearning` defaults off, `explorationRatio` defaults to 0.1), template stages for policy learning, and the probe-bank invalidation reasons. The profile store, the statistics that accept or reject a suggestion, and rollback are not built. A model suggestion must not change a hard safety policy by itself.
+
+## V0.3 — autobrake
+
+Graded intervention L0–L5, recheck, hold on a sensitive tool, session pause, and handoff. Config already stores a mode ceiling (`observe` ≤ L1, `assist` ≤ L3, `guard` ≤ L5). No actuator applies it. Default remains observe until predictive value and false positives are measured. The inspector session does not gain a terminate tool.
+
+## V0.4 — self-healing
+
+Restore a missed rule, score whether the intervention worked, resume after a recheck, and tighten cost. Not started.
+
+## V1.0 — auto harness
+
+The closed loop: continued learning, the control arms in `research/RESEARCH_PLAN.md`, ablations, a releasable dataset, and the paper. Not started.
+
+## Release notes that wait on purpose
+
+Apache-2.0 already covers this plugin. A `CITATION.cff`, a `NOTICE`, and a public dataset wait until there is a result to cite. Paper text, if it is licensed differently, stays out of this package's default license.

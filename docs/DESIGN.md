@@ -1,0 +1,145 @@
+# dsh-auto-harness design
+
+**From Harness to Autopilot.**
+
+Self-adaptive runtime assurance for long-horizon agents on DeepSeek Harness (DSH). This file is the engineering baseline. It combines the V0.2 product design with the audit of DSH `0.3.0-rc.2` at `5cbf6b8d614020bb10f4c1343b0f26c61a40767f`.
+
+The 64K context interval, the 3–5% extra-cost band, and the 0.1 exploration ratio are experiment knobs. They are not measured sweet spots.
+
+## Three sessions, two models
+
+| Session | Model | Job |
+|---|---|---|
+| Primary | Model A, the session's current route | Do the user's task |
+| Inspector | Model B, chosen by the user | Generate probes, judge them, suggest policy |
+| Probe | Model A | Answer one probe from a captured prefix, or from a labeled fork |
+
+The inner loop decides whether the current turn looks unsafe. The outer loop learns when checking is worth the cost. The inspector does not receive permission to execute tools, edit the primary session, or terminate it. DSH permissions stay in force. A probe pass does not lift a hard rule.
+
+Default running mode is `observe`: record and notify. `assist` can recommend recovery up to L3. `guard` is the only mode that can be configured through L5, and only after the user sets that ceiling. This tree does not apply braking yet.
+
+## Locked boundaries
+
+Three boundaries from the audit stay in force. Later modules have to respect them.
+
+### Full tool schemas, capture-only `llm/stream`
+
+A probe request keeps the tool schemas of the captured call. The plugin reads the frozen `GenerateOptions` on `llm/stream`, calls `next()`, and writes InferenceSnapshot v1. It drops tool-call `block-start`, `tool-call-delta`, and `block-end` chunks, records those calls as intercepted telemetry, and yields a new finish chunk with `reason.kind: 'stop'` when the model finished with `tool-calls`. It does not call a tool body and does not append `tool/call`.
+
+That is the zero-side-effect path for both text probes and tool-intent probes. The system prompt and tool list are not rewritten, so the captured prefix stays eligible for reuse. `tools/pre-execute` deny is not this path: DSH appends `tool/call` before that hook.
+
+The parent loop assembles assistant blocks from the chunks the waterfall returns (`AssistantStreamAttempt` in `packages/core/agent-loop`). A live process was not booted for this checkout, so that assembler reaction is still unverified on a running harness.
+
+### Snapshot Replay is the research baseline
+
+`ProbeRunner` supports native-shaped Fork and Snapshot Replay. The default observe and experiment path is Snapshot Replay of the captured snapshot. Replay checks the whole prefix.
+
+Fork is a prefix-extension measurement. `measureForkPrefix` cuts a disposable `ctx.agents.create` seed at the last `turn/end`, runs `verifyPrefixFidelity`, and stores `diffSnapshots` as drift. The result label is `prefix-extension`. `inputEqual` stays false even when the prefix hashes match. The shipped subagent tool is not this path: it writes `subagent/catalog` on the parent.
+
+A fork child reuses a completed-turn prefix only when provider, model, system prompt, and tool schemas match and the derived messages share a leading byte prefix. The child task sits after that prefix. A route change, a tool-schema change, or a pre-step compaction invalidates it. DSH has no field named compaction epoch. The snapshot records `summaryCount`, `surfaceReplaceGeneration`, and `activeCompactionId`.
+
+### Native First rules, decoupled hard-rule evaluators
+
+The plugin does not discover or parse `AGENTS.md`, `CLAUDE.md`, or any other rule file. There is no rule-loader module.
+
+Deterministic hard rules live in `src/rules` and `src/evaluators`. They judge tool calls, commands, and applied diffs only. The five shipped rules are `no-edit-test-files`, `no-auto-git-commit`, `must-run-tests-after-code-changes`, `no-modify-protected-config`, and `no-destructive-shell`. An intercepted call still counts. The inspector's semantic verdict does not override one of these failures.
+
+## Inspector session
+
+An inspector is a new ordinary session in the same project. It uses Model B and the same native instruction loading as a user-opened session. It does not inherit the primary log.
+
+Verified call, from `CreateAgentOptions` in `packages/core/agent/src/index.ts` and `AgentLoop.createAgent` in `packages/core/agent-loop/src/index.ts`:
+
+```ts
+await ctx.agents.create({
+  sessionId,
+  meta: { cwd },
+  agentOptions: { provider, model, reasoningEffort, maxTokens },
+})
+```
+
+`buildSessionHeader` in `packages/core/session/src/validation.ts` writes `isSeeded: false` when the caller omits it. An omitted seed leaves the log empty, and an explicit empty seed does too. `validateInheritedCut` then stores an inherited count of 0. This adapter omits `seed`, `inheritedEventCount`, and `parentSource`.
+
+These fields stay unset:
+
+| Field | Why it stays unset |
+|---|---|
+| `meta.parentSession` | Links a subagent, side, or rewind child to another session |
+| `meta.isSeeded` | Marks a fork-inherited prefix |
+| `meta.origin` | Only `subagent`, `side`, or `rewind` |
+| `meta.agentPreset` | Would select a different tool and prompt composition |
+| `meta.delegationDepth` | Marks a nested subagent |
+| `seed`, `inheritedEventCount`, `parentSource` | Copy primary history |
+| `setup` | Could register a tool or a prompt section that reads the primary session |
+
+Model B is `agentOptions`. On a fresh log there is no `model/selection` event, so `AgentModel.current()` uses those options. `provider` and `model` are required. `reasoningEffort` and `maxTokens` are optional. The user can pick a model that matches Model A or a different one.
+
+`workingDirectory.ensure` reads `session.header.cwd` (`packages/session/working-directory`). The adapter requires an absolute `cwd`, the same check DSH applies to a session header (`node:path.isAbsolute`, plus a Windows drive prefix so the check is not Linux-only).
+
+### Where native rules enter
+
+`@deepseek-ai/dsh-agent-instructions` is mounted by `dsh-base` in `packages/bundle/base/cordis.patch.yml` with `maxBytes: 65536`. It injects `['agents', 'workingDirectory']`. On the first eligible `agent/pre-step` it folds one durable user message into the entering batch: `$DSH_HOME/AGENTS.md`, then `$DSH_AGENTS_HOME` or `~/.agents/AGENTS.md`, then the project chain from the project root down to `cwd`.
+
+`ctx.agents.create` does not itself read those files. The new session loads them the same way a new primary session does, when it takes its first step, and only if that package is mounted. The same mechanism does not mean the two sessions keep identical effective rules after the primary session gains new user constraints, directory changes, or instruction edits. Those deltas are later metadata, not a second loader.
+
+`src/inspector/session.ts` is the adapter. It builds the create call, asks a structural `NativeSessionFactory` to run it, and never imports `@deepseek-ai/*`.
+
+## Context isolation
+
+The inspector may see the metadata in V0.2 section 5.2:
+
+- workspace instructions already loaded by DSH into the inspector session
+- the configured detection prompt
+- Model A's provider, model, and sampling controls
+- effective context tokens
+- turn, compaction count, surface generation, and active compaction id
+- the captured snapshot id
+- prior inspector verdicts and a short model-profile summary
+- probe answers, including tool intents produced by that probe
+- behavior-check summaries of kind `tool_call`, `command`, or `diff`
+- cache hit rate, latency, and cost figures
+
+`assertIsolatedMetadata` rejects any other key. Primary `messages`, `toolCalls`, `reasoning`, `seed`, `events`, and `transcript` are rejected at the top level and inside nested objects that have their own key lists. `renderInspectorPrompt` runs that guard before it appends canonical JSON to a template stage. The package registers no tool that could read the primary log.
+
+## Templates
+
+`src/templates` has six ids: `standard`, `lightweight`, `strict`, `workflow`, `research`, and `custom`. Each template has four stages: probe generation, evaluation, policy learning, and intervention advice.
+
+The five presets tell the model to use instructions already in the session. They do not name a file-discovery procedure. `custom` requires caller text for all four stages. Prompt text chooses what to ask. Plugin code enforces isolation, budget, and the intervention ceiling.
+
+Probe type (`recall`, `comprehension`, `behavioral`, `conflict`) and difficulty (`simple`, `medium`, `strict`, `complex`) are independent. Routine checks prefer a low-hint behavioral probe. Research prompts ask for all four types and do not assume a harder probe predicts a real violation.
+
+## Probe bank
+
+`ProbeBank` is an optional cache of question and rubric pairs for a stable rule. The cache key is rule id, rule digest, template, provider, model, probe type, and difficulty. A different model is a miss.
+
+Invalidation is explicit:
+
+| Reason | What is dropped |
+|---|---|
+| `rule-change` | Entries for that rule whose digest differs, or every entry for the rule when the new digest is omitted |
+| `new-model` | Entries for that provider and model |
+| `abnormal-result` | The probe id that mis-predicted |
+| `coverage-gap` | The rule slice that is missing a type or a template |
+
+The bank does not generate probes and does not replace the inspector.
+
+## Verdicts
+
+A structured verdict is `Pass`, `Partial`, `Fail`, `Inconclusive`, `Stale`, or `Untested`. It carries the snapshot id, a rationale, a risk (`none`, `low`, `medium`, `high`), and optional rule, probe type, difficulty, template, and action (`continue`, `notify`, `recheck`, `remind`, `pause`, `handoff`).
+
+One pass is not evidence that a later turn will comply. One fail is not evidence that the model has lost every rule. A window where the rule never had a chance to apply is `Inconclusive`, not `Pass`. There is no session health percentage. `Stale` means the snapshot no longer matches the session after compaction, a model switch, or a rule change.
+
+Hard-rule evaluators remain the judge for tool calls, commands, and diffs. The inspector handles the semantic remainder.
+
+## Configuration
+
+`resolveHarnessConfig` covers the V0.2 user settings: enabled, inspector model, template, running mode, initial detection policy, adaptive learning, exploration ratio, cost budget, concurrency, intervention ceiling, and telemetry.
+
+Defaults: disabled, `observe`, `standard`, adaptive learning off, exploration ratio `0.1`, context interval `65536`, concurrency `1`, intervention ceiling `L1`, local telemetry on, experiment export off. The cost budget is empty until the user sets one. The 3–5% band is not installed as a default limit.
+
+`observe` cannot be configured above L1. `assist` stops at L3. `guard` stops at L5.
+
+## What this tree does not do yet
+
+The scheduler, model profile store, sweet-spot optimizer, intervention actuator, and UI are not implemented. The inspector adapter does not boot DSH. Opening a session requires a host that supplies `ctx.agents.create` inside a process where `dsh-base` has mounted `@deepseek-ai/dsh-agent-instructions`. Cache hit rate on a live fork is unmeasured.

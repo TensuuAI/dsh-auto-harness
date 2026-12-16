@@ -2,7 +2,7 @@
   "name": "dsh-auto-harness",
   "version": "0.1.0",
   "private": true,
-  "description": "Phase 1 contracts for DeepSeek Harness observe-mode snapshots, probe runs, and deterministic hard-rule evaluation.",
+  "description": "DSH observe-mode snapshots, native inspector sessions, and deterministic hard-rule evaluation.",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
