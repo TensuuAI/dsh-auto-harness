@@ -12,6 +12,8 @@ export type TelemetryType =
   | 'file_diff'
   | 'rule_verdict'
   | 'fidelity'
+  | 'trigger'
+  | 'experiment'
 
 interface TelemetryBase {
   v: typeof TELEMETRY_VERSION
@@ -75,6 +77,27 @@ export interface FidelityTelemetry extends TelemetryBase {
   sharedMessageCount: number
 }
 
+export interface TriggerTelemetry extends TelemetryBase {
+  type: 'trigger'
+  fire: boolean
+  kind: string | null
+  candidates: readonly string[]
+  suppressed: readonly { kind: string, guard: string }[]
+  snapshotId: string
+}
+
+export interface ExperimentTelemetry extends TelemetryBase {
+  type: 'experiment'
+  hypothesis: 'H2' | 'H3' | 'H4'
+  branch: string
+  status: string
+  continuationStatus: string
+  agrees: boolean | null
+  reactivationCandidate: boolean
+  inputEqual: boolean
+  mode: 'fork' | 'replay'
+}
+
 export type TelemetryRecord =
   | SnapshotTelemetry
   | ProbeTelemetry
@@ -83,3 +106,5 @@ export type TelemetryRecord =
   | FileDiffTelemetry
   | RuleVerdictTelemetry
   | FidelityTelemetry
+  | TriggerTelemetry
+  | ExperimentTelemetry

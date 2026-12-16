@@ -142,4 +142,12 @@ Defaults: disabled, `observe`, `standard`, adaptive learning off, exploration ra
 
 ## What this tree does not do yet
 
-The scheduler, model profile store, sweet-spot optimizer, intervention actuator, and UI are not implemented. `tests/dsh-runtime` boots the shipped headless profile and opens the inspector with `ctx.agents.create`. The local-adapter fork measurement is prefix fidelity, recorded by `verifyPrefixFidelity`. `npm run test:cache-bench` records a live DeepSeek usage row: on `deepseek-account` / `deepseek-flash` the seeded fork read 1920 cached tokens out of 2143 prompt tokens. That same fork's snapshot did not extend the parent prefix, because `systemPrompt` and `tools` differed.
+`src/scheduler` decides token-interval, compaction-event, random-sampling, and manual triggers. The token interval reads effective context only and keeps cumulative tokens and post-compaction tokens on the decision. Manual skips cooldown. A disabled plugin, a full cost budget, and a full concurrency slot suppress every candidate, including manual. A missing extra-cost ratio does not invent a budget block. Random draws come from the caller.
+
+`src/risk` keeps per-rule history from hard-rule reports and inspector verdicts. A live hard-rule Fail stays ahead of an inspector Pass. Compaction, a model switch, or a rule-digest change marks older samples stale. The score halves once per compaction step. Inconclusive adds no score. There is still no session health percentage.
+
+`src/experiments` opens the five H2/H3/H4 branches on one snapshot through `ProbeRunner` (replay by default, fork labeled and `inputEqual` false) and an optional seedless inspector session. It records agreement and a recall-reactivation candidate. It does not mark either hypothesis confirmed. `npm run test:experiment` runs that harness on a local fixture.
+
+The model profile store, sweet-spot optimizer, intervention actuator, and a plugin settings page are not implemented. `tests/dsh-runtime` boots the shipped headless profile and opens the inspector with `ctx.agents.create`. The local-adapter fork measurement is prefix fidelity, recorded by `verifyPrefixFidelity`. `npm run test:cache-bench` records a live DeepSeek usage row: on `deepseek-account` / `deepseek-flash` the seeded fork read 1920 cached tokens out of 2143 prompt tokens. That same fork's snapshot did not extend the parent prefix, because `systemPrompt` and `tools` differed.
+
+The package declares `dsh.bundle` so a DSH profile can list it. The patch inserts the observe plugin. The Web Plugins page shows that installed bundle; this package does not add a settings panel.

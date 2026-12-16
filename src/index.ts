@@ -143,3 +143,36 @@ export {
   type VerdictRisk,
   type VerdictStatus,
 } from './inspector/index.ts'
+export { apply, name as pluginName } from './observe/plugin.ts'
+export {
+  GUARD_REASONS,
+  TRIGGER_KINDS,
+  decideTrigger,
+  initialSchedulerState,
+  type GuardReason,
+  type SchedulerObservation,
+  type SchedulerOptions,
+  type SchedulerState,
+  type SuppressedTrigger,
+  type TriggerDecision,
+  type TriggerKind,
+} from './scheduler/index.ts'
+export {
+  RuleRiskMatrix,
+  type RiskContext,
+  type RiskSample,
+  type RiskSource,
+  type RiskTier,
+  type RuleRisk,
+} from './risk/index.ts'
+export {
+  EXPERIMENT_BRANCHES,
+  runFiveBranchExperiment,
+  runFixtureExperiment,
+  type BranchReport,
+  type BranchSpec,
+  type ExperimentBranchId,
+  type ExperimentInspector,
+  type ExperimentReport,
+  type HypothesisRecord,
+} from './experiments/index.ts'

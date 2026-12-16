@@ -17,6 +17,8 @@ The product can move toward automatic braking later. The first research target i
 | Custom `AGENTS.md` loader | Not built, and not planned |
 | Live DSH headless profile, local `LlmRuntime` adapter, real fork child | `npm run test:dsh-runtime`. Prefix extends; full hash does not |
 | Live DeepSeek prefix-cache measurement | `npm run test:cache-bench`. Account route, `deepseek-flash`. Fork cache read 1920 of 2143 prompt tokens |
+| V0.1 scheduler, per-rule risk, five-branch experiment | `src/scheduler`, `src/risk`, `src/experiments`. `npm run test:experiment` runs the local fixture |
+| DSH bundle metadata | `dsh.bundle` points at `cordis.patch.yml`. The Web Plugins page lists the installed bundle |
 
 ## P0 — technical validation
 
@@ -33,7 +35,7 @@ The headless profile boots with `dsh-base` mounted. `tests/dsh-runtime` covers t
 
 Done in this tree: capture, snapshot, replay-by-default, hard rules, local JSONL.
 
-Still open: driving the inspector model to emit probes, basic triggers (context, compaction, random, manual), a UI notice, and a persisted experiment log beyond the JSONL rows.
+Done from that list: token-interval, compaction, random, and manual triggers, with cooldown and budget guards, plus a five-branch JSONL record. Still open: driving the inspector model to emit probes, a UI notice, and a persisted experiment log beyond the JSONL rows.
 
 ## V0.2 — adaptive harness
 

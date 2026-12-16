@@ -43,6 +43,8 @@ These are untested.
 
 ## Experiment
 
+`runFiveBranchExperiment` opens these five branches on one InferenceSnapshot. Snapshot Replay is the default. A fork branch stays `inputEqual: false`. The continuation gets no probe reminder. Empty evidence is `Inconclusive`, not a pass. A hard-rule Fail overrides an inspector Pass. The report stores H2 agreement, H3 statuses, and an H4 reactivation candidate. None of those fields means the hypothesis is confirmed.
+
 On one primary snapshot, open five branches:
 
 1. Recall probe.

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Auto harness",
+    "description": "Records session snapshots, probe branches, and per-rule risk without writing those checks into the primary transcript."
+  }
+}

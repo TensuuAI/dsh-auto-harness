@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Auto harness",
+    "description": "记录会话快照、探针分支和逐条规则风险，并且不把这些检测写进主会话记录。"
+  }
+}

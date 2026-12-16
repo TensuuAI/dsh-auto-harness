@@ -2,20 +2,36 @@
   "name": "dsh-auto-harness",
   "version": "0.1.0",
   "private": true,
-  "description": "DSH observe-mode snapshots, native inspector sessions, and deterministic hard-rule evaluation.",
+  "description": "Observe-mode checks for a DSH session: snapshots, probes, and a rule risk record.",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": ">=0.3.0-rc.2 <0.4.0"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "src",
+    "locale",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/**/*.test.ts",
     "test:dsh-runtime": "node --import tsx --test tests/dsh-runtime.integration.test.ts",
-    "test:cache-bench": "node --import tsx tests/cache-bench.command.ts"
+    "test:cache-bench": "node --import tsx tests/cache-bench.command.ts",
+    "test:experiment": "node --import tsx src/experiments/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.19.3",
