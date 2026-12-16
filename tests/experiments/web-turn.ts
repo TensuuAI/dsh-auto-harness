@@ -131,17 +131,6 @@ async function main(): Promise<void> {
   }
   const sessionId = (created as { sessionId?: string } | undefined)?.sessionId
   if (sessionId === undefined || sessionId.length === 0) throw new Error('session/create returned no session id')
-  try {
-    await call(cookie, 'session/selectModel', {
-      sessionId,
-      provider: 'deepseek-account',
-      model: 'deepseek-flash',
-      reasoningEffort: 'off',
-    })
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    process.stderr.write(`selectModel: ${redact(message)}\n`)
-  }
   const accepted = await call(cookie, 'session/prompt', {
     requestId: randomUUID(),
     sessionId,
