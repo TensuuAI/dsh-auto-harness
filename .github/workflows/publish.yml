@@ -34,6 +34,9 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      - name: Build package
+        run: npm run build
+
       - name: Unit tests
         run: |
           find tests -name '*.test.ts' ! -name '*.integration.test.ts' -print0 \

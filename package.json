@@ -13,13 +13,17 @@
     "dsh": ">=0.3.0-rc.2 <0.4.0"
   },
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./client": "./client.js"
   },
   "files": [
+    "dist",
     "src",
     "locale",
     "client.js",
@@ -39,6 +43,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "test": "node --import tsx --test tests/**/*.test.ts",
     "test:dsh-runtime": "node --import tsx --test tests/dsh-runtime.integration.test.ts",
     "test:cache-bench": "node --import tsx tests/cache-bench.command.ts",
