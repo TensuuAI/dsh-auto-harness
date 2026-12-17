@@ -282,10 +282,15 @@ function ownedFile(ctx: ObserveHost, config: ObservePluginConfig): string | unde
 
 function parentOf(ctx: ObserveHost, sessionId: string | undefined): string | undefined {
   if (sessionId === undefined) return undefined
-  const sessions = (ctx as { sessions?: { get?: (id: string) => { header?: { parentSession?: unknown } } | undefined } }).sessions
-  if (sessions === undefined || typeof sessions.get !== 'function') return undefined
-  const parent = sessions.get(sessionId)?.header?.parentSession
-  return typeof parent === 'string' && parent.length > 0 ? parent : undefined
+  try {
+    // The web plugin context does not inject `sessions`. Reading it throws.
+    const sessions = (ctx as { sessions?: { get?: (id: string) => { header?: { parentSession?: unknown } } | undefined } }).sessions
+    if (sessions === undefined || typeof sessions.get !== 'function') return undefined
+    const parent = sessions.get(sessionId)?.header?.parentSession
+    return typeof parent === 'string' && parent.length > 0 ? parent : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function profileDir(ctx: ObserveHost): string | undefined {

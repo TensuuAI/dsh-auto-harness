@@ -126,6 +126,25 @@ describe('subagent detection and the anti-loop guard', () => {
     const ids = status.snapshot({ enabled: true, mode: 'observe', contextTokenInterval: 1 }).ticks.map((tick) => tick.sessionId)
     assert.deepEqual(ids, ['child-of-main'])
   })
+
+  it('still records a normal turn when the session service is not injected', async () => {
+    const status = new StatusBoard()
+    const plugin = host(new Map())
+    Object.defineProperty(plugin, 'sessions', {
+      get() {
+        throw new Error('cannot get property "sessions" without inject')
+      },
+    })
+    apply(plugin, {
+      status,
+      clock: () => 10_000,
+      now: () => '2026-12-17T00:00:00.000Z',
+      cleanupEnabled: false,
+    })
+    await drain(plugin, 'session-main')
+    const ids = status.snapshot({ enabled: true, mode: 'observe', contextTokenInterval: 1 }).ticks.map((tick) => tick.sessionId)
+    assert.deepEqual(ids, ['session-main'])
+  })
 })
 
 function ports(created: string[], duringCreate: (sessionId: string) => Promise<void>) {
