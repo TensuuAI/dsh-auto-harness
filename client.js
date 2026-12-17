@@ -155,6 +155,36 @@ window.__ModuleLoader__.load({
       }).format(date)
     }
 
+    /** Glance icon for one stored verdict. Same tones as statusTone. */
+    function statusIcon(tone) {
+      const color = tone === 'danger'
+        ? 'var(--dsw-alias-state-error-primary)'
+        : tone === 'warning'
+          ? 'var(--dsw-alias-state-warn-primary)'
+          : tone === 'success'
+            ? 'var(--dsw-alias-state-success-primary)'
+            : 'var(--dsw-alias-label-tertiary)'
+      const shape = tone === 'warning'
+        ? h('path', { d: 'M8 2.2 13.6 13.2H2.4L8 2.2Z', stroke: 'currentColor', strokeWidth: '1.3', strokeLinejoin: 'round' })
+        : h('circle', { cx: '8', cy: '8', r: '5.5', stroke: 'currentColor', strokeWidth: '1.3' })
+      const mark = tone === 'danger'
+        ? h('path', { d: 'M5.6 5.6 10.4 10.4M10.4 5.6 5.6 10.4', stroke: 'currentColor', strokeWidth: '1.4', strokeLinecap: 'round' })
+        : tone === 'warning'
+          ? h('path', { d: 'M8 6.1v3.1M8 11.15h.01', stroke: 'currentColor', strokeWidth: '1.4', strokeLinecap: 'round' })
+          : tone === 'success'
+            ? h('path', { d: 'M5.3 8.15 7.15 10 10.8 6.15', stroke: 'currentColor', strokeWidth: '1.4', strokeLinecap: 'round', strokeLinejoin: 'round' })
+            : h('path', { d: 'M5.6 8h4.8', stroke: 'currentColor', strokeWidth: '1.4', strokeLinecap: 'round' })
+      return h('svg', {
+        viewBox: '0 0 16 16',
+        width: '16',
+        height: '16',
+        fill: 'none',
+        'aria-hidden': 'true',
+        'data-harness-history-icon': tone,
+        style: { flex: '0 0 auto', color },
+      }, shape, mark)
+    }
+
     function harnessMark(color) {
       return h('svg', {
         viewBox: '0 0 16 16',
@@ -736,17 +766,25 @@ window.__ModuleLoader__.load({
             h('h3', { style: title }, t('historyTitle')),
             rounds.map((item) => {
               const open = item.reportNumber === openId
+              const tone = statusTone(item.statusLabel)
+              const verdict = statusText(t, item.statusLabel)
+              const label = historyLabel(t, item)
               return h('div', {
                 key: item.reportNumber,
                 'data-harness-history-item': item.reportNumber,
                 'data-harness-history-open': open ? 'yes' : 'no',
+                'data-harness-history-status': tone,
                 style: { display: 'grid', gap: '8px' },
               },
               h('button', {
                 type: 'button',
                 'aria-expanded': open ? 'true' : 'false',
+                'aria-label': verdict.length > 0 ? `${verdict}. ${label}` : label,
                 onClick: () => { toggle(item.reportNumber, open) },
                 style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
                   textAlign: 'left',
                   border: 0,
                   borderRadius: 'var(--dsw-radius-md, 12px)',
@@ -757,7 +795,7 @@ window.__ModuleLoader__.load({
                   cursor: 'pointer',
                   font: 'inherit',
                 },
-              }, historyLabel(t, item)),
+              }, statusIcon(tone), label),
               open ? bodyFor(item) : null)
             }))
         }
