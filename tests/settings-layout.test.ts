@@ -27,4 +27,13 @@ describe('settings field width', () => {
       assert.match(around(marker), /maxWidth: '120px'/)
     }
   })
+
+  it('paints the expanded dock card with an opaque surface in both themes', () => {
+    const card = around("'data-harness-dock-card'", 1400)
+    assert.match(card, /backgroundColor: 'var\(--dsw-alias-bg-layer-1\)'/)
+    assert.match(card, /backgroundImage: 'linear-gradient\(var\(--dsw-alias-card-fill, var\(--dsw-alias-bg-layer-1\)\), var\(--dsw-alias-card-fill, var\(--dsw-alias-bg-layer-1\)\)\)'/)
+    assert.match(card, /backdropFilter: 'none'/)
+    assert.equal(card.includes('--dsw-specific-menu'), false)
+    assert.equal(card.includes('backgroundColor'), true)
+  })
 })
