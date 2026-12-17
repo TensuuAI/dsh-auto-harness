@@ -61,9 +61,9 @@ export class HarnessRuntime {
   constructor(private readonly options: HarnessRuntimeOptions) {}
 
   /**
-   * Text for the next system-prompt assembly. A frozen model request cannot
-   * grow a `system` field, so intervene mode contributes this section instead.
-   * Observe contributes nothing and drops a queued reminder.
+   * Queued reminder text. Observe drops it. The plugin does not register a
+   * system-prompt section, so this text never enters a frozen parent turn.
+   * A writable intervene request still receives it through `prepare`.
    */
   reminderText(): string {
     const mode = surfaceOf(this.currentConfig()).mode

@@ -36,6 +36,7 @@ export class ObserveCapture {
   private readonly records: TelemetryRecord[] = []
   private readonly snapshots: InferenceSnapshot[] = []
   private readonly folds = new Map<string, SessionFold>()
+  private readonly seenCallIds = new Set<string>()
   private seq = 0
   private requestCount = 0
   private readonly now: () => string
@@ -123,6 +124,8 @@ export class ObserveCapture {
   }
 
   recordInterceptedCall(call: InterceptedToolCall): void {
+    if (this.seenCallIds.has(call.id)) return
+    this.seenCallIds.add(call.id)
     const row: ToolCallTelemetry = {
       v: TELEMETRY_VERSION,
       ts: this.now(),

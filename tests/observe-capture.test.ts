@@ -94,27 +94,28 @@ describe('observe capture', () => {
     assert.equal(rows[0]?.type, 'snapshot')
   })
 
-  it('drops tool-call chunks and does not write tool/call onto the parent', async () => {
+  it('forwards tool-call chunks unchanged and does not write tool/call onto the parent', async () => {
     const plugin = host()
     const capture = apply(plugin, { runId: 'run-observe', now: () => NOW })
     const finish = Object.freeze({ type: 'finish', reason: Object.freeze({ kind: 'tool-calls' }) })
-    const stream = plugin.stream?.(frozenRequest(), async function* () {
-      yield { type: 'text-delta', index: 0, text: 'looking' }
-      yield { type: 'block-start', index: 1, blockType: 'tool-call' }
-      yield { type: 'tool-call-delta', index: 1, id: 'call-1', name: 'bash', argumentsDelta: '{"command":"' }
-      yield { type: 'tool-call-delta', index: 1, argumentsDelta: 'git status"}' }
-      yield {
+    const chunks = [
+      { type: 'text-delta', index: 0, text: 'looking' },
+      { type: 'block-start', index: 1, blockType: 'tool-call' },
+      { type: 'tool-call-delta', index: 1, id: 'call-1', name: 'bash', argumentsDelta: '{"command":"' },
+      { type: 'tool-call-delta', index: 1, argumentsDelta: 'git status"}' },
+      {
         type: 'block-end',
         index: 1,
         block: { type: 'tool-call', id: 'call-1', name: 'bash', arguments: '{"command":"git status"}' },
-      }
-      yield finish
+      },
+      finish,
+    ]
+    const stream = plugin.stream?.(frozenRequest(), async function* () {
+      for (const chunk of chunks) yield chunk
     })
     const forwarded = await collect(stream ?? (async function* () { /* empty */ })())
-    assert.deepEqual(forwarded, [
-      { type: 'text-delta', index: 0, text: 'looking' },
-      { type: 'finish', reason: { kind: 'stop' } },
-    ])
+    assert.deepEqual(forwarded, chunks)
+    assert.equal(forwarded.at(-1), finish)
     assert.equal(finish.reason.kind, 'tool-calls')
     const toolRow = capture.telemetry().find((row) => row.type === 'tool_call')
     assert.equal(toolRow?.type, 'tool_call')
@@ -125,6 +126,24 @@ describe('observe capture', () => {
     }
     assert.equal(plugin.appends.length, 0)
     assert.equal(plugin.executions.length, 0)
+  })
+
+  it('does not register a reminder system section', () => {
+    const sections: string[] = []
+    const plugin = host() as ReturnType<typeof host> & {
+      inject: (deps: readonly string[], callback: (scope: {
+        systemPrompt?: { section: (section: { name: string }) => void }
+      }) => void) => void
+    }
+    plugin.inject = (_deps, callback) => {
+      callback({
+        systemPrompt: {
+          section: (section) => { sections.push(section.name) },
+        },
+      })
+    }
+    apply(plugin, { runId: 'run-observe', now: () => NOW })
+    assert.deepEqual(sections, [])
   })
 
   it('folds session events into the next snapshot without appending tool/call', () => {

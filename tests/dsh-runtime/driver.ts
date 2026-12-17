@@ -94,10 +94,10 @@ async function main(): Promise<void> {
 
     const state = flags()
     const probeExecutions = state.__harnessProbeExecutions ?? 0
-    if (probeExecutions !== 0) throw new Error(`probe_tool executed ${String(probeExecutions)} times`)
-    if (parentToolCalls.length !== 0) throw new Error('parent session appended tool/call')
+    if (probeExecutions !== 1) throw new Error(`probe_tool executed ${String(probeExecutions)} times`)
+    if (parentToolCalls.length !== 1) throw new Error(`parent session tool/call count is ${String(parentToolCalls.length)}`)
     if (state.__harnessFinish?.reason.kind !== 'tool-calls') {
-      throw new Error('capture-only mutated or dropped the original tool-calls finish chunk')
+      throw new Error('the parent stream replaced the original tool-calls finish chunk')
     }
     if (state.__harnessRequestFrozen !== true || state.__harnessMessagesFrozen !== true) {
       throw new Error('llm/stream did not receive a frozen GenerateOptions')
@@ -180,8 +180,8 @@ async function main(): Promise<void> {
     if (inspectorSnapshot?.model.model !== INSPECTOR_MODEL) {
       throw new Error(`inspector model is ${inspectorSnapshot?.model.model ?? 'missing'}`)
     }
-    if ((flags().__harnessProbeExecutions ?? 0) !== 0) {
-      throw new Error('probe_tool executed during fork or inspector')
+    if ((flags().__harnessProbeExecutions ?? 0) !== 1) {
+      throw new Error('probe_tool ran again during fork or inspector')
     }
     const telemetryText = serializeTelemetry(capture.telemetry())
     const telemetry = parseTelemetry(telemetryText)

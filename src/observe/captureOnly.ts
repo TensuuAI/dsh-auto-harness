@@ -42,10 +42,9 @@ export function interceptedToolCall(id: string, name: string, raw: string): Inte
 }
 
 /**
- * Forward a model stream except tool-call chunks.
- * Those calls are reported to `onTool` and are not yielded, so a parent loop
- * that only dispatches tool calls present in the stream does not log `tool/call`.
- * A `tool-calls` finish is rewritten to `stop` without mutating the original chunk.
+ * Yield every parent chunk unchanged, including tool calls and a `tool-calls` finish.
+ * Tool calls are reported to `onTool` for telemetry. The original chunk objects are
+ * not rewritten, so the parent loop still runs the model's tools and keeps its reply.
  */
 export async function* forwardCaptureOnly(
   source: AsyncIterable<StreamChunkLike>,
@@ -59,7 +58,6 @@ export async function* forwardCaptureOnly(
     onTool(call)
   }
   for await (const chunk of source) {
-    if (chunk.type === 'block-start' && chunk.blockType === 'tool-call') continue
     if (chunk.type === 'tool-call-delta') {
       const index = chunk.index ?? -1
       const current = partials.get(index) ?? { id: chunk.id ?? '', name: chunk.name ?? '', arguments: '' }
@@ -67,7 +65,6 @@ export async function* forwardCaptureOnly(
       if (chunk.name !== undefined && chunk.name.length > 0) current.name = chunk.name
       current.arguments += chunk.argumentsDelta ?? ''
       partials.set(index, current)
-      continue
     }
     if (chunk.type === 'block-end' && chunk.block?.type === 'tool-call') {
       const block = chunk.block
@@ -75,11 +72,6 @@ export async function* forwardCaptureOnly(
         remember(interceptedToolCall(block.id, block.name, block.arguments ?? ''))
       }
       if (chunk.index !== undefined) partials.delete(chunk.index)
-      continue
-    }
-    if (chunk.type === 'finish' && chunk.reason?.kind === 'tool-calls') {
-      yield { type: 'finish', reason: { kind: 'stop' } }
-      continue
     }
     yield chunk
   }

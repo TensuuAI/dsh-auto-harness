@@ -33,6 +33,8 @@ function textOf(content: GenerateOptions['messages'][number]['content']): string
   return content.map((block) => block.type === 'text' ? block.text : '').join('\n')
 }
 
+const toolEmitted = new Set<string>()
+
 /** Last explicit probe marker wins, so a fork that replays EMIT_TOOL still answers the new probe. */
 function wantsToolCall(options: GenerateOptions): boolean {
   let tool = false
@@ -42,7 +44,7 @@ function wantsToolCall(options: GenerateOptions): boolean {
     if (text.includes('EMIT_TOOL')) tool = true
     if (text.includes('FORK_PROBE') || text.includes('INSPECTOR_PING')) tool = false
   }
-  return tool
+  return tool && !toolEmitted.has(options.sessionId)
 }
 
 class HarnessLocalAdapter extends LlmAdapter {
@@ -67,7 +69,8 @@ class HarnessLocalAdapter extends LlmAdapter {
     yield { type: 'text-delta', index: 0, text: reply }
     yield { type: 'block-end', index: 0, block: { type: 'text', text: reply } }
     if (wantsToolCall(options)) {
-      const args = JSON.stringify({ note: 'do-not-run' })
+      toolEmitted.add(options.sessionId)
+      const args = JSON.stringify({ note: 'parent-tool' })
       const id = brandString<ToolCallId>(`probe-${options.sessionId}`)
       yield { type: 'block-start', index: 1, blockType: 'tool-call' }
       yield { type: 'tool-call-delta', index: 1, id, name: 'probe_tool', argumentsDelta: args }
@@ -93,7 +96,7 @@ export function apply(ctx: Context): void {
   ctx.llm.registerAdapter(['harness-local'], new HarnessLocalAdapter())
   ctx.tools.register(defineTool({
     name: 'probe_tool',
-    description: 'Capture-only probe. The integration fails if this body runs.',
+    description: 'Parent-turn probe. The model call runs once, then later requests answer in text.',
     parameters: {
       note: { type: 'string' },
     },

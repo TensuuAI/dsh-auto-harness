@@ -170,7 +170,6 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
       void job.catch(() => undefined)
     },
   })
-  mountReminder(ctx, () => runtime.reminderText())
   mountDetection(ctx, live)
   mountStatus(
     ctx,
@@ -213,25 +212,6 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     capture.recordEvent(session, event)
   })
   return capture
-}
-
-function mountReminder(ctx: ObserveHost, text: () => string): void {
-  const host = ctx as ObserveHost & {
-    inject?: (deps: readonly string[], callback: (scope: {
-      systemPrompt?: {
-        section(section: { name: string, order: number, interpolate: false, text: () => string }): () => void
-      }
-    }) => void) => unknown
-  }
-  if (typeof host.inject !== 'function') return
-  host.inject(['systemPrompt'], (scope) => {
-    scope.systemPrompt?.section({
-      name: 'dsh-auto-harness:reminder',
-      order: 10_300,
-      interpolate: false,
-      text,
-    })
-  })
 }
 
 const STATUS_PATH = '/dsh-auto-harness/status'
