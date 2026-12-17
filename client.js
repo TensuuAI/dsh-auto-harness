@@ -862,6 +862,7 @@ window.__ModuleLoader__.load({
           const { status, error, checkState, failure, reports, load, runCheck } = session
           const rounds = newestFirst(reports)
           const roundState = useRoundOpen(rounds)
+          const [exportState, setExportState] = React.useState('')
           const report = rounds[0]
           const empty = report === undefined
           const settings = status?.settings ?? {}
@@ -997,6 +998,31 @@ window.__ModuleLoader__.load({
             h('div', { style: { display: 'grid', gap: '4px' } },
               h('div', { style: detail }, t('modelConfig')),
               h('p', { 'data-harness-model-config': 'yes', style: { margin: '2px 0 0', fontSize: '13px', lineHeight: '20px' } }, modelLine(t, item, settings))),
+            h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+              h('button', {
+                type: 'button',
+                'data-harness-export-round': item.reportNumber,
+                onClick: () => {
+                  setExportState('')
+                  const params = new URLSearchParams({ report: item.reportNumber, session: item.sessionId })
+                  fetch(`/dsh-auto-harness/export?${params.toString()}`, { credentials: 'same-origin', headers: { accept: 'application/json' } })
+                    .then((response) => {
+                      if (!response.ok) throw new Error('export')
+                      return response.blob()
+                    })
+                    .then((blob) => {
+                      const url = URL.createObjectURL(blob)
+                      const link = document.createElement('a')
+                      link.href = url
+                      link.download = `check-${String(item.reportNumber).replace(/[^0-9A-Za-z_-]/g, '')}.json`
+                      link.click()
+                      URL.revokeObjectURL(url)
+                    })
+                    .catch(() => { setExportState(item.reportNumber) })
+                },
+                style: buttonStyle(false, false),
+              }, t('exportRound')),
+              exportState === item.reportNumber ? h('span', { role: 'status', style: hint }, t('exportRoundFailed')) : null),
             item.released === false ? h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
               item.inspectorSessionId ? h('button', {
                 type: 'button',

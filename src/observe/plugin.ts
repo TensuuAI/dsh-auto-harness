@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { ProbeRequest } from '../contracts/probe.ts'
 import type { ProbeResult } from '../contracts/runner.ts'
 import type { ProbeRunner } from '../probeRunner/runner.ts'
@@ -10,6 +10,7 @@ import { LiveDetection } from '../reports/live.ts'
 import { openProbeFork, type ProbeForkHost } from '../session/forkHost.ts'
 import { inspectorCreateMeta } from '../session/origin.ts'
 import { ReportStore } from '../reports/store.ts'
+import { readSessionTranscript, roundDocument } from '../reports/transcript.ts'
 import type { DetectionReport } from '../reports/types.ts'
 import { checkSessionId, readCheckBody } from '../settings/checkTarget.ts'
 import { StatusBoard, type StatusSettings } from '../settings/status.ts'
@@ -24,6 +25,7 @@ export const name = 'dsh-auto-harness-observe'
 
 interface StatusRequest {
   method?: string
+  url?: string
   on?(event: 'data' | 'end' | 'error', listener: (chunk?: Buffer | string) => void): void
 }
 
@@ -218,6 +220,7 @@ const STATUS_PATH = '/dsh-auto-harness/status'
 const CHECK_PATH = '/dsh-auto-harness/check'
 const MODELS_PATH = '/dsh-auto-harness/models'
 const REPORTS_PATH = '/dsh-auto-harness/reports'
+const EXPORT_PATH = '/dsh-auto-harness/export'
 const STATUS_FILE = join('dsh-auto-harness', 'status.json')
 const REPORTS_FILE = join('dsh-auto-harness', 'reports.json')
 
@@ -241,6 +244,15 @@ function reportsFile(ctx: ObserveHost, config: ObservePluginConfig): string | un
 function profileDir(ctx: ObserveHost): string | undefined {
   const dir = (ctx as { profileContext?: { dir?: unknown } }).profileContext?.dir
   return typeof dir === 'string' && dir.length > 0 ? dir : undefined
+}
+
+function harnessHome(ctx: ObserveHost): string | undefined {
+  const fromEnv = process.env.DSH_HOME
+  if (typeof fromEnv === 'string' && fromEnv.startsWith('/')) return fromEnv
+  const dir = profileDir(ctx)
+  if (dir === undefined) return undefined
+  const profiles = dirname(dir)
+  return basename(profiles) === 'profiles' ? dirname(profiles) : undefined
 }
 
 interface ForkableSession {
@@ -469,6 +481,38 @@ function mountStatus(
         }
         const body = JSON.stringify({ reports: detection?.reports() ?? [] })
         res.writeHead(200, headers)
+        res.end(req.method === 'HEAD' ? undefined : body)
+      },
+    }))
+    scope.effect(() => server.register({
+      kind: 'exact',
+      path: EXPORT_PATH,
+      auth: 'required',
+      handler: (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.writeHead(405, headers)
+          res.end('{"error":"method"}')
+          return
+        }
+        const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+        const reportNumber = url.searchParams.get('report') ?? ''
+        const sessionId = url.searchParams.get('session') ?? ''
+        const report = (detection?.reports() ?? []).find((item) => (
+          item.reportNumber === reportNumber && (sessionId.length === 0 || item.sessionId === sessionId)
+        ))
+        if (report === undefined) {
+          res.writeHead(404, headers)
+          res.end('{"error":"report"}')
+          return
+        }
+        const home = harnessHome(ctx)
+        const document = roundDocument(report, (id) => home === undefined ? undefined : readSessionTranscript(home, id))
+        const safeNumber = report.reportNumber.replace(/[^0-9A-Za-z_-]/g, '')
+        const body = JSON.stringify(document, null, 2)
+        res.writeHead(200, {
+          ...headers,
+          'content-disposition': `attachment; filename="check-${safeNumber}.json"`,
+        })
         res.end(req.method === 'HEAD' ? undefined : body)
       },
     }))
