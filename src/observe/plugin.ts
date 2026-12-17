@@ -5,6 +5,7 @@ import type { ProbeRunner } from '../probeRunner/runner.ts'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfig } from '../config.ts'
 import { checkSessionId, readCheckBody } from '../settings/checkTarget.ts'
 import { StatusBoard } from '../settings/status.ts'
+import { fixedProbePolicy, type FixedRuleToggles, type FixedTriggerToggles } from '../settings/fixedProbes.ts'
 import { harnessForSurface, readSetting, surfaceOf, type SettingSource, type SurfaceMode } from '../settings/surface.ts'
 import { ObserveCapture, type ObserveCaptureOptions } from './capture.ts'
 import { HarnessRuntime, type HarnessNotice } from './runtime.ts'
@@ -51,6 +52,11 @@ export interface ObservePluginConfig {
   enabled?: SettingSource<boolean>
   mode?: SettingSource<SurfaceMode>
   contextTokenInterval?: SettingSource<number>
+  fixedProbes?: SettingSource<boolean>
+  triggers?: SettingSource<FixedTriggerToggles>
+  rules?: SettingSource<FixedRuleToggles>
+  smartProbes?: SettingSource<boolean>
+  smartModel?: SettingSource<string>
   cooldownMs?: number
   sample?: () => number
   clock?: () => number
@@ -74,11 +80,31 @@ function legacyHarness(): HarnessConfig {
 
 function currentHarness(config: ObservePluginConfig): HarnessConfig {
   if (config.harness !== undefined) return config.harness
-  if (config.mode === undefined) return legacyHarness()
+  if (
+    config.mode === undefined
+    && config.fixedProbes === undefined
+    && config.triggers === undefined
+    && config.rules === undefined
+    && config.smartProbes === undefined
+  ) return legacyHarness()
+  const probes = fixedProbePolicy({
+    enabled: readSetting(config.fixedProbes, true),
+    triggers: readSetting(config.triggers, undefined),
+    rules: readSetting(config.rules, undefined),
+    smart: readSetting(config.smartProbes, false),
+    smartModel: readSetting(config.smartModel, ''),
+  })
   return harnessForSurface({
     enabled: readSetting(config.enabled, true),
     mode: readSetting(config.mode, 'observe'),
     contextTokenInterval: readSetting(config.contextTokenInterval, DEFAULT_CONTEXT_TOKEN_INTERVAL),
+    probes: {
+      fixedProbes: probes.enabled,
+      triggers: probes.triggers,
+      rules: probes.rules,
+      smartProbes: probes.smart,
+      smartModel: probes.smartModel,
+    },
   })
 }
 
@@ -172,7 +198,7 @@ function statusFile(ctx: ObserveHost, config: ObservePluginConfig): string | und
 function mountStatus(
   ctx: ObserveHost,
   status: StatusBoard,
-  settings: () => { enabled: boolean, mode: string, contextTokenInterval: number },
+  settings: () => ReturnType<typeof surfaceOf>,
   replay: (sessionId?: string) => Promise<boolean>,
   arm: (sessionId?: string) => void,
 ): void {

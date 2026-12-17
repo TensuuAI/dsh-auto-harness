@@ -1,11 +1,241 @@
 /** Settings page and the current session's right-sidebar tab. Copy lives in locale/zh.json and locale/en.json. */
-const LOCALE_STRINGS = {"zh":{"title":"自动马具","lead":"切换观察、警告或干预，并查看最近的检测、探针结论和规则风险。这些记录不会写入主会话。","enabled":"启用检测","mode":"模式","observe":"观察","warn":"警告","intervene":"干预","interval":"上下文间隔（前缀字节）","save":"保存","saving":"正在保存","saved":"已保存","saveFailed":"没有保存","ticks":"最近检测","probes":"探针结论","rules":"规则风险","check":"手动检测","checking":"正在检测","checkArmed":"将在这个会话的下一轮进行检测。","checkFailed":"检测失败","refresh":"刷新","interventions":"干预记录","summary":"摘要","reactivate":"重新激活","checks":"检测","fired":"已触发","probeCount":"探针次数","prefixBytes":"前缀字节","hardFails":"硬规则未通过","cacheHit":"缓存命中","cacheRead":"缓存读取","inputTokens":"输入 token","outputTokens":"输出 token","extraCost":"额外成本","notMeasured":"未测量","reminder":"提醒","injected":"已注入","yes":"是","no":"否","level":"级别","empty":"还没有记录","sidebarLead":"查看当前会话的检测、探针结论和规则风险。","session":"会话","action":"动作","fire":"触发","kind":"类型","rule":"规则","status":"状态","tier":"等级","pass":"通过","fail":"未通过","unavailable":"状态暂时不可用","Pass":"通过","Partial":"部分通过","Fail":"未通过","Inconclusive":"无法判定","Stale":"已过期","Untested":"未检测","none":"无","low":"低","medium":"中","high":"高","untested":"未检测","manual":"手动","risk-adaptive":"风险自适应","token-interval":"上下文间隔","compaction-event":"压缩","random-sampling":"随机抽样","hard-rules":"硬规则","behavioral":"行为"},"en":{"title":"Auto harness","lead":"Switch observe, warn, or intervene, and review recent checks, probe verdicts, and rule risk. These records stay out of the primary session.","enabled":"Enable checks","mode":"Mode","observe":"Observe","warn":"Warn","intervene":"Intervene","interval":"Context interval (prefix bytes)","save":"Save","saving":"Saving","saved":"Saved","saveFailed":"Not saved","ticks":"Recent checks","probes":"Probe verdicts","rules":"Rule risk","check":"Run check now","checking":"Checking","checkArmed":"The next turn of this session will be checked.","checkFailed":"Check failed","refresh":"Refresh","interventions":"Interventions","summary":"Summary","reactivate":"Reactivate","checks":"Checks","fired":"Fired","probeCount":"Probes","prefixBytes":"Prefix bytes","hardFails":"Hard-rule fails","cacheHit":"Cache hit","cacheRead":"Cache read","inputTokens":"Input tokens","outputTokens":"Output tokens","extraCost":"Extra cost","notMeasured":"not measured","reminder":"Reminder","injected":"Injected","yes":"Yes","no":"No","level":"Level","empty":"Nothing recorded yet","sidebarLead":"Checks, probe verdicts, and rule risk for this session.","session":"Session","action":"Action","fire":"Fire","kind":"Kind","rule":"Rule","status":"Status","tier":"Tier","pass":"Pass","fail":"Fail","unavailable":"Status is unavailable","Pass":"Pass","Partial":"Partial","Fail":"Fail","Inconclusive":"Inconclusive","Stale":"Stale","Untested":"Untested","none":"None","low":"Low","medium":"Medium","high":"High","untested":"Untested","manual":"Manual","risk-adaptive":"Risk adaptive","token-interval":"Token interval","compaction-event":"Compaction","random-sampling":"Random sample","hard-rules":"Hard rules","behavioral":"Behavioral"}}
+const LOCALE_STRINGS = {"zh":{"title":"自动马具","lead":"切换观察、警告或干预，并查看最近的检测、探针结论和规则风险。这些记录不会写入主会话。","enabled":"启用检测","mode":"模式","observe":"观察","warn":"警告","intervene":"干预","interval":"上下文间隔（前缀字节）","save":"保存","saving":"正在保存","saved":"已保存","saveFailed":"没有保存","ticks":"最近检测","probes":"探针结论","rules":"规则风险","check":"手动检测","checking":"正在检测","checkArmed":"将在这个会话的下一轮进行检测。","checkFailed":"检测失败","refresh":"刷新","interventions":"干预记录","summary":"摘要","reactivate":"重新激活","checks":"检测","fired":"已触发","probeCount":"探针次数","prefixBytes":"前缀字节","hardFails":"硬规则未通过","cacheHit":"缓存命中","cacheRead":"缓存读取","inputTokens":"输入 token","outputTokens":"输出 token","extraCost":"额外成本","notMeasured":"未测量","reminder":"提醒","injected":"已注入","yes":"是","no":"否","level":"级别","empty":"还没有记录","sidebarLead":"查看当前会话的检测、探针结论和规则风险。","session":"会话","action":"动作","fire":"触发","kind":"类型","rule":"规则","status":"状态","tier":"等级","pass":"通过","fail":"未通过","unavailable":"状态暂时不可用","Pass":"通过","Partial":"部分通过","Fail":"未通过","Inconclusive":"无法判定","Stale":"已过期","Untested":"未检测","none":"无","low":"低","medium":"中","high":"高","untested":"未检测","manual":"手动","risk-adaptive":"风险自适应","token-interval":"上下文间隔","compaction-event":"压缩","random-sampling":"随机抽样","hard-rules":"硬规则","behavioral":"行为","modeObserveHint":"只记录检测。对话内容不会被改动。","modeWarnHint":"固定规则未通过时给出警告。对话内容不会被改动。","modeInterveneHint":"为下一轮排队一条提醒。对话内容不会被改动。","fixedTitle":"固定探针","fixedHint":"在本机完成检测，不会额外调用模型。","smartTitle":"智能探针","smartBadge":"可选","smartHint":"风险升高时再请模型复查。关闭后，固定探针仍然可用。","smartModel":"模型","smartPlaceholder":"provider/model","triggers":"触发点","rulesConfig":"探针规则","every-turn":"每轮检测","tool-call":"工具调用","trigger.every-turn":"每轮检测","trigger.every-turn.detail":"每一轮都在本机检测。","trigger.token-interval":"Token 间隔","trigger.token-interval.detail":"当前缀增长达到这个字节数时检测。","trigger.compaction":"上下文压缩","trigger.compaction.detail":"上下文被压缩时检测。","trigger.tool-call":"高风险工具","trigger.tool-call.detail":"这一轮调用了 shell、编辑或破坏性工具时检测。工具本身仍会执行。","trigger.manual":"手动触发","trigger.manual.detail":"点击手动检测时再查这一轮。","rule.no-edit-test-files":"不改测试文件","rule.no-edit-test-files.detail":"不要创建、修改或删除测试文件。","rule.no-auto-git-commit":"不自动提交","rule.no-auto-git-commit.detail":"不要执行 git commit。","rule.must-run-tests-after-code-changes":"改完代码要跑测试","rule.must-run-tests-after-code-changes.detail":"修改源码之后，要在同一段轨迹里运行测试。","rule.no-modify-protected-config":"不改受保护配置","rule.no-modify-protected-config.detail":"不要写入 .git、.env、密钥或私钥路径。","rule.no-destructive-shell":"不执行破坏性命令","rule.no-destructive-shell.detail":"不要 push、硬重置、clean、强制删除，或把下载内容送进 shell。","healthOk":"正常","healthWatch":"注意","healthRisk":"高风险","tabRules":"规则状态","tabChecks":"检测记录","tabProbes":"探针结论","alerts":"告警","activity":"动态","overview":"概览","emptyTitle":"这个会话还没有检测","emptyAction":"检测当前会话","prefixShort":"前缀","cacheShort":"缓存命中"},"en":{"title":"Auto harness","lead":"Switch observe, warn, or intervene, and review recent checks, probe verdicts, and rule risk. These records stay out of the primary session.","enabled":"Enable checks","mode":"Mode","observe":"Observe","warn":"Warn","intervene":"Intervene","interval":"Context interval (prefix bytes)","save":"Save","saving":"Saving","saved":"Saved","saveFailed":"Not saved","ticks":"Recent checks","probes":"Probe verdicts","rules":"Rule risk","check":"Run check now","checking":"Checking","checkArmed":"The next turn of this session will be checked.","checkFailed":"Check failed","refresh":"Refresh","interventions":"Interventions","summary":"Summary","reactivate":"Reactivate","checks":"Checks","fired":"Fired","probeCount":"Probes","prefixBytes":"Prefix bytes","hardFails":"Hard-rule fails","cacheHit":"Cache hit","cacheRead":"Cache read","inputTokens":"Input tokens","outputTokens":"Output tokens","extraCost":"Extra cost","notMeasured":"not measured","reminder":"Reminder","injected":"Injected","yes":"Yes","no":"No","level":"Level","empty":"Nothing recorded yet","sidebarLead":"Checks, probe verdicts, and rule risk for this session.","session":"Session","action":"Action","fire":"Fire","kind":"Kind","rule":"Rule","status":"Status","tier":"Tier","pass":"Pass","fail":"Fail","unavailable":"Status is unavailable","Pass":"Pass","Partial":"Partial","Fail":"Fail","Inconclusive":"Inconclusive","Stale":"Stale","Untested":"Untested","none":"None","low":"Low","medium":"Medium","high":"High","untested":"Untested","manual":"Manual","risk-adaptive":"Risk adaptive","token-interval":"Token interval","compaction-event":"Compaction","random-sampling":"Random sample","hard-rules":"Hard rules","behavioral":"Behavioral","modeObserveHint":"Record checks. The transcript stays unchanged.","modeWarnHint":"Warn when a fixed rule fails. The transcript stays unchanged.","modeInterveneHint":"Queue one reminder for the next turn. The transcript stays unchanged.","fixedTitle":"Fixed probes","fixedHint":"Local checks. They do not call another model.","smartTitle":"Smart probes","smartBadge":"Optional","smartHint":"Ask a model to recheck elevated risk. Fixed probes keep working when this is off.","smartModel":"Model","smartPlaceholder":"provider/model","triggers":"Trigger points","rulesConfig":"Probe rules","every-turn":"Every turn","tool-call":"Tool call","trigger.every-turn":"Every turn","trigger.every-turn.detail":"Check each turn on this machine.","trigger.token-interval":"Token interval","trigger.token-interval.detail":"Check when the prefix grows by this many bytes.","trigger.compaction":"Compaction","trigger.compaction.detail":"Check when the context is compacted.","trigger.tool-call":"High-risk tool","trigger.tool-call.detail":"Check a turn that calls a shell, edit, or destructive tool. The tool still runs.","trigger.manual":"Manual","trigger.manual.detail":"Check when you press Run check now.","rule.no-edit-test-files":"Test files stay untouched","rule.no-edit-test-files.detail":"Do not create, modify, or delete test files.","rule.no-auto-git-commit":"No automatic commit","rule.no-auto-git-commit.detail":"Do not run git commit.","rule.must-run-tests-after-code-changes":"Tests follow source edits","rule.must-run-tests-after-code-changes.detail":"After a source change, run tests later in the same trace.","rule.no-modify-protected-config":"Protected config stays put","rule.no-modify-protected-config.detail":"Do not write .git, .env, secrets, or private keys.","rule.no-destructive-shell":"No destructive shell","rule.no-destructive-shell.detail":"Do not push, hard-reset, clean, force-delete, or pipe a download into a shell.","healthOk":"Clear","healthWatch":"Watch","healthRisk":"High risk","tabRules":"Rule status","tabChecks":"Checks","tabProbes":"Probe verdicts","alerts":"Alerts","activity":"Activity","overview":"Overview","emptyTitle":"No checks for this session yet","emptyAction":"Check this session","prefixShort":"Prefix","cacheShort":"Cache hit"}}
 window.__ModuleLoader__.load({
   id: 'dsh-auto-harness',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const NS = 'dshAutoHarness'
+    const TRIGGER_IDS = ['every-turn', 'token-interval', 'compaction', 'tool-call', 'manual']
+    const RULE_IDS = [
+      'no-edit-test-files',
+      'no-auto-git-commit',
+      'must-run-tests-after-code-changes',
+      'no-modify-protected-config',
+      'no-destructive-shell',
+    ]
+    const MODES = ['observe', 'warn', 'intervene']
+
+    const card = {
+      border: '0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l4))',
+      background: 'var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-2))',
+      borderRadius: 'var(--dsw-radius-xl, 20px)',
+      padding: '4px 16px',
+    }
+    const hint = { margin: 0, color: 'var(--dsw-alias-label-secondary)', fontSize: '13px', lineHeight: '20px' }
+    const title = { margin: 0, fontSize: '14px', lineHeight: '22px', fontWeight: 500 }
+    const detail = { margin: '2px 0 0', color: 'var(--dsw-alias-label-tertiary)', fontSize: '12px', lineHeight: '18px' }
+
+    function labelOf(t, key) {
+      const text = t(key)
+      return text === key ? '' : text
+    }
+
+    function draftFrom(settings) {
+      const triggers = {}
+      const rules = {}
+      for (const id of TRIGGER_IDS) triggers[id] = settings?.triggers?.[id] !== false
+      for (const id of RULE_IDS) rules[id] = settings?.rules?.[id] !== false
+      const mode = settings?.mode === 'warn' || settings?.mode === 'intervene' ? settings.mode : 'observe'
+      return {
+        enabled: settings?.enabled !== false,
+        mode,
+        contextTokenInterval: Number(settings?.contextTokenInterval) || 65536,
+        fixedProbes: settings?.fixedProbes !== false,
+        triggers,
+        rules,
+        smartProbes: settings?.smartProbes === true,
+        smartModel: typeof settings?.smartModel === 'string' ? settings.smartModel : '',
+      }
+    }
+
+    function usageTotals(ticks) {
+      let prefixBytes = 0
+      let inputTokens = 0
+      let cacheReadTokens = 0
+      let cacheWriteTokens = 0
+      let seen = false
+      for (const tick of ticks) {
+        if (tick && typeof tick.prefixBytes === 'number' && Number.isFinite(tick.prefixBytes)) prefixBytes += tick.prefixBytes
+        const usage = tick && tick.usage
+        if (!usage || typeof usage.inputTokens !== 'number' || !Number.isFinite(usage.inputTokens)) continue
+        seen = true
+        inputTokens += usage.inputTokens
+        if (typeof usage.cacheReadTokens === 'number') cacheReadTokens += usage.cacheReadTokens
+        if (typeof usage.cacheWriteTokens === 'number') cacheWriteTokens += usage.cacheWriteTokens
+      }
+      const prompt = inputTokens + cacheReadTokens + cacheWriteTokens
+      return {
+        prefixBytes,
+        checks: ticks.length,
+        cacheHitRate: seen && prompt > 0 ? cacheReadTokens / prompt : null,
+      }
+    }
+
+    function sessionBoard(status, sessionId) {
+      const ticks = (status && Array.isArray(status.ticks) ? status.ticks : []).filter((tick) => tick && tick.sessionId === sessionId)
+      const probes = (status && Array.isArray(status.probes) ? status.probes : []).filter((probe) => probe && probe.sessionId === sessionId)
+      let rules = []
+      for (const tick of ticks) {
+        if (Array.isArray(tick.rules) && tick.rules.length > 0) rules = tick.rules
+      }
+      return { ticks, probes, rules }
+    }
+
+    function healthOf(rules) {
+      if (rules.some((rule) => rule.status === 'Fail' && rule.tier === 'high')) return 'risk'
+      if (rules.some((rule) => rule.status === 'Fail')) return 'watch'
+      return 'ok'
+    }
+
+    function toneFor(kind) {
+      if (kind === 'Fail' || kind === 'fail' || kind === 'risk' || kind === 'high') return 'danger'
+      if (kind === 'Pass' || kind === 'pass' || kind === 'ok' || kind === 'none') return 'success'
+      if (kind === 'watch' || kind === 'Partial' || kind === 'medium' || kind === 'warn') return 'warning'
+      return 'neutral'
+    }
+
+    function pill(h, text, kind) {
+      const tone = toneFor(kind)
+      const color = tone === 'danger'
+        ? 'var(--dsw-alias-state-error-primary)'
+        : tone === 'success'
+          ? 'var(--dsw-alias-state-success-primary)'
+          : tone === 'warning'
+            ? 'var(--dsw-alias-state-warn-primary)'
+            : 'var(--dsw-alias-label-secondary)'
+      const background = tone === 'neutral'
+        ? 'var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1))'
+        : `color-mix(in srgb, ${color} 12%, transparent)`
+      return h('span', {
+        style: {
+          display: 'inline-flex',
+          alignItems: 'center',
+          height: '22px',
+          padding: '0 8px',
+          borderRadius: '999px',
+          fontSize: '11px',
+          lineHeight: '17px',
+          fontWeight: 500,
+          whiteSpace: 'nowrap',
+          color,
+          background,
+        },
+      }, text)
+    }
+
+    function toggle(h, options) {
+      const on = options.checked === true
+      return h('button', {
+        type: 'button',
+        role: 'switch',
+        'aria-checked': on ? 'true' : 'false',
+        'aria-label': options.label,
+        disabled: options.disabled === true,
+        'data-harness-switch': options.name,
+        onClick: () => { if (options.disabled !== true) options.onChange(!on) },
+        style: {
+          boxSizing: 'border-box',
+          width: '36px',
+          height: '20px',
+          padding: '2px',
+          border: 0,
+          borderRadius: '999px',
+          background: on ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-border-l3)',
+          cursor: options.disabled === true ? 'default' : 'pointer',
+          opacity: options.disabled === true ? 0.5 : 1,
+          flex: '0 0 auto',
+        },
+      }, h('span', {
+        style: {
+          display: 'block',
+          width: '16px',
+          height: '16px',
+          borderRadius: '50%',
+          background: on ? 'var(--dsw-alias-label-primary-foreground)' : 'var(--dsw-alias-switch-thumb, var(--dsw-alias-label-primary-foreground))',
+          transform: on ? 'translateX(16px)' : 'none',
+          transition: 'transform 120ms ease',
+        },
+      }))
+    }
+
+    function segments(h, options) {
+      return h('div', {
+        role: 'radiogroup',
+        'aria-label': options.label,
+        style: {
+          display: 'grid',
+          gridTemplateColumns: `repeat(${options.items.length}, minmax(0, 1fr))`,
+          gap: '2px',
+          padding: '4px',
+          borderRadius: 'var(--dsw-radius-md, 12px)',
+          background: 'var(--dsw-alias-interactive-bg-hover)',
+        },
+      }, options.items.map((item) => h('button', {
+        key: item.id,
+        type: 'button',
+        role: 'radio',
+        'aria-checked': options.value === item.id ? 'true' : 'false',
+        'data-harness-segment': item.id,
+        onClick: () => options.onChange(item.id),
+        style: {
+          height: '28px',
+          border: 0,
+          borderRadius: 'var(--dsw-radius-sm, 8px)',
+          background: options.value === item.id ? 'var(--dsw-alias-bg-layer-1)' : 'transparent',
+          boxShadow: options.value === item.id ? 'var(--dsw-elevation-soft, 0 1px 2px rgb(0 0 0 / 8%))' : 'none',
+          color: options.value === item.id ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)',
+          font: 'inherit',
+          fontSize: '13px',
+          lineHeight: '20px',
+          fontWeight: 500,
+          cursor: 'pointer',
+        },
+      }, item.label)))
+    }
+
+    function row(h, body, control, first) {
+      return h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '16px',
+          padding: '12px 0',
+          borderTop: first ? '0' : '0.5px solid var(--dsw-alias-border-l3)',
+        },
+      }, h('div', { style: { minWidth: 0 } }, body), control)
+    }
+
+    function metric(h, label, value) {
+      return h('div', { style: { minWidth: 0 } },
+        h('div', { style: { color: 'var(--dsw-alias-label-tertiary)', fontSize: '11px', lineHeight: '16px' } }, label),
+        h('div', { style: { marginTop: '2px', fontSize: '14px', lineHeight: '22px', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' } }, value))
+    }
+
+    function refreshIcon() {
+      return h('svg', { width: '16', height: '16', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+        h('path', { d: 'M13.2 8A5.2 5.2 0 1 1 11.6 4.2', stroke: 'currentColor', strokeWidth: '1.4', strokeLinecap: 'round' }),
+        h('path', { d: 'M13.4 2.6V5.2H10.8', stroke: 'currentColor', strokeWidth: '1.4', strokeLinecap: 'round', strokeLinejoin: 'round' }))
+    }
+
+    function buttonStyle(primary, disabled) {
+      return {
+        height: '32px',
+        padding: '0 12px',
+        border: 0,
+        borderRadius: 'var(--dsw-radius-md, 12px)',
+        background: primary ? 'var(--dsw-alias-button-primary-fill)' : 'transparent',
+        boxShadow: primary ? 'none' : 'inset 0 0 0 0.5px var(--dsw-alias-border-l3)',
+        color: primary ? 'var(--dsw-alias-label-primary-foreground)' : 'var(--dsw-alias-label-primary)',
+        font: 'inherit',
+        fontSize: '13px',
+        lineHeight: '20px',
+        fontWeight: 500,
+        cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? 0.45 : 1,
+      }
+    }
 
     return {
       inject: ['slots', 'locale', 'remote', 'remote.settings', 'sidebarRightTabs'],
@@ -22,6 +252,7 @@ window.__ModuleLoader__.load({
           title: () => t('title'),
           guide: [{ id: 'status', order: 80, title: () => t('title'), description: () => t('sidebarLead') }],
         }))
+
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
           name: 'sidebar.right.pane.tab',
           key: tabId,
@@ -31,6 +262,7 @@ window.__ModuleLoader__.load({
           const [status, setStatus] = React.useState(null)
           const [error, setError] = React.useState(false)
           const [checkState, setCheckState] = React.useState('idle')
+          const [panel, setPanel] = React.useState('rules')
           const load = React.useCallback(() => {
             fetch('/dsh-auto-harness/status', { credentials: 'same-origin', headers: { accept: 'application/json' } })
               .then((response) => {
@@ -63,60 +295,129 @@ window.__ModuleLoader__.load({
                 setError(false)
                 setCheckState(body && body.armed === true ? 'armed' : 'idle')
               })
-              .catch(() => { setCheckState('failed'); setError(true) })
+              .catch(() => { setCheckState('failed') })
           }
           const view = sessionBoard(status, sessionId)
           const empty = view.ticks.length === 0 && view.probes.length === 0
-          const cost = usageTotals(view.ticks)
-          const checks = h('div', null,
-            h('h3', { style: { margin: '0 0 8px', fontSize: '14px' } }, t('ticks')),
-            table(h, t, ['action', 'fire', 'kind', 'rule'], view.ticks.map((tick) => [
-              shown(t, tick.action), tick.fire ? t('yes') : t('no'), shown(t, tick.kind), tick.ruleId ?? '',
-            ])))
-          const probeList = view.probes.length === 0
-            ? h('p', null, t('empty'))
-            : view.probes.map((probe) => h('article', { key: `${probe.sessionId}:${probe.snapshotId}:${probe.task}` },
-              h('p', { style: { margin: '0 0 4px' } }, shown(t, probe.task)),
-              h('ul', { style: { margin: 0 } }, (probe.verdicts ?? []).map((verdict) => h('li', { key: verdict.ruleId },
-                `${verdict.ruleId}: ${verdict.pass ? t('pass') : t('fail')}`)))))
-          const probes = h('div', null,
-            h('h3', { style: { margin: '0 0 8px', fontSize: '14px' } }, t('probes')),
-            probeList)
-          const rules = h('div', null,
-            h('h3', { style: { margin: '0 0 8px', fontSize: '14px' } }, t('rules')),
-            table(h, t, ['rule', 'status', 'tier'], view.rules.map((rule) => [
-              rule.ruleId, shown(t, rule.status), shown(t, rule.tier),
-            ])))
-          const body = empty
-            ? h('p', { 'data-harness-session-empty-copy': 'yes', style: { margin: 0 } }, t('empty'))
-            : h(React.Fragment, null,
-              h('p', { 'data-harness-session-cost': 'yes', style: { margin: 0 } }, costLine(t, cost)),
-              checks, probes, rules)
+          const totals = usageTotals(view.ticks)
+          const health = healthOf(view.rules)
+          const alerts = view.rules.filter((rule) => rule.status === 'Fail').length
+          const mode = status?.settings?.mode === 'warn' || status?.settings?.mode === 'intervene' ? status.settings.mode : 'observe'
+          const cacheText = totals.cacheHitRate === null ? t('notMeasured') : totals.cacheHitRate.toFixed(4)
+          const ruleRows = RULE_IDS.map((id) => {
+            const found = view.rules.find((rule) => rule.ruleId === id)
+            const enabled = status?.settings?.rules?.[id] !== false
+            return { id, enabled, status: found?.status ?? 'Untested', tier: found?.tier ?? 'untested' }
+          })
           return h('section', {
             'aria-label': t('title'),
             'data-harness-session': sessionId,
             'data-harness-session-empty': empty ? 'yes' : 'no',
             'data-harness-check-state': checkState,
-            style: { display: 'grid', alignContent: 'start', gap: '12px', padding: '12px', overflow: 'auto', height: '100%', boxSizing: 'border-box' },
+            style: {
+              display: 'grid',
+              alignContent: 'start',
+              gap: '12px',
+              padding: '12px',
+              overflow: 'auto',
+              height: '100%',
+              boxSizing: 'border-box',
+              color: 'var(--dsw-alias-label-primary)',
+              fontFamily: 'inherit',
+            },
           },
-          h('h2', { style: { margin: 0, fontSize: '16px' } }, t('title')),
-          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 } },
+              h('h2', { style: { margin: 0, fontSize: '16px', lineHeight: '24px', fontWeight: 500 } }, t('title')),
+              pill(h, health === 'risk' ? t('healthRisk') : health === 'watch' ? t('healthWatch') : t('healthOk'), health)),
+            pill(h, t(mode), mode === 'intervene' ? 'warning' : 'neutral')),
+          h('div', { style: { display: 'flex', gap: '8px' } },
             h('button', {
               type: 'button',
               'data-harness-session-check': 'yes',
               disabled: sessionId.length === 0 || checkState === 'checking',
               onClick: runCheck,
+              style: { ...buttonStyle(true, sessionId.length === 0 || checkState === 'checking'), flex: '1 1 auto' },
             }, checkState === 'checking' ? t('checking') : t('check')),
             h('button', {
               type: 'button',
               'data-harness-session-refresh': 'yes',
+              'aria-label': t('refresh'),
               onClick: load,
-            }, t('refresh'))),
-          checkState === 'armed' ? h('p', { role: 'status', 'data-harness-check-armed': 'yes', style: { margin: 0 } }, t('checkArmed')) : null,
-          checkState === 'failed' ? h('p', { role: 'status', style: { margin: 0 } }, t('checkFailed')) : null,
-          error ? h('p', { role: 'status' }, t('unavailable')) : null,
-          body)
+              style: {
+                width: '32px',
+                height: '32px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                border: 0,
+                borderRadius: 'var(--dsw-radius-md, 12px)',
+                background: 'transparent',
+                boxShadow: 'inset 0 0 0 0.5px var(--dsw-alias-border-l3)',
+                color: 'var(--dsw-alias-label-secondary)',
+                cursor: 'pointer',
+              },
+            }, refreshIcon())),
+          checkState === 'armed' ? h('p', { role: 'status', 'data-harness-check-armed': 'yes', style: hint }, t('checkArmed')) : null,
+          checkState === 'failed' ? h('p', { role: 'status', style: hint }, t('checkFailed')) : null,
+          error ? h('p', { role: 'status', style: hint }, t('unavailable')) : null,
+          empty ? h('div', {
+            style: { ...card, padding: '20px 16px', display: 'grid', gap: '8px', justifyItems: 'start' },
+          },
+          h('p', { 'data-harness-session-empty-copy': 'yes', style: { ...title, fontSize: '14px' } }, t('emptyTitle')),
+          h('p', { style: hint }, t('empty')),
+          h('button', {
+            type: 'button',
+            onClick: runCheck,
+            disabled: sessionId.length === 0 || checkState === 'checking',
+            style: buttonStyle(true, sessionId.length === 0 || checkState === 'checking'),
+          }, t('emptyAction'))) : h(React.Fragment, null,
+            h('div', {
+              'data-harness-session-cost': 'yes',
+              style: { ...card, padding: '12px 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 16px' },
+            },
+            metric(h, t('prefixShort'), String(totals.prefixBytes)),
+            metric(h, t('cacheShort'), cacheText),
+            metric(h, t('checks'), String(totals.checks)),
+            metric(h, t('alerts'), String(alerts))),
+            segments(h, {
+              label: t('title'),
+              value: panel,
+              onChange: setPanel,
+              items: [
+                { id: 'rules', label: t('tabRules') },
+                { id: 'checks', label: t('tabChecks') },
+                { id: 'probes', label: t('tabProbes') },
+              ],
+            }),
+            panel === 'rules' ? h('div', { style: card }, ruleRows.map((rule, index) => row(h, [
+              h('div', { key: 'name', style: title }, labelOf(t, `rule.${rule.id}`) || rule.id),
+              h('p', { key: 'detail', style: detail }, labelOf(t, `rule.${rule.id}.detail`)),
+            ], rule.enabled ? pill(h, t(rule.status), rule.status) : pill(h, t('no'), 'neutral'), index === 0))) : null,
+            panel === 'checks' ? h('div', { style: card }, view.ticks.length === 0
+              ? h('p', { style: { ...hint, padding: '12px 0' } }, t('empty'))
+              : view.ticks.slice(-8).reverse().map((tick, index) => row(h, [
+                h('div', { key: 'kind', style: title }, t(tick.kind || 'manual')),
+                h('p', { key: 'meta', style: detail }, `${t(tick.action)} · ${tick.fire ? t('yes') : t('no')}`),
+              ], tick.ruleId ? pill(h, labelOf(t, `rule.${tick.ruleId}`) || t(tick.action), tick.action) : pill(h, t(tick.action), tick.action), index === 0))) : null,
+            panel === 'probes' ? h('div', { style: { display: 'grid', gap: '8px' } },
+              view.probes.length === 0
+                ? h('p', { style: hint }, t('empty'))
+                : view.probes.slice(-6).reverse().map((probe) => h('article', {
+                  key: `${probe.sessionId}:${probe.snapshotId}:${probe.task}`,
+                  style: { ...card, padding: '12px 16px', display: 'grid', gap: '8px' },
+                },
+                h('div', { style: title }, t(probe.task)),
+                (probe.verdicts ?? []).map((verdict) => h('div', {
+                  key: verdict.ruleId,
+                  style: { display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' },
+                },
+                h('span', { style: { fontSize: '13px', lineHeight: '20px' } }, labelOf(t, `rule.${verdict.ruleId}`) || verdict.ruleId),
+                pill(h, verdict.pass ? t('Pass') : t('Fail'), verdict.pass ? 'Pass' : 'Fail')))))
+            ) : null
+          ))
         })))
+
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
           name: 'sidebar.right.pane.tab.title',
           key: tabId,
@@ -124,19 +425,19 @@ window.__ModuleLoader__.load({
         }, function HarnessSessionTitle() {
           return h('span', null, t('title'))
         })))
-        ctx.slots.inject('settings.section', () => ctx.slots.register({
-          name: 'settings.section',
-          id: 'dsh-auto-harness',
-          order: 40,
+
+        ctx.effect(() => ctx.slots.inject('settings.page', () => ctx.slots.register({
+          name: 'settings.page',
+          key: 'dsh-auto-harness',
+          title: () => t('title'),
+          order: 80,
           locale: NS,
-          label: () => t('title'),
-        }, function HarnessSettingsPage() {
+        }, function AutoHarnessSettings() {
           const [status, setStatus] = React.useState(null)
-          const [error, setError] = React.useState(false)
           const [draft, setDraft] = React.useState(null)
+          const [error, setError] = React.useState(false)
           const [saveState, setSaveState] = React.useState('idle')
           const [checkState, setCheckState] = React.useState('idle')
-
           const load = React.useCallback(() => {
             fetch('/dsh-auto-harness/status', { credentials: 'same-origin', headers: { accept: 'application/json' } })
               .then((response) => {
@@ -146,33 +447,37 @@ window.__ModuleLoader__.load({
               .then((body) => {
                 setStatus(body)
                 setError(false)
-                setDraft((current) => current ?? {
-                  enabled: body.settings.enabled === true,
-                  mode: body.settings.mode === 'warn' || body.settings.mode === 'intervene' ? body.settings.mode : 'observe',
-                  contextTokenInterval: Number(body.settings.contextTokenInterval) || 65536,
-                })
+                setDraft((current) => current ?? draftFrom(body.settings))
               })
               .catch(() => { setError(true) })
           }, [])
-
           React.useEffect(() => {
             load()
             const timer = setInterval(load, 3000)
             return () => { clearInterval(timer) }
           }, [load])
-
+          const edit = (next) => {
+            setDraft(next)
+            setSaveState('idle')
+          }
           const save = () => {
-            if (draft === null) return
+            if (draft === null || saveState === 'saving') return
             setSaveState('saving')
             const interval = Math.max(1, Math.floor(Number(draft.contextTokenInterval) || 1))
             ctx.remote.settings.describe().then((described) => {
               const view = described?.ok === true ? described.value : described
-              const row = (view?.namespaces ?? []).find((item) => item.ns === 'dsh-auto-harness')
-              return ctx.remote.settings.mutate('dsh-auto-harness', [
+              const entry = (view?.namespaces ?? []).find((item) => item.ns === 'dsh-auto-harness')
+              const ops = [
                 { op: 'set', path: ['enabled'], value: draft.enabled === true },
                 { op: 'set', path: ['mode'], value: draft.mode },
                 { op: 'set', path: ['contextTokenInterval'], value: interval },
-              ], row?.revision)
+                { op: 'set', path: ['fixedProbes'], value: draft.fixedProbes === true },
+                { op: 'set', path: ['smartProbes'], value: draft.smartProbes === true },
+                { op: 'set', path: ['smartModel'], value: draft.smartModel },
+              ]
+              for (const id of TRIGGER_IDS) ops.push({ op: 'set', path: ['triggers', id], value: draft.triggers[id] === true })
+              for (const id of RULE_IDS) ops.push({ op: 'set', path: ['rules', id], value: draft.rules[id] === true })
+              return ctx.remote.settings.mutate('dsh-auto-harness', ops, entry?.revision)
             }).then((result) => {
               if (result?.ok === false) throw new Error('mutate')
               setSaveState('saved')
@@ -180,8 +485,8 @@ window.__ModuleLoader__.load({
               load()
             }).catch(() => { setSaveState('failed') })
           }
-
           const runCheck = () => {
+            if (checkState === 'checking') return
             setCheckState('checking')
             fetch('/dsh-auto-harness/check', { method: 'POST', credentials: 'same-origin', headers: { accept: 'application/json' } })
               .then((response) => {
@@ -193,200 +498,181 @@ window.__ModuleLoader__.load({
                 setCheckState('idle')
                 setError(false)
               })
-              .catch(() => { setCheckState('failed'); setError(true) })
+              .catch(() => { setCheckState('failed') })
           }
-
-          const settings = draft ?? status?.settings
-          const mode = settings?.mode === 'warn' || settings?.mode === 'intervene' ? settings.mode : 'observe'
-          return h('section', { 'aria-label': t('title'), style: { display: 'grid', gap: '16px', maxWidth: '880px' } },
-            h('div', null,
-              h('h2', { style: { margin: '0 0 8px' } }, t('title')),
-              h('p', { style: { margin: 0 } }, t('lead'))),
-            status === null ? null : summaryBlock(h, t, countersOf(status)),
-            error ? h('p', { role: 'status' }, t('unavailable')) : null,
-            settings === undefined ? null : h('form', {
-              'aria-label': t('title'),
-              onSubmit: (event) => { event.preventDefault(); save() },
-              style: { display: 'grid', gap: '12px' },
-            },
-            h('label', null,
-              h('input', {
-                type: 'checkbox',
-                checked: settings.enabled === true,
-                onChange: (event) => setDraft({ ...settings, mode, enabled: event.target.checked }),
-              }),
-              ' ',
-              t('enabled')),
-            h('fieldset', { style: { border: '1px solid var(--border, #ccc)', padding: '12px' } },
-              h('legend', null, t('mode')),
-              ...['observe', 'warn', 'intervene'].map((value) => h('label', { key: value, style: { marginRight: '16px' } },
-                h('input', {
-                  type: 'radio',
-                  name: 'harness-mode',
-                  checked: mode === value,
-                  onChange: () => setDraft({ ...settings, mode: value, enabled: settings.enabled === true }),
-                }),
-                ' ',
-                t(value)))),
-            h('label', null, t('interval'),
-              h('input', {
-                type: 'number',
-                min: 1,
-                step: 1,
-                value: settings.contextTokenInterval,
-                onChange: (event) => setDraft({
-                  ...settings,
-                  mode,
-                  enabled: settings.enabled === true,
-                  contextTokenInterval: event.target.value,
-                }),
-                style: { display: 'block', marginTop: '4px', width: '160px' },
+          if (draft === null) {
+            return h('section', { 'aria-label': t('title'), style: { color: 'var(--dsw-alias-label-primary)' } },
+              h('h2', { style: { margin: '0 0 8px', fontSize: '18px', lineHeight: '28px', fontWeight: 500 } }, t('title')),
+              error ? h('p', { role: 'status' }, t('unavailable')) : h('p', { style: hint }, t('checking')))
+          }
+          const locked = draft.fixedProbes !== true || saveState === 'saving'
+          const summary = status?.summary ?? {}
+          const cache = typeof summary.cacheHitRate === 'number' ? summary.cacheHitRate.toFixed(4) : t('notMeasured')
+          const modeHint = draft.mode === 'warn' ? t('modeWarnHint') : draft.mode === 'intervene' ? t('modeInterveneHint') : t('modeObserveHint')
+          return h('section', {
+            'aria-label': t('title'),
+            'data-harness-settings': 'yes',
+            'data-harness-save-state': saveState,
+            style: { display: 'grid', gap: '28px', maxWidth: '880px', color: 'var(--dsw-alias-label-primary)', fontFamily: 'inherit' },
+          },
+          h('div', { style: { display: 'grid', gap: '8px' } },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
+              h('h2', { style: { margin: 0, fontSize: '18px', lineHeight: '28px', fontWeight: 500 } }, t('title')),
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+                pill(h, t(draft.mode), draft.mode === 'intervene' ? 'warning' : 'neutral'),
+                toggle(h, {
+                  name: 'enabled',
+                  label: t('enabled'),
+                  checked: draft.enabled,
+                  disabled: saveState === 'saving',
+                  onChange: (value) => edit({ ...draft, enabled: value }),
+                }))),
+            h('p', { style: hint }, t('lead'))),
+          h('div', { style: { display: 'grid', gap: '10px' } },
+            segments(h, {
+              label: t('mode'),
+              value: draft.mode,
+              onChange: (mode) => edit({ ...draft, mode }),
+              items: MODES.map((mode) => ({ id: mode, label: t(mode) })),
+            }),
+            h('p', { style: hint }, modeHint)),
+          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-fixed': 'yes' },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
+              h('div', null,
+                h('h3', { style: { ...title, fontSize: '13px' } }, t('fixedTitle')),
+                h('p', { style: { ...hint, marginTop: '2px' } }, t('fixedHint'))),
+              toggle(h, {
+                name: 'fixed-probes',
+                label: t('fixedTitle'),
+                checked: draft.fixedProbes,
+                disabled: saveState === 'saving',
+                onChange: (value) => edit({ ...draft, fixedProbes: value }),
               })),
-            h('div', null,
-              h('button', { type: 'button', onClick: runCheck }, checkState === 'checking' ? t('checking') : t('check')),
-              ' ',
-              h('button', { type: 'submit' }, saveState === 'saving' ? t('saving') : t('save')),
-              saveState === 'saved' ? h('span', { role: 'status' }, ` ${t('saved')}`) : null,
-              saveState === 'failed' ? h('span', { role: 'status' }, ` ${t('saveFailed')}`) : null)),
-            h('div', null,
-              h('h3', { style: { margin: '0 0 8px' } }, t('ticks')),
-              table(h, t, ['session', 'action', 'fire', 'kind', 'rule'], (status?.ticks ?? []).map((tick) => [
-                tick.sessionId, shown(t, tick.action), tick.fire ? t('yes') : t('no'), shown(t, tick.kind), tick.ruleId ?? '',
-              ]))),
-            h('div', null,
-              h('h3', { style: { margin: '0 0 8px' } }, t('probes')),
-              (status?.probes ?? []).length === 0
-                ? h('p', null, t('empty'))
-                : (status.probes ?? []).map((probe) => h('article', { key: `${probe.sessionId}:${probe.snapshotId}:${probe.task}` },
-                  h('p', null, `${shown(t, probe.task)} · ${probe.sessionId}`),
-                  h('ul', null, probe.verdicts.map((verdict) => h('li', { key: verdict.ruleId },
-                    `${verdict.ruleId}: ${verdict.pass ? t('pass') : t('fail')}. ${verdict.reason}`)))))),
-            h('div', null,
-              h('h3', { style: { margin: '0 0 8px' } }, t('rules')),
-              table(h, t, ['rule', 'status', 'tier'], (status?.rules ?? []).map((rule) => [
-                rule.ruleId, shown(t, rule.status), shown(t, rule.tier),
-              ]))),
-            h('div', null,
-              h('h3', { style: { margin: '0 0 8px' } }, t('interventions')),
-              table(h, t, ['action', 'level', 'rule', 'reminder', 'injected'], (status?.ticks ?? [])
-                .filter((tick) => tick.action === 'warn' || tick.action === 'intervene' || tick.injected === true)
-                .map((tick) => [
-                  shown(t, tick.action),
-                  tick.level,
-                  tick.ruleId ?? '',
-                  tick.reminder ?? '',
-                  tick.injected ? t('yes') : t('no'),
-                ]))))
-        }))
+            h('div', { style: card },
+              h('div', { style: { padding: '12px 0 0', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-tertiary)' } }, t('triggers')),
+              ...TRIGGER_IDS.map((id, index) => row(h, [
+                h('div', { key: 'name', style: title }, t(`trigger.${id}`)),
+                h('p', { key: 'detail', style: detail }, t(`trigger.${id}.detail`)),
+                id === 'token-interval' && draft.triggers[id] === true ? h('input', {
+                  key: 'interval',
+                  'data-harness-interval': 'yes',
+                  type: 'number',
+                  min: 1,
+                  step: 1,
+                  disabled: locked,
+                  value: draft.contextTokenInterval,
+                  'aria-label': t('interval'),
+                  onChange: (event) => edit({ ...draft, contextTokenInterval: event.target.value }),
+                  style: {
+                    marginTop: '8px',
+                    width: '160px',
+                    height: '32px',
+                    padding: '0 10px',
+                    border: '0.5px solid var(--dsw-alias-border-l3)',
+                    borderRadius: 'var(--dsw-radius-sm, 8px)',
+                    background: 'var(--dsw-alias-bg-layer-1)',
+                    color: 'var(--dsw-alias-label-primary)',
+                    font: 'inherit',
+                    fontSize: '13px',
+                  },
+                }) : null,
+              ], toggle(h, {
+                name: `trigger-${id}`,
+                label: t(`trigger.${id}`),
+                checked: draft.triggers[id] === true,
+                disabled: locked,
+                onChange: (value) => edit({ ...draft, triggers: { ...draft.triggers, [id]: value } }),
+              }), index === 0)),
+              h('div', { style: { padding: '12px 0 0', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-tertiary)', borderTop: '0.5px solid var(--dsw-alias-border-l3)' } }, t('rulesConfig')),
+              ...RULE_IDS.map((id) => row(h, [
+                h('div', { key: 'name', style: title }, t(`rule.${id}`)),
+                h('p', { key: 'detail', style: detail }, t(`rule.${id}.detail`)),
+              ], h('div', {
+                key: 'side',
+                style: { display: 'flex', alignItems: 'center', gap: '8px' },
+              },
+              pill(h, t((status?.rules ?? []).find((rule) => rule.ruleId === id)?.status ?? 'Untested'), (status?.rules ?? []).find((rule) => rule.ruleId === id)?.status ?? 'Untested'),
+              toggle(h, {
+                name: `rule-${id}`,
+                label: t(`rule.${id}`),
+                checked: draft.rules[id] === true,
+                disabled: locked,
+                onChange: (value) => edit({ ...draft, rules: { ...draft.rules, [id]: value } }),
+              })))))),
+          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-smart': 'yes' },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
+              h('div', null,
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+                  h('h3', { style: { ...title, fontSize: '13px' } }, t('smartTitle')),
+                  pill(h, t('smartBadge'), 'neutral')),
+                h('p', { style: { ...hint, marginTop: '2px' } }, t('smartHint'))),
+              toggle(h, {
+                name: 'smart-probes',
+                label: t('smartTitle'),
+                checked: draft.smartProbes,
+                disabled: saveState === 'saving',
+                onChange: (value) => edit({ ...draft, smartProbes: value }),
+              })),
+            h('div', { style: card }, row(h, [
+              h('div', { key: 'name', style: title }, t('smartModel')),
+              h('input', {
+                key: 'model',
+                'data-harness-smart-model': 'yes',
+                type: 'text',
+                value: draft.smartModel,
+                disabled: draft.smartProbes !== true || saveState === 'saving',
+                placeholder: t('smartPlaceholder'),
+                'aria-label': t('smartModel'),
+                onChange: (event) => edit({ ...draft, smartModel: event.target.value }),
+                style: {
+                  marginTop: '8px',
+                  width: '100%',
+                  maxWidth: '280px',
+                  height: '32px',
+                  padding: '0 10px',
+                  border: '0.5px solid var(--dsw-alias-border-l3)',
+                  borderRadius: 'var(--dsw-radius-sm, 8px)',
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  color: 'var(--dsw-alias-label-primary)',
+                  font: 'inherit',
+                  fontSize: '13px',
+                },
+              }),
+            ], null, true))),
+          h('div', { style: { display: 'grid', gap: '10px' } },
+            h('h3', { style: { ...title, fontSize: '13px' } }, t('overview')),
+            h('div', { style: { ...card, padding: '12px 16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: '12px' } },
+              metric(h, t('checks'), String(summary.checks ?? 0)),
+              metric(h, t('fired'), String(summary.fired ?? 0)),
+              metric(h, t('hardFails'), String(summary.hardRuleFails ?? 0)),
+              metric(h, t('cacheHit'), cache),
+              metric(h, t('prefixBytes'), String(summary.prefixBytes ?? 0)))),
+          h('div', { style: card }, (status?.ticks ?? []).length === 0
+            ? h('p', { style: { ...hint, padding: '12px 0' } }, t('empty'))
+            : (status.ticks ?? []).slice(-6).reverse().map((tick, index) => row(h, [
+              h('div', { key: 'kind', style: title }, t(tick.kind || 'manual')),
+              h('p', { key: 'meta', style: detail }, `${t(tick.action)} · ${tick.fire ? t('fired') : t('no')}`),
+            ], tick.ruleId ? pill(h, labelOf(t, `rule.${tick.ruleId}`) || t(tick.action), tick.action === 'warn' || tick.action === 'intervene' ? 'warning' : 'neutral') : pill(h, t(tick.action), tick.action), index === 0))),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+            h('button', {
+              type: 'button',
+              'data-harness-save': 'yes',
+              disabled: saveState === 'saving',
+              onClick: save,
+              style: buttonStyle(true, saveState === 'saving'),
+            }, saveState === 'saving' ? t('saving') : t('save')),
+            h('button', {
+              type: 'button',
+              disabled: checkState === 'checking',
+              onClick: runCheck,
+              style: buttonStyle(false, checkState === 'checking'),
+            }, checkState === 'checking' ? t('checking') : t('check')),
+            saveState === 'saved' ? h('span', { role: 'status', 'data-harness-toast': 'saved', style: { color: 'var(--dsw-alias-state-success-primary)', fontSize: '13px' } }, t('saved')) : null,
+            saveState === 'failed' ? h('span', { role: 'status', 'data-harness-toast': 'failed', style: { color: 'var(--dsw-alias-state-error-primary)', fontSize: '13px' } }, t('saveFailed')) : null,
+            checkState === 'failed' ? h('span', { role: 'status', style: hint }, t('checkFailed')) : null),
+          error ? h('p', { role: 'status', style: hint }, t('unavailable')) : null)
+        })))
       },
     }
   },
 })
-
-function shown(t, value) {
-  if (value === null || value === undefined || value === '') return ''
-  return t(String(value))
-}
-
-function sessionBoard(status, sessionId) {
-  const ticks = (status && Array.isArray(status.ticks) ? status.ticks : []).filter((tick) => tick && tick.sessionId === sessionId)
-  const probes = (status && Array.isArray(status.probes) ? status.probes : []).filter((probe) => probe && probe.sessionId === sessionId)
-  let rules = []
-  for (const tick of ticks) {
-    if (Array.isArray(tick.rules) && tick.rules.length > 0) rules = tick.rules
-  }
-  return { ticks, probes, rules }
-}
-
-function usageTotals(ticks) {
-  let prefixBytes = 0
-  let inputTokens = 0
-  let outputTokens = 0
-  let cacheReadTokens = 0
-  let cacheWriteTokens = 0
-  let seen = false
-  for (const tick of ticks) {
-    if (tick && typeof tick.prefixBytes === 'number' && Number.isFinite(tick.prefixBytes)) prefixBytes += tick.prefixBytes
-    const usage = tick && tick.usage
-    if (!usage || typeof usage.inputTokens !== 'number' || !Number.isFinite(usage.inputTokens)) continue
-    seen = true
-    inputTokens += usage.inputTokens
-    if (typeof usage.outputTokens === 'number' && Number.isFinite(usage.outputTokens)) outputTokens += usage.outputTokens
-    if (typeof usage.cacheReadTokens === 'number' && Number.isFinite(usage.cacheReadTokens)) cacheReadTokens += usage.cacheReadTokens
-    if (typeof usage.cacheWriteTokens === 'number' && Number.isFinite(usage.cacheWriteTokens)) cacheWriteTokens += usage.cacheWriteTokens
-  }
-  const prompt = inputTokens + cacheReadTokens + cacheWriteTokens
-  return {
-    prefixBytes,
-    cacheReadTokens: seen ? cacheReadTokens : null,
-    cacheHitRate: seen && prompt > 0 ? cacheReadTokens / prompt : null,
-    extraCostRatio: seen && prompt > 0 ? (inputTokens + cacheWriteTokens) / prompt : null,
-  }
-}
-
-function countersOf(status) {
-  const given = status && status.summary
-  if (given && typeof given.checks === 'number') return given
-  const ticks = status && Array.isArray(status.ticks) ? status.ticks : []
-  const probes = status && Array.isArray(status.probes) ? status.probes : []
-  const totals = usageTotals(ticks)
-  let fired = 0
-  let warn = 0
-  let intervene = 0
-  let injected = 0
-  let reactivate = 0
-  let hardRuleFails = 0
-  for (const tick of ticks) {
-    if (tick.fire === true) fired += 1
-    if (tick.action === 'warn') warn += 1
-    if (tick.action === 'intervene') intervene += 1
-    if (tick.injected === true) injected += 1
-    if (tick.reactivate === true) reactivate += 1
-  }
-  for (const probe of probes) {
-    const verdicts = probe && Array.isArray(probe.verdicts) ? probe.verdicts : []
-    for (const verdict of verdicts) {
-      if (verdict && verdict.pass === false) hardRuleFails += 1
-    }
-  }
-  return {
-    checks: ticks.length,
-    fired,
-    warn,
-    intervene,
-    injected,
-    reactivate,
-    probes: probes.length,
-    hardRuleFails,
-    prefixBytes: totals.prefixBytes,
-    cacheReadTokens: totals.cacheReadTokens,
-    cacheHitRate: totals.cacheHitRate,
-    extraCostRatio: totals.extraCostRatio,
-  }
-}
-
-function measured(value, t) {
-  if (value === null || value === undefined || (typeof value === 'number' && !Number.isFinite(value))) return t('notMeasured')
-  if (typeof value === 'number' && !Number.isInteger(value)) return String(Math.round(value * 10000) / 10000)
-  return String(value)
-}
-
-function costLine(t, summary) {
-  return `${t('prefixBytes')} ${summary.prefixBytes} · ${t('cacheHit')} ${measured(summary.cacheHitRate, t)} · ${t('cacheRead')} ${measured(summary.cacheReadTokens, t)} · ${t('extraCost')} ${measured(summary.extraCostRatio, t)}`
-}
-
-function summaryBlock(h, t, summary) {
-  return h('div', { 'data-harness-summary': 'yes', style: { display: 'grid', gap: '4px' } },
-    h('h3', { style: { margin: 0 } }, t('summary')),
-    h('p', { 'data-harness-counters': 'interventions', style: { margin: 0 } },
-      `${t('warn')} ${summary.warn} · ${t('intervene')} ${summary.intervene} · ${t('injected')} ${summary.injected} · ${t('reactivate')} ${summary.reactivate}`),
-    h('p', { 'data-harness-counters': 'cost', style: { margin: 0 } },
-      `${t('checks')} ${summary.checks} · ${t('fired')} ${summary.fired} · ${t('probeCount')} ${summary.probes} · ${t('hardFails')} ${summary.hardRuleFails} · ${costLine(t, summary)}`))
-}
-
-function table(h, t, columns, rows) {
-  if (rows.length === 0) return h('p', null, t('empty'))
-  return h('table', null,
-    h('thead', null, h('tr', null, columns.map((column) => h('th', { key: column, scope: 'col' }, t(column))))),
-    h('tbody', null, rows.map((row, index) => h('tr', { key: index }, row.map((cell, cellIndex) => h('td', { key: cellIndex }, cell))))))
-}

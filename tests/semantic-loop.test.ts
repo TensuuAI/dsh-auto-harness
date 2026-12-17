@@ -140,7 +140,12 @@ describe('semantic probe and next-turn reminder', () => {
   it('fires a manual replay when the interval would not', async () => {
     const capture = new ObserveCapture({ runId: 'manual', now: () => '2026-12-16T09:00:00.000Z' })
     const status = new StatusBoard()
-    const config = harnessForSurface({ enabled: true, mode: 'observe', contextTokenInterval: 1_000_000 })
+    const config = harnessForSurface({
+      enabled: true,
+      mode: 'observe',
+      contextTokenInterval: 1_000_000,
+      probes: { triggers: { 'every-turn': false, 'tool-call': false }, smartProbes: true },
+    })
     const runtime = new HarnessRuntime({
       capture,
       config,
@@ -169,7 +174,12 @@ describe('semantic probe and next-turn reminder', () => {
   it('replays one session and arms only that session when it has no snapshot', async () => {
     const capture = new ObserveCapture({ runId: 'manual-session', now: () => '2026-12-16T09:00:00.000Z' })
     const status = new StatusBoard()
-    const config = harnessForSurface({ enabled: true, mode: 'observe', contextTokenInterval: 1_000_000 })
+    const config = harnessForSurface({
+      enabled: true,
+      mode: 'observe',
+      contextTokenInterval: 1_000_000,
+      probes: { triggers: { 'every-turn': false, 'tool-call': false } },
+    })
     const runtime = new HarnessRuntime({
       capture,
       config,

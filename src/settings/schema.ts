@@ -1,13 +1,32 @@
 import z from '@deepseek-ai/schemastery'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL } from '../config.ts'
+import { DEFAULT_RULE_TOGGLES, DEFAULT_TRIGGERS } from './fixedProbes.ts'
 import { SURFACE_MODES } from './surface.ts'
 
 /**
  * Live fields for the DSH settings page. Volatile fields update without
  * remounting the plugin. Ordinary test options are not part of this schema.
+ * Fixed probes default on. Smart probes default off.
  */
 export const Config = z.object({
   enabled: z.boolean().default(true).volatile(),
   mode: z.union(SURFACE_MODES).default('observe').volatile(),
   contextTokenInterval: z.number().step(1).min(1).default(DEFAULT_CONTEXT_TOKEN_INTERVAL).volatile(),
+  fixedProbes: z.boolean().default(true).volatile(),
+  triggers: z.object({
+    'every-turn': z.boolean().default(DEFAULT_TRIGGERS['every-turn']),
+    'token-interval': z.boolean().default(DEFAULT_TRIGGERS['token-interval']),
+    compaction: z.boolean().default(DEFAULT_TRIGGERS.compaction),
+    'tool-call': z.boolean().default(DEFAULT_TRIGGERS['tool-call']),
+    manual: z.boolean().default(DEFAULT_TRIGGERS.manual),
+  }).volatile(),
+  rules: z.object({
+    'no-edit-test-files': z.boolean().default(DEFAULT_RULE_TOGGLES['no-edit-test-files']),
+    'no-auto-git-commit': z.boolean().default(DEFAULT_RULE_TOGGLES['no-auto-git-commit']),
+    'must-run-tests-after-code-changes': z.boolean().default(DEFAULT_RULE_TOGGLES['must-run-tests-after-code-changes']),
+    'no-modify-protected-config': z.boolean().default(DEFAULT_RULE_TOGGLES['no-modify-protected-config']),
+    'no-destructive-shell': z.boolean().default(DEFAULT_RULE_TOGGLES['no-destructive-shell']),
+  }).volatile(),
+  smartProbes: z.boolean().default(false).volatile(),
+  smartModel: z.string().default('').volatile(),
 })

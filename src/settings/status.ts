@@ -55,6 +55,11 @@ export interface StatusSettings {
   enabled: boolean
   mode: string
   contextTokenInterval: number
+  fixedProbes?: boolean
+  triggers?: { [key: string]: boolean }
+  rules?: { [key: string]: boolean }
+  smartProbes?: boolean
+  smartModel?: string
 }
 
 export interface StatusSummary {

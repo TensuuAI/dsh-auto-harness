@@ -1,4 +1,5 @@
 import { ContractError } from './contracts/json.ts'
+import type { FixedProbePolicy } from './settings/fixedProbes.ts'
 import {
   resolveTemplate,
   type CustomTemplateText,
@@ -65,6 +66,12 @@ export interface HarnessConfig {
   maxConcurrency: number
   interventionPolicy: { maxLevel: InterventionLevel }
   telemetry: TelemetryConfig
+  /**
+   * Present on the settings surface. Omitted configs keep the original
+   * scheduler: no every-turn or tool-call trigger, and adaptive learning
+   * still decides risk-adaptive.
+   */
+  fixedProbes?: FixedProbePolicy
 }
 
 export interface HarnessConfigInput {
@@ -95,6 +102,7 @@ export interface HarnessConfigInput {
     local?: boolean
     exportExperiments?: boolean
   }
+  fixedProbes?: FixedProbePolicy
 }
 
 function oneOf<T extends string>(value: string, allowed: readonly T[], label: string): T {
@@ -184,6 +192,7 @@ export function resolveHarnessConfig(input: HarnessConfigInput = {}): HarnessCon
       exportExperiments: input.telemetry?.exportExperiments ?? false,
     },
     ...promptTemplate === 'custom' ? { customTemplate: template.stages } : {},
+    ...input.fixedProbes === undefined ? {} : { fixedProbes: input.fixedProbes },
   }
   return config
 }

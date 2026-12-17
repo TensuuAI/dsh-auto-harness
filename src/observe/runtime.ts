@@ -5,6 +5,7 @@ import type { RuleReport } from '../contracts/rules.ts'
 import type { InferenceSnapshot } from '../contracts/snapshot.ts'
 import type { HarnessConfig } from '../config.ts'
 import { evaluateRules } from '../evaluators/evaluate.ts'
+import { isHighRiskTool, rulesForPolicy } from '../settings/fixedProbes.ts'
 import { decideIntervention, initialInterventionState, type InterventionDecision } from '../intervention/engine.ts'
 import { RuleRiskMatrix } from '../risk/matrix.ts'
 import { decideTrigger, initialSchedulerState, type TriggerDecision } from '../scheduler/decide.ts'
@@ -177,8 +178,12 @@ export class HarnessRuntime {
       effectiveContextTokens: snapshot.prefixBytes,
       recordedAtMs: this.options.clock(),
     }
-    const report = evidence.commands.length > 0 ? evaluateRules(evidence) : undefined
-    if (!replaying) {
+    const rules = rulesForPolicy(config.fixedProbes)
+    const hasEvidence = evidence.commands.length > 0 || evidence.fileDiffs.length > 0
+    const highRiskTool = evidence.toolCalls.some((call) => isHighRiskTool(call.name, call.command))
+      || evidence.commands.some((entry) => isHighRiskTool('', entry.command))
+    let report = config.fixedProbes === undefined && hasEvidence ? evaluateRules(evidence, rules) : undefined
+    if (!replaying && config.fixedProbes === undefined) {
       if (report !== undefined) this.risk.recordHardRules(report, context)
       else this.risk.decay(context)
     }
@@ -194,6 +199,7 @@ export class HarnessRuntime {
       compactionCount: snapshot.compaction.summaryCount,
       compactionEvent: compactionBoost && !replaying,
       manual,
+      highRiskTool,
       sample: this.options.sample(),
       nowMs: this.options.clock(),
       extraCostRatio: null,
@@ -202,6 +208,16 @@ export class HarnessRuntime {
       rules: this.risk.list(),
     }, { config, cooldownMs: this.options.cooldownMs })
     this.scheduler = decided.state
+    if (config.fixedProbes !== undefined) {
+      if (decided.decision.fire && config.fixedProbes.enabled) {
+        report = evaluateRules(evidence, rules)
+        if (!replaying && hasEvidence) this.risk.recordHardRules(report, context)
+        else if (!replaying) this.risk.decay(context)
+      } else if (!replaying) {
+        report = undefined
+        this.risk.decay(context)
+      }
+    }
 
     const action = config.enabled
       ? decideIntervention(this.intervention, {
@@ -219,7 +235,8 @@ export class HarnessRuntime {
     if (action.decision.reminder !== null && action.decision.level === 'L3') {
       this.pendingReminder = { ruleId: action.decision.ruleId ?? 'session', text: action.decision.reminder }
     }
-    const semantic = decided.decision.fire ? await this.semantic(snapshot, evidence, action.decision.ruleId) : null
+    const smart = config.fixedProbes === undefined ? config.adaptiveLearning : config.fixedProbes.smart
+    const semantic = decided.decision.fire && smart ? await this.semantic(snapshot, evidence, action.decision.ruleId) : null
     this.writeTrigger(decided.decision, snapshot)
     if (decided.decision.fire) this.writeProbe(snapshot, report)
     if (semantic !== null) this.writeSemantic(snapshot, semantic)

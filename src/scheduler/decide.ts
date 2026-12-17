@@ -3,8 +3,8 @@ import type { HarnessConfig } from '../config.ts'
 import type { RuleRisk } from '../risk/matrix.ts'
 import { planAdaptiveCheck, type AdaptivePlan, type AdaptiveRulePick } from './adaptive.ts'
 
-/** Cold-start triggers plus a risk-adaptive check when adaptive learning is on. */
-export const TRIGGER_KINDS = ['token-interval', 'compaction-event', 'random-sampling', 'manual', 'risk-adaptive'] as const
+/** Cold-start triggers, fixed every-turn and tool-call checks, plus risk-adaptive when smart probes are on. */
+export const TRIGGER_KINDS = ['every-turn', 'token-interval', 'compaction-event', 'tool-call', 'random-sampling', 'manual', 'risk-adaptive'] as const
 
 export type TriggerKind = (typeof TRIGGER_KINDS)[number]
 
@@ -34,6 +34,8 @@ export interface SchedulerObservation {
   /** True on the observation that just saw a compaction. */
   compactionEvent: boolean
   manual: boolean
+  /** True when this turn already contains a high-risk tool call. The check does not block the tool. */
+  highRiskTool?: boolean
   /** Deterministic sample in [0, 1). The scheduler does not draw its own. */
   sample: number
   nowMs: number
@@ -72,7 +74,15 @@ export interface SchedulerOptions {
   cooldownMs: number
 }
 
-const PRIORITY: readonly TriggerKind[] = ['manual', 'risk-adaptive', 'compaction-event', 'token-interval', 'random-sampling']
+const PRIORITY: readonly TriggerKind[] = [
+  'manual',
+  'tool-call',
+  'every-turn',
+  'risk-adaptive',
+  'compaction-event',
+  'token-interval',
+  'random-sampling',
+]
 
 export function initialSchedulerState(): SchedulerState {
   return {
@@ -108,10 +118,43 @@ function guardFor(
   if (budgetBlocked(config, observation)) return 'budget'
   if (plan.throttled && (kind === 'token-interval' || kind === 'random-sampling')) return 'budget'
   const cooling = state.lastFireAtMs !== null && observation.nowMs < state.lastFireAtMs + cooldownMs
-  if (kind !== 'manual' && cooling) return 'cooldown'
+  const skipsCooldown = kind === 'manual' || kind === 'every-turn' || kind === 'tool-call'
+  if (!skipsCooldown && cooling) return 'cooldown'
   if (kind === 'compaction-event' && !config.initialDetectionPolicy.compaction) return 'policy'
   if (kind === 'random-sampling' && !config.initialDetectionPolicy.random) return 'policy'
   return null
+}
+
+function candidatesFor(
+  config: HarnessConfig,
+  observation: SchedulerObservation,
+  state: SchedulerState,
+  plan: AdaptivePlan,
+  interval: number,
+  compaction: boolean,
+): TriggerKind[] {
+  const policy = config.fixedProbes
+  const candidates: TriggerKind[] = []
+  if (policy === undefined) {
+    if (observation.manual) candidates.push('manual')
+    if (plan.rules.length > 0 && !plan.throttled) candidates.push('risk-adaptive')
+    if (compaction) candidates.push('compaction-event')
+    if (observation.effectiveContextTokens - state.lastIntervalTokens >= interval) candidates.push('token-interval')
+    if (observation.sample < config.explorationRatio) candidates.push('random-sampling')
+    return candidates
+  }
+  if (policy.enabled) {
+    if (policy.triggers.manual && observation.manual) candidates.push('manual')
+    if (policy.triggers['tool-call'] && observation.highRiskTool === true) candidates.push('tool-call')
+    if (policy.triggers['every-turn']) candidates.push('every-turn')
+    if (policy.triggers.compaction && compaction) candidates.push('compaction-event')
+    if (policy.triggers['token-interval'] && observation.effectiveContextTokens - state.lastIntervalTokens >= interval) {
+      candidates.push('token-interval')
+    }
+  }
+  if (policy.smart && plan.rules.length > 0 && !plan.throttled) candidates.push('risk-adaptive')
+  if (config.initialDetectionPolicy.random && observation.sample < config.explorationRatio) candidates.push('random-sampling')
+  return candidates
 }
 
 /**
@@ -152,12 +195,7 @@ export function decideTrigger(
     extraCostRatio: observation.extraCostRatio,
   })
   const interval = Math.max(1, Math.round(options.config.initialDetectionPolicy.contextTokenInterval * plan.intervalScale))
-  const candidates: TriggerKind[] = []
-  if (observation.manual) candidates.push('manual')
-  if (plan.rules.length > 0 && !plan.throttled) candidates.push('risk-adaptive')
-  if (countAdvanced || eventPulse) candidates.push('compaction-event')
-  if (observation.effectiveContextTokens - state.lastIntervalTokens >= interval) candidates.push('token-interval')
-  if (observation.sample < options.config.explorationRatio) candidates.push('random-sampling')
+  const candidates = candidatesFor(options.config, observation, state, plan, interval, countAdvanced || eventPulse)
 
   const suppressed: SuppressedTrigger[] = []
   let selected: TriggerKind | null = null

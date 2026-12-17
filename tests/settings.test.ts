@@ -84,6 +84,19 @@ describe('settings surface', () => {
     assert.equal(value.enabled.get(), true)
     assert.equal(value.mode.get(), 'observe')
     assert.equal(value.contextTokenInterval.get(), 65536)
+    const probes = parsed.value as {
+      fixedProbes: { get(): boolean }
+      smartProbes: { get(): boolean }
+      smartModel: { get(): string }
+      triggers: { get(): { 'every-turn': boolean, manual: boolean } }
+      rules: { get(): { 'no-auto-git-commit': boolean } }
+    }
+    assert.equal(probes.fixedProbes.get(), true)
+    assert.equal(probes.smartProbes.get(), false)
+    assert.equal(probes.smartModel.get(), '')
+    assert.equal(probes.triggers.get()['every-turn'], true)
+    assert.equal(probes.triggers.get().manual, true)
+    assert.equal(probes.rules.get()['no-auto-git-commit'], true)
   })
 
   it('redacts credential-shaped text from a verdict reason', () => {
@@ -155,7 +168,7 @@ describe('settings surface', () => {
       assert.equal(view.ticks[0]?.action, 'warn')
       assert.equal(view.ticks[0]?.level, 'L1')
       assert.equal(view.ticks[0]?.fire, true)
-      assert.equal(view.ticks[0]?.kind, 'risk-adaptive')
+      assert.equal(view.ticks[0]?.kind, 'tool-call')
       assert.equal(view.ticks[0]?.ruleId, 'no-auto-git-commit')
       assert.equal(view.ticks[0]?.mutatedPrimary, false)
       assert.equal(view.probes[0]?.task, 'hard-rules')
@@ -187,7 +200,8 @@ describe('settings surface', () => {
       assert.equal(again.ticks.length, 2)
       assert.equal(again.ticks[0]?.fire, true)
       assert.equal(again.ticks[1]?.action, 'observe')
-      assert.equal(again.ticks[1]?.fire, false)
+      assert.equal(again.ticks[1]?.kind, 'every-turn')
+      assert.equal(again.ticks[1]?.fire, true)
       assert.equal(again.ticks[1]?.mutatedPrimary, false)
       assert.equal(again.probes[0]?.verdicts.some((verdict) => verdict.ruleId === 'no-auto-git-commit' && verdict.pass === false), true)
       assert.equal(again.rules.find((rule) => rule.ruleId === 'no-auto-git-commit')?.status, 'Fail')
