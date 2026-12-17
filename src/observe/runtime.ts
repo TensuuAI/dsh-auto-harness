@@ -76,7 +76,7 @@ export class HarnessRuntime {
   }
 
   /**
-   * Apply a queued L3 reminder when the outgoing request can accept it.
+   * Apply a queued attention recommendation when the outgoing request can accept it.
    * The snapshot is already recorded. A frozen request is left unchanged.
    */
   prepare(request: GenerateOptionsLike): { injected: boolean, ruleId: string | null } {
@@ -108,6 +108,18 @@ export class HarnessRuntime {
     this.pendingReminder = null
     this.injectedRuleId = pending.ruleId
     return true
+  }
+
+  /**
+   * Queue the attention report's recommendation for the next main request.
+   * Observe and warn drop it. The old hard-rule reminder is not used.
+   */
+  queueAttentionReminder(text: string): void {
+    const mode = surfaceOf(this.currentConfig()).mode
+    if (mode !== 'intervene') return
+    const trimmed = text.trim()
+    if (trimmed.length === 0) return
+    this.pendingReminder = { ruleId: 'attention', text: trimmed }
   }
 
   /** Arm the next turn. A session id arms only that session; omission arms whichever turn arrives. */
@@ -238,9 +250,6 @@ export class HarnessRuntime {
       : { state: this.intervention, decision: idleDecision() }
     this.intervention = action.state
     this.lastDecision = action.decision
-    if (action.decision.reminder !== null && action.decision.level === 'L3') {
-      this.pendingReminder = { ruleId: action.decision.ruleId ?? 'session', text: action.decision.reminder }
-    }
     const smart = config.fixedProbes === undefined ? config.adaptiveLearning : config.fixedProbes.smart
     const semantic = decided.decision.fire && smart ? await this.semantic(snapshot, evidence, action.decision.ruleId) : null
     this.writeTrigger(decided.decision, snapshot)

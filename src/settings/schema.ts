@@ -36,11 +36,19 @@ export const Config = z.object({
   tokenNodes: z.string().default(DEFAULT_TOKEN_NODES).volatile(),
   detectCompaction: z.boolean().default(true).volatile(),
   detectManual: z.boolean().default(true).volatile(),
+  /**
+   * Kept so a profile that already stored this switch still loads.
+   * It has no check behavior: the settings page does not offer it.
+   */
   smartNodes: z.boolean().default(false).volatile(),
   probeTemplate: z.union(['standard', 'lightweight', 'strict']).default('standard').volatile(),
   probeInstructions: z.string().default('').volatile(),
   probeDifficulty: z.union(['simple', 'mixed', 'strict']).default('mixed').volatile(),
   probeCount: z.number().step(1).min(1).max(8).default(3).volatile(),
+  /**
+   * Kept so a profile that already stored this switch still loads.
+   * It has no question behavior: the settings page does not offer it.
+   */
   smartStrategy: z.boolean().default(false).volatile(),
   reportPrompt: z.string().default('').volatile(),
   extraCostCap: z.number().min(0).max(1).default(0.05).volatile(),

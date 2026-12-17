@@ -1,5 +1,5 @@
 /** Where a probe fork cuts the parent log. */
-export type ProbeCutKind = 'exact' | 'latest-started' | 'latest-completed'
+export type ProbeCutKind = 'exact' | 'latest-started' | 'latest-completed' | 'automatic'
 
 export interface ProbeCutEvent {
   type: string
@@ -13,9 +13,12 @@ export interface ProbeCutEvent {
  * `latest-completed` matches session-controller `latestCompletedPrefixBoundary`:
  * the last `turn/end`, then any events after it until a `turn/start`, a user
  * message append, or `agent/inbox/spliced`. `latest-started` is the last stored
- * event once a turn has started. `exact` is a caller-supplied checkpoint.
+ * event once a turn has started. `automatic` includes the turn that just
+ * finished: an open turn is cut at the last stored event, and a closed turn
+ * uses `latest-completed`. `exact` is a caller-supplied checkpoint.
  */
 export function resolveProbeCut(events: readonly ProbeCutEvent[], kind: ProbeCutKind, atSeq?: number): number {
+  if (kind === 'automatic') return automaticProbeCut(events)
   if (kind === 'exact') {
     if (atSeq === undefined || !Number.isSafeInteger(atSeq) || atSeq < 0) {
       throw new Error('exact probe cut requires a checkpoint sequence')
@@ -50,4 +53,28 @@ export function resolveProbeCut(events: readonly ProbeCutEvent[], kind: ProbeCut
     boundary = event.seq
   }
   return boundary
+}
+
+/**
+ * Cut for an automatic check.
+ * A turn that has started and not yet ended is included through the last stored
+ * event, so the fork does not stop at the previous `turn/end`. A turn that has
+ * already ended is included through the latest completed boundary, which stops
+ * before the next turn starts.
+ */
+export function automaticProbeCut(events: readonly ProbeCutEvent[]): number {
+  if (events.length === 0) throw new Error('probe cut requires a parent event')
+  let lastStart = -1
+  let lastEnd = -1
+  for (const event of events) {
+    if (event.type === 'turn/start' && event.seq > lastStart) lastStart = event.seq
+    if (event.type === 'turn/end' && event.seq > lastEnd) lastEnd = event.seq
+  }
+  if (lastStart < 0) throw new Error('automatic probe cut requires a started turn')
+  if (lastStart > lastEnd) {
+    const last = events[events.length - 1]
+    if (last === undefined) throw new Error('probe cut requires a parent event')
+    return last.seq
+  }
+  return resolveProbeCut(events, 'latest-completed')
 }

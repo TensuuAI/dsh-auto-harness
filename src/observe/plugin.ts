@@ -185,7 +185,16 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
   const reports = new ReportStore(reportsFile(ctx, config))
   const ledger = new OwnedSessionLedger(ownedFile(ctx, config))
   const languages = new ReportLanguage(languageFile(ctx, config))
-  const live = new LiveDetection(reports, () => detectionFrom(config), () => new Date().toISOString(), () => Date.now(), ledger, () => languages.current())
+  const attention: { remind: (text: string) => void } = { remind: () => undefined }
+  const live = new LiveDetection(
+    reports,
+    () => detectionFrom(config),
+    () => new Date().toISOString(),
+    () => Date.now(),
+    ledger,
+    () => languages.current(),
+    (report) => { attention.remind(report.recommendation) },
+  )
   for (const report of reports.list()) {
     if (typeof report.inspectorSessionId === 'string') live.claimHidden('inspector', report.inspectorSessionId)
     for (const id of report.probeSessionIds ?? []) live.claimHidden('probe', id)
@@ -212,13 +221,15 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     onTurnComplete: (snapshot, manual) => {
       if (live.isInternalSession(snapshot.sessionId)) return
       if (manual) {
-        if (!detectionFrom(config).enabled) return
+        const detection = detectionFrom(config)
+        if (!detection.enabled || !detection.detectManual) return
         void live.run(snapshot, 'manual').catch(() => undefined)
         return
       }
       void live.runAutomatic(snapshot).catch(() => undefined)
     },
   })
+  attention.remind = (text) => { runtime.queueAttentionReminder(text) }
   const prepareHidden: { current: (sessionId: string) => Promise<void> } = {
     current: async () => {
       throw new Error('prepare')
@@ -233,6 +244,10 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
       panelPlacement: panelPlacementOf(readSetting(config.panelPlacement, 'session-tab')),
       ...detectionFrom(config),
     }),
+    {
+      reportsError: () => reports.loadError(),
+      spentBySession: () => reports.spentBySession(),
+    },
     {
       reports: () => reports.list(),
       models: () => live.listModels(),
@@ -571,6 +586,10 @@ function mountStatus(
   ctx: ObserveHost,
   status: StatusBoard,
   settings: () => StatusSettings,
+  persistence?: {
+    reportsError: () => string | undefined
+    spentBySession: () => Record<string, number>
+  },
   detection?: {
     reports: () => DetectionReport[]
     models: () => Promise<string[]>
@@ -594,7 +613,13 @@ function mountStatus(
         ...view,
         reports,
         reportLocale: detection?.reportLocale?.() ?? 'en',
-        sessions: sessionCostStatuses({ cap: current.extraCostCap, reports, ticks: view.ticks }),
+        reportsError: persistence?.reportsError() ?? null,
+        sessions: sessionCostStatuses({
+          cap: current.extraCostCap,
+          reports,
+          ticks: view.ticks,
+          ...persistence === undefined ? {} : { spentBySession: persistence.spentBySession() },
+        }),
       }
     }
     scope.effect(() => server.register({

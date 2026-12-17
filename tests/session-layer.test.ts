@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { ReportStore } from '../src/reports/store.ts'
 import type { DetectionReport } from '../src/reports/types.ts'
-import { resolveProbeCut } from '../src/session/cuts.ts'
+import { automaticProbeCut, resolveProbeCut } from '../src/session/cuts.ts'
 import { openProbeFork } from '../src/session/forkHost.ts'
 import { inspectorCreateOptions } from '../src/session/inspector.ts'
 import { normalizeRetention, releaseInternalAgents } from '../src/session/lifecycle.ts'
@@ -28,6 +28,16 @@ describe('hidden session layer', () => {
     assert.equal(resolveProbeCut([...closed, { type: 'user/message', seq: 3, surfaceOp: 'append' }], 'latest-completed'), 2)
     assert.throws(() => resolveProbeCut(closed, 'exact'), /checkpoint/)
     assert.throws(() => resolveProbeCut([{ type: 'turn/start', seq: 0 }], 'latest-completed'), /completed turn/)
+    const open = [
+      ...closed,
+      { type: 'turn/start', seq: 3 },
+      { type: 'user/message', seq: 4, surfaceOp: 'append' },
+      { type: 'assistant/message', seq: 5 },
+    ]
+    assert.equal(resolveProbeCut(open, 'latest-completed'), 2)
+    assert.equal(automaticProbeCut(open), 5)
+    assert.equal(resolveProbeCut(open, 'automatic'), 5)
+    assert.equal(automaticProbeCut(closed), 2)
   })
 
   it('creates an isolated inspector and a hidden probe fork', async () => {

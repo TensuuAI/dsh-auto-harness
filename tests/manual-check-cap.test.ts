@@ -95,13 +95,13 @@ describe('manual check over the cap', () => {
 
     const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
     const blocker = client.slice(client.indexOf('function manualCheckBlocked'), client.indexOf('function reportErrorText'))
-    assert.match(blocker, /sessionId\.length === 0 \|\| checkState === 'checking' \|\| enabled === false/)
+    assert.match(blocker, /sessionId\.length === 0 \|\| checkState === 'checking' \|\| enabled === false \|\| hand === false/)
+    assert.equal(blocker.includes('detectManual'), true)
     assert.equal(blocker.includes('costCap'), false)
     assert.equal(blocker.includes('budget'), false)
     assert.equal(blocker.includes('extraCost'), false)
-    assert.equal(client.includes('manualCheckBlocked(sessionId, checkState, status?.settings?.enabled !== false)'), true)
-    assert.equal(client.includes('manualCheckBlocked(sessionId, checkState, checksOn)'), true)
-    assert.equal(client.includes('manualCheckBlocked(sessionId, session.checkState, session.status?.settings?.enabled !== false)'), true)
+    assert.equal(client.includes('manualCheckBlocked(sessionId, checkState, status?.settings)'), true)
+    assert.equal(client.includes('manualCheckBlocked(sessionId, session.checkState, session.status?.settings)'), true)
     assert.equal(client.includes("disabled: checkBlocked"), true)
     assert.equal(client.includes("disabled: busy,\n              onClick: session.runCheck"), true)
 
@@ -113,7 +113,7 @@ describe('manual check over the cap', () => {
     const turn = plugin.slice(plugin.indexOf('onTurnComplete:'), plugin.indexOf('mountDetection'))
     assert.equal(turn.includes("live.run(snapshot, 'manual')"), true)
     assert.equal(turn.includes('overCostCap'), false)
-    assert.equal(turn.includes('!detectionFrom(config).enabled'), true)
+    assert.equal(turn.includes('!detection.enabled || !detection.detectManual'), true)
   })
 })
 

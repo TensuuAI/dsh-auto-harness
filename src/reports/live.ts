@@ -66,12 +66,8 @@ export class LiveDetection {
   private readonly probeAgents = new Map<string, AgentLike>()
   private readonly hiddenInspectors = new Set<string>()
   private readonly hiddenProbes = new Set<string>()
-  private readonly probeUsage = new Map<string, TurnUsage[]>()
-  private branchUsage: TurnUsage[] = []
-  private inspectorUsage: TurnUsage[] = []
-  private lastInspectorId = ''
-  private lastProbeIds: string[] = []
-  private busy = false
+  private readonly usageBySession = new Map<string, TurnUsage[]>()
+  private readonly busySessions = new Set<string>()
 
   constructor(
     private readonly store: ReportStore,
@@ -80,6 +76,7 @@ export class LiveDetection {
     private readonly clock: () => number,
     private readonly ledger: OwnedSessionLedger = new OwnedSessionLedger(undefined),
     private readonly language: () => string = () => 'en',
+    private readonly onReport: (report: DetectionReport) => void = () => undefined,
   ) {}
 
   bind(ports: LivePorts): void {
@@ -118,17 +115,13 @@ export class LiveDetection {
 
   noteHiddenUsage(sessionId: string | undefined, usage: TurnUsage): void {
     if (sessionId === undefined) return
-    if (this.hiddenInspectors.has(sessionId)) {
-      this.inspectorUsage.push(usage)
-      return
-    }
-    const rows = this.probeUsage.get(sessionId) ?? []
+    const rows = this.usageBySession.get(sessionId) ?? []
     rows.push(usage)
-    this.probeUsage.set(sessionId, rows)
+    this.usageBySession.set(sessionId, rows)
   }
 
   takeProbeUsage(sessionId: string): TurnUsage | undefined {
-    return this.probeUsage.get(sessionId)?.at(-1)
+    return this.usageBySession.get(sessionId)?.at(-1)
   }
 
   trackProbe(sessionId: string, agent: AgentLike): void {
@@ -162,7 +155,9 @@ export class LiveDetection {
    * A disabled plugin, or a session with no stored turn, does.
    */
   async runManual(sessionId: string | undefined, known: InferenceSnapshot | undefined): Promise<DetectionReport> {
-    if (!this.settings().enabled) throw new DetectionError('inspector')
+    const settings = this.settings()
+    if (!settings.enabled) throw new DetectionError('inspector')
+    if (!settings.detectManual) throw new DetectionError('manual')
     if (this.isInternalSession(sessionId) || this.isInternalSession(known?.sessionId)) throw new DetectionError('inspector')
     if (known !== undefined) return this.run(known, 'manual')
     if (sessionId === undefined || sessionId.length === 0 || this.ports?.loadStored === undefined) {
@@ -176,16 +171,18 @@ export class LiveDetection {
   async run(snapshot: InferenceSnapshot, triggerNode: string, contextTokens?: number): Promise<DetectionReport> {
     if (this.isInternalSession(snapshot.sessionId)) throw new DetectionError('inspector')
     if (this.ports === undefined) throw new DetectionError('inspector')
-    if (this.busy) throw new DetectionError('inspector')
+    if (this.busySessions.has(snapshot.sessionId)) throw new DetectionError('inspector')
     const settings = this.settings()
-    this.busy = true
+    this.busySessions.add(snapshot.sessionId)
     try {
       const report = await this.execute(snapshot, triggerNode, settings, contextTokens)
       this.store.append(report)
       this.store.markNode(snapshot.sessionId, triggerNode)
+      if (triggerNode === 'compaction') this.store.commitCompaction(snapshot.sessionId, snapshot.compaction.summaryCount)
+      this.onReport(report)
       return report
     } finally {
-      this.busy = false
+      this.busySessions.delete(snapshot.sessionId)
     }
   }
 
@@ -197,7 +194,7 @@ export class LiveDetection {
    */
   async runAutomatic(snapshot: InferenceSnapshot): Promise<void> {
     if (this.isInternalSession(snapshot.sessionId)) return
-    if (this.ports === undefined || this.busy) return
+    if (this.ports === undefined || this.busySessions.has(snapshot.sessionId)) return
     const settings = this.settings()
     if (!settings.enabled) return
     if (settings.detectCompaction && this.store.compactionEdge(snapshot.sessionId, snapshot.compaction.summaryCount)) {
@@ -237,42 +234,40 @@ export class LiveDetection {
     const cwd = ports.cwdFor(snapshot.sessionId)
     if (cwd === undefined) throw new DetectionError('workspace')
     const route = splitRoute(settings.inspectorModel, { provider: snapshot.model.provider, model: snapshot.model.model })
-    this.branchUsage = []
-    this.inspectorUsage = []
+    const attempt: CheckAttempt = { branchUsage: [], inspectorId: '', probeIds: [] }
     const started = this.clock()
-    this.lastInspectorId = ''
-    this.lastProbeIds = []
     const retention = normalizeRetention(settings.retention)
     const report = await runDetection({
       snapshot,
       settings,
       triggerNode,
-      reportNumber: this.store.nextNumber(),
+      reportNumber: this.store.reserveNumber(),
       createdAt: this.now(),
       startedMs: started,
       clock: this.clock,
       keepInspector: retention === 'debug',
       language: this.language(),
-      openInspector: () => this.openInspector(ports, snapshot.sessionId, cwd, route.provider, route.model, settings.inspectorReasoningEffort),
+      openInspector: () => this.openInspector(ports, snapshot.sessionId, cwd, route.provider, route.model, settings.inspectorReasoningEffort, attempt),
       answerBranch: (question) => this.answerBranch(
         ports,
         snapshot,
         cwd,
         question,
         retention,
-        triggerNode === 'manual' ? manualProbeCut() : 'latest-completed',
+        triggerNode === 'manual' ? manualProbeCut() : 'automatic',
+        attempt,
       ),
     })
     report.metrics = metricsFrom({
-      branch: this.branchUsage,
-      inspector: this.inspectorUsage,
+      branch: attempt.branchUsage,
+      inspector: attempt.inspectorId.length === 0 ? [] : this.usageBySession.get(attempt.inspectorId) ?? [],
       latencyMs: this.clock() - started,
     })
     const released = retention !== 'debug'
     report.retention = retention
     report.released = released
-    if (this.lastInspectorId.length > 0) report.inspectorSessionId = this.lastInspectorId
-    if (this.lastProbeIds.length > 0) report.probeSessionIds = [...this.lastProbeIds]
+    if (attempt.inspectorId.length > 0) report.inspectorSessionId = attempt.inspectorId
+    if (attempt.probeIds.length > 0) report.probeSessionIds = [...attempt.probeIds]
     report.modelProvider = snapshot.model.provider
     report.modelName = snapshot.model.model
     if (snapshot.model.reasoningEffort !== undefined && snapshot.model.reasoningEffort.length > 0) {
@@ -283,8 +278,8 @@ export class LiveDetection {
       report.experiment = {
         retention: 'research',
         snapshotId: snapshot.snapshotId,
-        inspectorSessionId: this.lastInspectorId,
-        probeSessionIds: [...this.lastProbeIds],
+        inspectorSessionId: attempt.inspectorId,
+        probeSessionIds: [...attempt.probeIds],
         inspectorModel: settings.inspectorModel,
         inspectorReasoningEffort: settings.inspectorReasoningEffort,
         probeCount: settings.probeCount,
@@ -292,8 +287,8 @@ export class LiveDetection {
     }
     this.registry.record({
       parentSessionId: snapshot.sessionId,
-      inspectorSessionId: this.lastInspectorId,
-      probeSessionIds: this.lastProbeIds,
+      inspectorSessionId: attempt.inspectorId,
+      probeSessionIds: attempt.probeIds,
       reportNumber: report.reportNumber,
       retention,
       released,
@@ -301,10 +296,18 @@ export class LiveDetection {
     return report
   }
 
-  private async openInspector(ports: LivePorts, parentSessionId: string, cwd: string, provider: string, model: string, reasoningEffort: string) {
+  private async openInspector(
+    ports: LivePorts,
+    parentSessionId: string,
+    cwd: string,
+    provider: string,
+    model: string,
+    reasoningEffort: string,
+    attempt: CheckAttempt,
+  ) {
     const sessionId = `harness-inspector-${randomUUID()}`
     this.claimHidden('inspector', sessionId)
-    this.lastInspectorId = sessionId
+    attempt.inspectorId = sessionId
     const handle = await ports.createAgent({
       sessionId,
       parentSessionId,
@@ -340,6 +343,7 @@ export class LiveDetection {
     question: string,
     retention: DetectionSettings['retention'],
     cut: ProbeCutKind,
+    attempt: CheckAttempt,
   ) {
     if (ports.forkSession !== undefined) {
       const childSessionId = `harness-probe-${randomUUID()}`
@@ -355,12 +359,12 @@ export class LiveDetection {
         model: snapshot.model.model,
         maxTokens: BRANCH_TOKENS,
         ...effort === undefined || effort.length === 0 ? {} : { reasoningEffort: effort },
-        answerIndex: this.lastProbeIds.length + 1,
+        answerIndex: attempt.probeIds.length + 1,
       })
       try {
         const read = await probe.ask(question)
-        if (read.usage !== undefined) this.branchUsage.push(read.usage)
-        this.lastProbeIds.push(probe.sessionId)
+        if (read.usage !== undefined) attempt.branchUsage.push(read.usage)
+        attempt.probeIds.push(probe.sessionId)
         return { text: read.text, usage: read.usage ?? undefined, latencyMs: this.clock() - started }
       } finally {
         if (retention !== 'debug') {
@@ -373,9 +377,15 @@ export class LiveDetection {
     this.internal.add(request)
     const started = this.clock()
     const read = await readModelText(ports.stream(request))
-    if (read.usage !== undefined) this.branchUsage.push(read.usage)
+    if (read.usage !== undefined) attempt.branchUsage.push(read.usage)
     return { text: read.text, usage: read.usage, latencyMs: this.clock() - started }
   }
+}
+
+interface CheckAttempt {
+  branchUsage: TurnUsage[]
+  inspectorId: string
+  probeIds: string[]
 }
 
 async function idle(agent: AgentLike): Promise<void> {

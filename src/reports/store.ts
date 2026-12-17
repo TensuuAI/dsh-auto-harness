@@ -12,10 +12,16 @@ interface FiredRow {
   compaction: number | null
 }
 
+interface SpendRow {
+  sessionId: string
+  extraTokens: number
+}
+
 interface StoreFile {
   v: number
   reports: DetectionReport[]
   fired: FiredRow[]
+  spent: SpendRow[]
 }
 
 /**
@@ -25,6 +31,12 @@ interface StoreFile {
 export class ReportStore {
   private reports: DetectionReport[] = []
   private fired: FiredRow[] = []
+  private spent: SpendRow[] = []
+  /** Highest report number handed out, including a check that has not been saved yet. */
+  private issued = 0
+  /** A file that could not be read is left on disk. Later saves must not replace it. */
+  private preserveFile = false
+  private loadErrorText: string | undefined
   private readonly path: string | undefined
 
   constructor(path?: string) {
@@ -32,21 +44,30 @@ export class ReportStore {
     if (path !== undefined) this.load(path)
   }
 
+  /** Set when the file on disk could not be read. Empty when there is no file yet, or it loaded. */
+  loadError(): string | undefined {
+    return this.loadErrorText
+  }
+
   list(): DetectionReport[] {
     return this.reports.map((report) => structuredClone(report))
   }
 
   nextNumber(): string {
-    let max = 0
-    for (const report of this.reports) {
-      const value = Number(report.reportNumber.replace('#', ''))
-      if (Number.isFinite(value)) max = Math.max(max, value)
-    }
-    return `#${String(max + 1).padStart(3, '0')}`
+    return `#${String(this.peekMax() + 1).padStart(3, '0')}`
+  }
+
+  /** Take the next report number now, so two overlapping checks do not share one. */
+  reserveNumber(): string {
+    const number = this.nextNumber()
+    this.issued = Number(number.replace('#', ''))
+    return number
   }
 
   append(report: DetectionReport): void {
-    this.reports.push(redactReport(report))
+    const stored = redactReport(report)
+    this.reports.push(stored)
+    this.addSpent(stored.sessionId, stored.metrics.extraTokens)
     if (this.reports.length > HISTORY_LIMIT) this.reports.splice(0, this.reports.length - HISTORY_LIMIT)
     this.save()
   }
@@ -77,7 +98,8 @@ export class ReportStore {
 
   /**
    * First sight of a session records the compaction count and does not fire.
-   * A later increase fires once.
+   * A later increase says a check should run, and does not store that count.
+   * {@link commitCompaction} stores it after the check succeeds.
    */
   compactionEdge(sessionId: string, summaryCount: number): boolean {
     const row = this.ensure(sessionId)
@@ -86,18 +108,26 @@ export class ReportStore {
       this.save()
       return false
     }
-    if (summaryCount <= row.compaction) return false
+    return summaryCount > row.compaction
+  }
+
+  /** Remember a compaction count only after the check for it has been saved. */
+  commitCompaction(sessionId: string, summaryCount: number): void {
+    const row = this.ensure(sessionId)
+    if (row.compaction !== null && summaryCount <= row.compaction) return
     row.compaction = summaryCount
     this.save()
-    return true
   }
 
   spentExtraTokens(sessionId: string): number {
-    let spent = 0
-    for (const report of this.reports) {
-      if (report.sessionId === sessionId) spent += report.metrics.extraTokens
-    }
-    return spent
+    return this.spent.find((row) => row.sessionId === sessionId)?.extraTokens ?? 0
+  }
+
+  /** Session totals that stay after reports are trimmed or deleted. */
+  spentBySession(): Record<string, number> {
+    const totals: Record<string, number> = {}
+    for (const row of this.spent) totals[row.sessionId] = row.extraTokens
+    return totals
   }
 
   private row(sessionId: string): FiredRow | undefined {
@@ -112,31 +142,69 @@ export class ReportStore {
     return created
   }
 
-  private load(path: string): void {
-    try {
-      const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
-      const file = fileFrom(parsed)
-      if (file === undefined) return
-      this.reports = file.reports
-      this.fired = file.fired
-    } catch {
-      this.reports = []
-      this.fired = []
+  private peekMax(): number {
+    let max = this.issued
+    for (const report of this.reports) {
+      const value = Number(report.reportNumber.replace('#', ''))
+      if (Number.isFinite(value)) max = Math.max(max, value)
     }
+    return max
+  }
+
+  private addSpent(sessionId: string, extraTokens: number): void {
+    if (sessionId.length === 0 || !Number.isFinite(extraTokens) || extraTokens <= 0) return
+    const found = this.spent.find((row) => row.sessionId === sessionId)
+    if (found === undefined) this.spent.push({ sessionId, extraTokens })
+    else found.extraTokens += extraTokens
+  }
+
+  private load(path: string): void {
+    let raw: string
+    try {
+      raw = readFileSync(path, 'utf8')
+    } catch (error) {
+      const code = (error as { code?: unknown }).code
+      if (code === 'ENOENT') return
+      this.keepUnreadable()
+      return
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw) as unknown
+    } catch {
+      this.keepUnreadable()
+      return
+    }
+    const file = fileFrom(parsed)
+    if (file === undefined) {
+      this.keepUnreadable()
+      return
+    }
+    this.reports = file.reports
+    this.fired = file.fired
+    this.spent = file.spent
+  }
+
+  private keepUnreadable(): void {
+    this.preserveFile = true
+    this.loadErrorText = 'unreadable'
+    this.reports = []
+    this.fired = []
+    this.spent = []
   }
 
   private save(): void {
-    if (this.path === undefined) return
+    if (this.path === undefined || this.preserveFile) return
     try {
       const directory = dirname(this.path)
       mkdirSync(directory, { recursive: true })
       const temporary = `${this.path}.${String(process.pid)}.tmp`
-      const body: StoreFile = { v: STORE_VERSION, reports: this.reports, fired: this.fired }
+      const body: StoreFile = { v: STORE_VERSION, reports: this.reports, fired: this.fired, spent: this.spent }
       writeFileSync(temporary, `${JSON.stringify(body)}\n`, { mode: 0o600 })
       renameSync(temporary, this.path)
       chmodSync(this.path, 0o600)
     } catch {
-      // A missed write must not stop the session.
+      // A missed write must not stop the session. The previous file stays.
     }
   }
 }
@@ -168,7 +236,7 @@ function redactReport(report: DetectionReport): DetectionReport {
 
 function fileFrom(value: unknown): StoreFile | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const body = value as { v?: unknown, reports?: unknown, fired?: unknown }
+  const body = value as { v?: unknown, reports?: unknown, fired?: unknown, spent?: unknown }
   if (body.v !== STORE_VERSION || !Array.isArray(body.reports)) return undefined
   const reports = body.reports.flatMap((item) => {
     const report = reportFrom(item)
@@ -178,7 +246,8 @@ function fileFrom(value: unknown): StoreFile | undefined {
     const row = firedFrom(item)
     return row === undefined ? [] : [row]
   }).slice(-HISTORY_LIMIT) : []
-  return { v: STORE_VERSION, reports, fired }
+  const spent = spentFrom(body, reports)
+  return { v: STORE_VERSION, reports, fired, spent }
 }
 
 function reportFrom(value: unknown): DetectionReport | undefined {
@@ -271,6 +340,31 @@ function metricsFrom(value: unknown): DetectionReport['metrics'] | undefined {
     estimatedCostUsd: row.estimatedCostUsd,
     latencyMs: row.latencyMs,
   }
+}
+
+function spentFrom(body: { spent?: unknown }, reports: readonly DetectionReport[]): SpendRow[] {
+  if (Array.isArray(body.spent)) {
+    const rows: SpendRow[] = []
+    for (const item of body.spent) {
+      if (typeof item !== 'object' || item === null) continue
+      const row = item as { sessionId?: unknown, extraTokens?: unknown }
+      if (typeof row.sessionId !== 'string' || row.sessionId.length === 0) continue
+      if (typeof row.extraTokens !== 'number' || !Number.isFinite(row.extraTokens) || row.extraTokens < 0) continue
+      const found = rows.find((entry) => entry.sessionId === row.sessionId)
+      if (found === undefined) rows.push({ sessionId: row.sessionId, extraTokens: row.extraTokens })
+      else found.extraTokens += row.extraTokens
+    }
+    return rows
+  }
+  const seeded: SpendRow[] = []
+  for (const report of reports) {
+    const extra = report.metrics.extraTokens
+    if (!Number.isFinite(extra) || extra <= 0) continue
+    const found = seeded.find((entry) => entry.sessionId === report.sessionId)
+    if (found === undefined) seeded.push({ sessionId: report.sessionId, extraTokens: extra })
+    else found.extraTokens += extra
+  }
+  return seeded
 }
 
 function firedFrom(value: unknown): FiredRow | undefined {

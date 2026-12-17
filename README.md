@@ -29,7 +29,7 @@ A long session can lose instructions that were loaded at the start. Attention ch
 
 The questions have to be answerable from that frozen conversation, and they do not name the instruction they are testing. Each question also keeps a one-sentence basis: which loaded instruction it was checking.
 
-You stay in the same chat. The check does not run tools and does not edit the transcript. It does not pause or stop the session. **Record only** and **Show advice** leave the conversation unchanged. **Remind next turn** can place one reminder before the next turn.
+You stay in the same chat. The check does not run tools and does not edit the transcript. It does not pause or stop the session. **Record only** leaves the next request unchanged. **Show advice** writes the advice in the report and still leaves the request unchanged. **Remind next turn** places that report's recommendation before the next turn.
 
 You meet the result in three places:
 
@@ -39,11 +39,11 @@ You meet the result in three places:
 
 ## When a check runs
 
-A finished turn can write a report for two automatic reasons. A button writes one for a third reason. Only one check runs at a time. A hidden check conversation or answer conversation never starts another check.
+A finished turn can write a report for two automatic reasons. A button writes one for a third reason. One session runs one check at a time. A check already running in another session does not cancel this one. A hidden check conversation or answer conversation never starts another check.
 
-**By hand.** **Run check now**, on the composer card or on an empty history, checks this session immediately. It does not wait for a size, and a spent extra-cost cap does not stop it. It does stop when **Turn checks on** is off, when a check is already running, or when the session has no saved turn yet. If this Web process still has the turn, it uses that turn. Otherwise it reads the stored session log. The answer fork includes the latest started point in that log, so the current turn is part of the comparison. A session with no project folder stops before any question is written.
+**By hand.** **Run check now**, on the composer card or on an empty history, checks this session immediately. It does not wait for a size, and a spent extra-cost cap does not stop it. It does stop when **Turn checks on** is off, when **When you check by hand** is off, when this session already has a check running, or when the session has no saved turn yet. If this Web process still has the turn, it uses that turn. Otherwise it reads the stored session log. The answer fork includes the latest started point in that log, so the current turn is part of the comparison. A session with no project folder stops before any question is written.
 
-**After compaction.** After a completed turn, with **After the context is compacted** on, a higher compaction count than the one stored for this session writes one report. The first time the plugin sees a session, it stores the current count and does not write that report. A compaction report still runs when the extra-cost cap is already spent. That same turn does not also write a size report.
+**After compaction.** After a completed turn, with **After the context is compacted** on, a higher compaction count than the one stored for this session writes one report. That new count is stored only after the report is saved. A check that fails leaves the old count, so a later turn tries the same compaction again. The first time the plugin sees a session, it stores the current count and does not write that report. A compaction report still runs when the extra-cost cap is already spent. That same turn does not also write a size report.
 
 **At a size.** If that turn was not a new compaction, and the extra-cost cap is not spent, the plugin looks at the size box. The conversation length is the bytes already sent, divided by 4. The first time that length reaches a configured size this session has not already reported, one report is written for the largest such size. A later, larger size can write another report. A size that was already reported is not reported again, and reaching a larger size also covers the smaller ones.
 
@@ -55,7 +55,7 @@ Every trigger above follows the same steps.
 
 1. Open a hidden check conversation. Its id starts with `harness-inspector-`. The model is the one in settings, or this session's model when that field is empty. An empty thinking depth follows the provider default and is left off the request.
 2. Ask for the configured number of questions, each with a one-sentence basis. How detailed the questions are, how hard they are, and any extra requirements come from settings. The questions and the basis are written in the current Web interface language. English is used until the client has reported a language. If the reply is not the expected JSON, the plugin asks once more. If there is still no question, the check stops and the panel says that no check questions were written.
-3. For each question, open a hidden answer conversation. Its id starts with `harness-probe-`. An automatic check cuts that fork at the latest completed turn. A hand check cuts it at the latest started point. The answer uses this session's model. If an answer does not come back, the check stops.
+3. For each question, open a hidden answer conversation. Its id starts with `harness-probe-`. An automatic check includes the turn that just finished. When that turn is still open in the log, the fork runs through the last stored event. When the turn is already closed, the fork stops at that completed turn. A hand check cuts the fork at the latest started point. The answer uses this session's model. If an answer does not come back, the check stops.
 4. Send those questions and answers back to the check conversation and ask for the report: one status, the findings, a summary, and a recommendation, in the interface language. One retry if that reply is not the expected JSON. If it still is not, the panel says that no check report was written.
 5. Save the report under the next number, such as `#020`, and show it on the badge. Unless retention is **Keep and allow opening**, the live agents are closed. The saved report remains either way.
 
@@ -92,17 +92,15 @@ Open **Settings**, then **Attention check**. The page is the profile-wide setup.
 | Setting | Starting value | What a check uses it for |
 |---|---|---|
 | Turn checks on | On | Off skips automatic reports and **Run check now**. |
-| When a problem shows up | Record only | **Record only** saves the report and leaves the conversation unchanged. **Show advice** writes the advice in the report and still leaves the conversation unchanged. **Remind next turn** places one reminder before the next turn. The session is not paused or stopped. |
+| When a problem shows up | Record only | **Record only** saves the report and leaves the next request unchanged. **Show advice** writes the advice in the report and still leaves the request unchanged. **Remind next turn** places that report's recommendation before the next turn. The session is not paused or stopped. |
 | Model used for the check | This session's model | The check conversation uses this model and thinking depth. The list matches the session model picker. |
 | When the conversation reaches these sizes | `128K, 192K, 256K, 512K, 768K, 80%` | The sizes that can write a report. See [When a check runs](#when-a-check-runs). |
 | After the context is compacted | On | A new compaction summary can write one report. |
-| When you check by hand | On | The page saves this switch. **Run check now** writes a report while **Turn checks on** is on. |
-| Check again when risk rises | Off | The page saves this optional switch. The reports written by a check are still the hand check, the compaction report, and the size report. |
+| When you check by hand | On | Off leaves automatic checks running and stops **Run check now**. |
 | How detailed the questions are | Standard | Standard, Lightweight, or Strict. Standard covers loaded instructions a long conversation could lose. Lightweight keeps each question short. Strict presses on the instruction that is easiest to drift from. |
 | Extra requirements | Empty | Text added to the question prompt. |
 | How hard the questions are | Mixed | Simple prefers short routine checks. Mixed mixes a recall check with a behavioral check. Strict prefers conflict checks. |
 | Number of questions | 3 | A whole number from 1 to 8. |
-| Adjust the questions when risk changes | Off | The page saves this optional switch. Question style still comes from the detail, the difficulty, the count, and any extra requirements. |
 | Instructions for writing the report | Empty | Empty asks whether the answers show context drift or attention loss. Other text replaces that sentence. The status still has to be one of the three labels below. |
 | Where the check results appear | Top session tab | Top session tab, or the right sidebar. |
 | How long the check conversations are kept | Close after use | See [Hidden conversations](#hidden-conversations). |
@@ -110,6 +108,8 @@ Open **Settings**, then **Attention check**. The page is the profile-wide setup.
 | Limit on extra use by automatic checks | 0.05 | See [Extra-cost cap](#extra-cost-cap). |
 
 The settings page also shows the prompt that will be sent for the questions and the prompt that will be sent for the report. Both say that the writing follows the current interface language, and that the status stays one of the three fixed labels.
+
+**Check again when risk rises** and **Adjust the questions when risk changes** are not on this page. They had no defined check: no risk measure, and no rule for changing the questions. A profile that already stored those two values still loads. They do not change a check.
 
 ## The report
 
@@ -123,7 +123,7 @@ The body has, for each question:
 
 Then the findings (a title and a detail for each), the conclusion, and what to do. It also records the session model, the question count, the share of the comparison answer reused from earlier text, the extra tokens, and an estimated extra cost. The dollar figure is a list-price estimate, not a bill. A missing usage count is shown as **Not measured yet**.
 
-Reports are stored in the profile at `dsh-auto-harness/reports.json`, next to `status.json`. The files are written so only the owner can read them. **Export this round** downloads one report. **Export the check records** is on the settings page.
+Reports are stored in the profile at `dsh-auto-harness/reports.json`, next to `status.json`. The files are written so only the owner can read them. If that file cannot be read, it is left in place and the session says the saved reports could not be read. The plugin does not replace it with an empty history. **Export this round** downloads one report. **Export the check records** is on the settings page.
 
 ## Hidden conversations
 
@@ -145,7 +145,7 @@ The hint reads: internal conversations kept in debug mode; the check conversatio
 
 ## Extra-cost cap
 
-Automatic size checks spend extra tokens on the check conversation and the answer conversations. The cap compares the extra tokens already spent on this session with the length of the current conversation. The length is the bytes already sent, divided by 4 and rounded, and at least 1. When that ratio reaches the cap, later size checks are skipped.
+Automatic size checks spend extra tokens on the check conversation and the answer conversations. The cap compares the extra tokens already spent on this session with the length of the current conversation. That spent total stays after a report leaves the last 32, and after old reports are deleted. The length is the bytes already sent, divided by 4 and rounded, and at least 1. When that ratio reaches the cap, later size checks are skipped.
 
 The starting cap is `0.05`, five percent. `0` does not limit automatic checks. The field accepts `0` through `1`.
 
@@ -212,7 +212,7 @@ node --import tsx --test tests/**/*.test.ts
 
 问题必须能只靠那段冻结的对话来答，而且问题里不点出它在测的那条说明。每个问题另外留一句依据：它对照的是哪一条已加载的说明。
 
-你还留在同一个聊天里。检查不跑工具，也不改对话记录。它不会暂停或停掉会话。**只记录**和**给出建议**都不改对话。只有**下一轮提醒**会在下一轮之前放一条提醒。
+你还留在同一个聊天里。检查不跑工具，也不改对话记录。它不会暂停或停掉会话。**只记录**不改下一轮请求。**给出建议**把建议写进报告，请求仍然不变。**下一轮提醒**会在下一轮之前放上这份报告里的建议。
 
 结果出现在三个地方：
 
@@ -223,11 +223,11 @@ node --import tsx --test tests/**/*.test.ts
 <a id="when-zh"></a>
 ## 什么时候会检查
 
-一轮已经完成的对话，可以因为两个自动原因写报告。按钮是第三个原因。同一时间只跑一次检查。隐藏的检查对话和回答对话不会再引出下一次检查。
+一轮已经完成的对话，可以因为两个自动原因写报告。按钮是第三个原因。一个会话同一时间只跑一次检查。另一个会话正在检查，不会取消这一次。隐藏的检查对话和回答对话不会再引出下一次检查。
 
-**手动。** 输入栏卡片上的**手动检测**，或空白历史里的同一个按钮，立刻检查这个会话。它不等到某个长度，额外费用已经到顶也不会拦住它。检查被关掉、已经有一次检查在跑，或者这个会话还没有保存过一轮对话时，它会停。这个 Web 进程还留着这一轮时，就用这一轮。否则就读已经存下的会话日志。回答用的分叉包含日志里最近一个已经开始的位置，所以当前这一轮也在对照里。没有项目文件夹的会话，在写出问题之前就会停。
+**手动。** 输入栏卡片上的**手动检测**，或空白历史里的同一个按钮，立刻检查这个会话。它不等到某个长度，额外费用已经到顶也不会拦住它。检查被关掉、**手动检测时**关掉、这个会话已经有一次检查在跑，或者这个会话还没有保存过一轮对话时，它会停。这个 Web 进程还留着这一轮时，就用这一轮。否则就读已经存下的会话日志。回答用的分叉包含日志里最近一个已经开始的位置，所以当前这一轮也在对照里。没有项目文件夹的会话，在写出问题之前就会停。
 
-**上下文压缩之后。** **上下文压缩之后**开着时，压缩次数比这个会话记下的次数更高，就写一份报告。插件第一次见到一个会话时，只记下当前次数，不写这份报告。额外费用已经到顶时，压缩报告仍然会写。同一轮不再另写一份按长度触发的报告。
+**上下文压缩之后。** **上下文压缩之后**开着时，压缩次数比这个会话记下的次数更高，就写一份报告。新的次数要等这份报告保存之后才记下。检查失败时，旧次数还在，后面的一轮会再试同一次压缩。插件第一次见到一个会话时，只记下当前次数，不写这份报告。额外费用已经到顶时，压缩报告仍然会写。同一轮不再另写一份按长度触发的报告。
 
 **到达某个长度。** 这一轮不是新的压缩，而且额外费用还没到顶时，插件看长度框。对话长度是已经发送的字节数除以 4。这个长度第一次到达本会话还没报告过的某个大小时，按其中最大的那个大小写一份报告。以后到达更大的大小，可以再写一份。已经报告过的大小不会再报，到达更大的大小时，较小的那些也算覆盖过了。
 
@@ -240,7 +240,7 @@ node --import tsx --test tests/**/*.test.ts
 
 1. 打开一个隐藏的检查对话。编号以 `harness-inspector-` 开头。模型用设置里的那个；模型留空时，用这个会话自己的模型。思考深度留空时，跟随服务商的默认值，请求里不带这个字段。
 2. 按设置的数量要问题，每个问题带一句依据。问题写多细、难度、额外要求都来自设置。问题和依据按当前 Web 界面语言来写。客户端还没有报过语言时，用英语。回复不是要的 JSON 时，插件再问一次。仍然没有问题，检查就停，面板上会说没有写出检查问题。
-3. 每个问题打开一个隐藏的回答对话。编号以 `harness-probe-` 开头。自动检查把分叉切在最近一轮已经完成的对话。手动检查切在最近一个已经开始的位置。回答用这个会话的模型。没有回答回来，检查就停。
+3. 每个问题打开一个隐藏的回答对话。编号以 `harness-probe-` 开头。自动检查包含刚刚结束的这一轮。这一轮在日志里还开着时，分叉走到最后一条已保存的事件。这一轮已经结束时，分叉停在那一轮结束的位置。手动检查切在最近一个已经开始的位置。回答用这个会话的模型。没有回答回来，检查就停。
 4. 把问题和回答送回检查对话，请它写报告：一个状态、发现、结论和下一步建议，语言跟界面一致。回复不是要的 JSON 时再问一次。仍然不是，面板上会说没有写出检查报告。
 5. 报告按下一个编号保存，例如 `#020`，并显示在徽章上。保留方式不是**保留并允许打开**时，活动代理会关掉。已保存的报告两种情况下都还在。
 
@@ -279,17 +279,15 @@ node --import tsx --test tests/**/*.test.ts
 | 设置 | 起始值 | 检查时怎么用 |
 |---|---|---|
 | 开启检查 | 开 | 关掉之后，自动报告和**手动检测**都不跑。 |
-| 发现问题时 | 只记录 | **只记录**保存报告，对话不变。**给出建议**把建议写进报告，对话仍然不变。**下一轮提醒**在下一轮之前放一条提醒。会话不会被暂停或停掉。 |
+| 发现问题时 | 只记录 | **只记录**保存报告，下一轮请求不变。**给出建议**把建议写进报告，请求仍然不变。**下一轮提醒**在下一轮之前放上这份报告里的建议。会话不会被暂停或停掉。 |
 | 检查使用的模型 | 这个会话的模型 | 检查对话用这里的模型和思考深度。列表与会话的模型选择器相同。 |
 | 对话到达这些大小时 | `128K, 192K, 256K, 512K, 768K, 80%` | 可以写出报告的那些大小。见[什么时候会检查](#when-zh)。 |
 | 上下文压缩之后 | 开 | 新的压缩摘要可以写一份报告。 |
-| 手动检测时 | 开 | 这一页会保存这个开关。**开启检查**开着时，**手动检测**会写一份报告。 |
-| 风险升高时再检查 | 关 | 这一页会保存这个可选开关。一次检查写出的报告，仍然是手动检查、压缩报告和按长度触发的报告。 |
+| 手动检测时 | 开 | 关掉之后，自动检查照常跑，**手动检测**停。 |
 | 问题写多细 | 标准 | 标准、简略或严格。标准覆盖长对话可能丢掉的已加载说明。简略让每个问题保持短。严格盯着最容易偏离的那条说明。 |
 | 额外要求 | 空 | 加在写问题的提示后面。 |
 | 问题难度 | 混合 | 简单偏向短的常规检查。混合把回忆检查和行为检查放在一起。严格偏向冲突检查。 |
 | 问题数量 | 3 | 1 到 8 的整数。 |
-| 风险变化时调整问题 | 关 | 这一页会保存这个可选开关。问题风格仍然来自详细程度、难度、数量和额外要求。 |
 | 写报告的说明 | 空 | 留空时，问的是回答有没有表现出上下文偏离或注意力丢失。填了别的文字，就换掉这一句。状态仍然必须是下面三个标签之一。 |
 | 检查结果显示在哪里 | 顶部会话标签 | 顶部会话标签，或右侧边栏。 |
 | 检查对话保留多久 | 用完即关 | 见[内部对话](#hidden-zh)。 |
@@ -297,6 +295,8 @@ node --import tsx --test tests/**/*.test.ts
 | 自动检查的额外用量上限 | 0.05 | 见[额外费用上限](#cap-zh)。 |
 
 设置页还会显示写问题用的提示，以及写报告用的提示。两处都写明：文字跟随当前界面语言，状态仍然是那三个固定标签之一。
+
+**风险升高时再检查**和**风险变化时调整问题**不在这一页上。它们没有确定的检查方式：没有风险怎么算，也没有改问题的规则。配置档里已经存过这两个值时，仍然可以读进来。它们不会改变一次检查。
 
 <a id="report-zh"></a>
 ## 报告
@@ -311,7 +311,7 @@ node --import tsx --test tests/**/*.test.ts
 
 然后是发现（每条有标题和说明）、结论，以及下一步。报告还记下会话模型、问题数量、对照回答里复用已有文本的比例、额外 token，以及估算的额外费用。美元数字是按标价估算的，不是账单。没有用量数字时，显示**还没测到**。
 
-报告存在配置档的 `dsh-auto-harness/reports.json`，旁边是 `status.json`。文件写成只有所有者可以读。**导出这一轮**下载一份报告。**导出检查记录**在设置页。
+报告存在配置档的 `dsh-auto-harness/reports.json`，旁边是 `status.json`。文件写成只有所有者可以读。这个文件读不出来时，它会留在原地，会话里会说已保存的报告读不出来。插件不会用一份空记录把它换掉。**导出这一轮**下载一份报告。**导出检查记录**在设置页。
 
 <a id="hidden-zh"></a>
 ## 内部对话
@@ -335,7 +335,7 @@ node --import tsx --test tests/**/*.test.ts
 <a id="cap-zh"></a>
 ## 额外费用上限
 
-按长度触发的自动检查，会在检查对话和回答对话上多花 token。上限拿这个会话已经多花的 token，去除以当前对话的长度。长度是已经发送的字节数除以 4，再四舍五入，并且至少为 1。比例达到上限后，后面的长度检查会跳过。
+按长度触发的自动检查，会在检查对话和回答对话上多花 token。上限拿这个会话已经多花的 token，去除以当前对话的长度。报告超出最近 32 份，或者旧报告被删掉之后，这笔已花的用量仍然算在里面。长度是已经发送的字节数除以 4，再四舍五入，并且至少为 1。比例达到上限后，后面的长度检查会跳过。
 
 起始上限是 `0.05`，也就是百分之五。`0` 表示不限制自动检查。这个字段可以填 `0` 到 `1`。
 

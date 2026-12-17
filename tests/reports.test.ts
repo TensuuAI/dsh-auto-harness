@@ -191,6 +191,8 @@ describe('context detection reports', () => {
     assert.equal(reloaded.nextNumber(), '#002')
     assert.equal(reloaded.compactionEdge('session-parent', 2), false)
     assert.equal(reloaded.compactionEdge('session-parent', 3), true)
+    assert.equal(reloaded.compactionEdge('session-parent', 3), true)
+    reloaded.commitCompaction('session-parent', 3)
     assert.equal(reloaded.compactionEdge('session-parent', 3), false)
   })
 

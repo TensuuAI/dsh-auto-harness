@@ -67,7 +67,7 @@ describe('semantic probe and next-turn reminder', () => {
     assert.equal(view.ticks.at(-1)?.mutatedPrimary, false)
   })
 
-  it('injects an L3 reminder into the next request system text', async () => {
+  it('does not put the old hard-rule reminder into the next request', async () => {
     const plugin = host()
     apply(plugin, {
       runId: 'inject',
@@ -88,7 +88,7 @@ describe('semantic probe and next-turn reminder', () => {
     assert.equal(first.messages.length, 1)
     const second = request()
     await drive(plugin, second, [{ type: 'finish', reason: { kind: 'stop' } }])
-    assert.match(second.system ?? '', /Reactivate rule no-auto-git-commit\./)
+    assert.equal(second.system, undefined)
     assert.equal(second.messages.length, 1)
     const content = second.messages[0]?.content
     assert.equal(typeof content === 'string' && content.includes('Reactivate rule'), false)

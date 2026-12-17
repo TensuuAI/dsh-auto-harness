@@ -73,6 +73,8 @@ export function sessionCostStatuses(input: {
   cap: number | undefined
   reports: readonly CostReport[]
   ticks: readonly CostTick[]
+  /** Totals that remain after reports leave the saved list. A listed session uses this instead of summing reports. */
+  spentBySession?: Readonly<Record<string, number>>
 }): SessionCostStatus[] {
   const cap = clampCap(input.cap)
   const ids = new Set<string>()
@@ -82,18 +84,27 @@ export function sessionCostStatuses(input: {
   for (const tick of input.ticks) {
     if (tick.sessionId.length > 0) ids.add(tick.sessionId)
   }
+  if (input.spentBySession !== undefined) {
+    for (const sessionId of Object.keys(input.spentBySession)) {
+      if (sessionId.length > 0) ids.add(sessionId)
+    }
+  }
   const rows: SessionCostStatus[] = []
   for (const sessionId of [...ids].sort()) {
     let spent = 0
     let contextTokens: number | undefined
+    const listed = input.spentBySession !== undefined && Object.hasOwn(input.spentBySession, sessionId)
+      ? input.spentBySession[sessionId]
+      : undefined
     for (const report of input.reports) {
       if (report.sessionId !== sessionId) continue
       const extra = report.metrics?.extraTokens
-      if (typeof extra === 'number' && Number.isFinite(extra) && extra > 0) spent += extra
+      if (listed === undefined && typeof extra === 'number' && Number.isFinite(extra) && extra > 0) spent += extra
       if (typeof report.contextTokens === 'number' && Number.isFinite(report.contextTokens) && report.contextTokens > 0) {
         contextTokens = report.contextTokens
       }
     }
+    if (typeof listed === 'number' && Number.isFinite(listed) && listed >= 0) spent = listed
     let prefixBytes: number | null = null
     for (let index = input.ticks.length - 1; index >= 0; index -= 1) {
       const tick = input.ticks[index]
