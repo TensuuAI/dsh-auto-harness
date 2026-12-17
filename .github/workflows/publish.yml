@@ -42,3 +42,23 @@ jobs:
 
       - name: Publish
         run: npm publish --access public
+
+  sync-mirror:
+    name: Sync npmmirror
+    needs: publish
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Sync package
+        run: |
+          npm install -g cnpm
+          cnpm sync @tensuuai/dsh-auto-harness
