@@ -138,7 +138,7 @@ The check conversation and the answer conversations are DSH subagent sessions, s
 
 | Retention | What you get |
 |---|---|
-| Close after use | The default. After the report is saved, the live check and answer agents are closed. The saved report remains. Closing an agent does not delete its session file. The open buttons are not shown. |
+| Close after use | The default. After the report is saved, the live check and answer agents are closed. A check that fails first still closes them. The saved report remains. Closing an agent does not delete its session file. DSH session storage has no delete method, so these files stay on disk. The open buttons are not shown. |
 | Keep and allow opening | The agents stay open. The report shows a hint and **Open check conversation**, plus **Open answer conversation** for each answer. With more than one answer, those buttons are numbered. |
 | Keep everything | The report also stores the snapshot id, the hidden session ids, the check model, the thinking depth, and the question count. The live agents are still closed, so the open buttons are not shown. |
 
@@ -165,7 +165,7 @@ The report and the status API also show three separate figures. The extra non-ca
 
 **Delete old check reports** is on by default and keeps 7 days. The plugin deletes saved reports and status notes older than that when it starts, and again about once an hour. Days are a whole number from 1 to 3650. Turning the switch off leaves those files untouched.
 
-This cleanup does not delete hidden session files. How long the live agents stay open is the retention setting above.
+This cleanup does not delete hidden session files or session directories. DSH's session storage can create, open, flush, stat, and list a session. It cannot delete one. The JSONL store leaves logs in place, and the SQLite store says sessions cannot be deleted. This plugin does not wipe those files. How long the live agents stay open is the retention setting above.
 
 ## Install
 
@@ -338,7 +338,7 @@ flowchart TD
 
 | 保留方式 | 结果 |
 |---|---|
-| 用完即关 | 默认。报告保存后，检查和回答的活动代理会关掉。已保存的报告还在。关掉代理不会删掉会话文件。没有打开按钮。 |
+| 用完即关 | 默认。报告保存后，检查和回答的活动代理会关掉。检查先失败时，这些活动代理也会关掉。已保存的报告还在。关掉代理不会删掉会话文件。DSH 的会话存储没有删除方法，所以这些文件会留在磁盘上。没有打开按钮。 |
 | 保留并允许打开 | 代理保持打开。报告上有一句说明，以及**打开检查对话**，再加上每个回答的**打开回答对话**。回答多于一个时，这些按钮会带编号。 |
 | 全部保留 | 报告里还会记下快照编号、内部会话编号、检查模型、思考深度和问题数量。活动代理仍然会关掉，所以没有打开按钮。 |
 
@@ -366,7 +366,7 @@ flowchart TD
 
 **删除旧的检查报告**默认开启，保留 7 天。插件在启动时，以及大约每小时，删掉比这个天数更旧的已保存报告和状态记录。天数是 1 到 3650 的整数。关掉开关后，这些文件保持原样。
 
-这项清理不删除内部会话文件。活动代理开着多久，由上面的保留方式决定。
+这项清理不删除内部会话文件，也不删除会话目录。DSH 的会话存储可以创建、打开、刷盘、查看和列出会话，不能删除会话。JSONL 会把日志留在原地，SQLite 也写明会话不能删除。这个插件不会去清这些文件。活动代理开着多久，由上面的保留方式决定。
 
 <a id="install-zh"></a>
 ## 安装

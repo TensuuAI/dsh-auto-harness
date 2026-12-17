@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
@@ -8,7 +8,7 @@ import type { DetectionReport } from '../src/reports/types.ts'
 import { automaticProbeCut, resolveProbeCut } from '../src/session/cuts.ts'
 import { openProbeFork } from '../src/session/forkHost.ts'
 import { inspectorCreateOptions } from '../src/session/inspector.ts'
-import { normalizeRetention, releaseInternalAgents } from '../src/session/lifecycle.ts'
+import { NATIVE_SESSION_DELETE, normalizeRetention, releaseInternalAgents } from '../src/session/lifecycle.ts'
 import { SessionRegistry } from '../src/session/registry.ts'
 import { HIDDEN_SESSION_ORIGIN } from '../src/session/origin.ts'
 import { historyLabel, newestFirst } from '../src/ui/history.tsx'
@@ -138,6 +138,16 @@ describe('hidden session layer', () => {
     assert.deepEqual(disposed, ['gone'])
     assert.equal(normalizeRetention('nope'), 'temporary')
     assert.equal(await releaseInternalAgents('research', [agent]), true)
+    assert.equal(NATIVE_SESSION_DELETE, 'unavailable')
+    const directory = mkdtempSync(join(tmpdir(), 'harness-session-file-'))
+    try {
+      const sessionFile = join(directory, 'harness-inspector-1.jsonl')
+      writeFileSync(sessionFile, '{"session":true}\n')
+      assert.equal(await releaseInternalAgents('temporary', [{ dispose: async () => undefined }]), true)
+      assert.equal(existsSync(sessionFile), true)
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 
   it('links a detection record and keeps the link on a reloaded report', () => {

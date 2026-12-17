@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { InferenceSnapshot } from '../contracts/snapshot.ts'
-import { normalizeRetention } from '../session/lifecycle.ts'
+import { normalizeRetention, releaseInternalAgents, type AgentHandle, type RetentionMode } from '../session/lifecycle.ts'
 import { resolveProbeCut, type ProbeCutEvent } from '../session/cuts.ts'
 import { ProbeTurnError } from '../session/forkHost.ts'
 import type { ProbeForkRequest, ProbeSession } from '../session/probe.ts'
@@ -76,6 +76,8 @@ export class LiveDetection {
   private readonly hiddenProbes = new Set<string>()
   private readonly usageBySession = new Map<string, TurnUsage[]>()
   private readonly busySessions = new Set<string>()
+  /** Live agents for the check now running in a session. Released after the report is stored. */
+  private readonly holds = new Map<string, AgentHandle[]>()
 
   constructor(
     private readonly store: ReportStore,
@@ -182,6 +184,7 @@ export class LiveDetection {
     if (this.busySessions.has(snapshot.sessionId)) throw new DetectionError('inspector')
     const settings = this.settings()
     this.busySessions.add(snapshot.sessionId)
+    const retention = normalizeRetention(settings.retention)
     try {
       const report = await this.execute(snapshot, triggerNode, settings, contextTokens)
       this.store.append(report)
@@ -190,7 +193,11 @@ export class LiveDetection {
       this.onReport(report)
       return report
     } finally {
-      this.busySessions.delete(snapshot.sessionId)
+      try {
+        await this.finishHold(snapshot.sessionId, retention)
+      } finally {
+        this.busySessions.delete(snapshot.sessionId)
+      }
     }
   }
 
@@ -264,7 +271,7 @@ export class LiveDetection {
       createdAt: this.now(),
       startedMs: started,
       clock: this.clock,
-      keepInspector: retention === 'debug',
+      keepInspector: true,
       language: this.language(),
       openInspector: () => this.openInspector(ports, snapshot.sessionId, cwd, route.provider, route.model, settings.inspectorReasoningEffort, attempt),
       answerBranch: (question) => this.answerBranch(
@@ -272,7 +279,6 @@ export class LiveDetection {
         snapshot,
         cwd,
         question,
-        retention,
         checkpointSeq,
         started,
         attempt,
@@ -350,6 +356,10 @@ export class LiveDetection {
       ...reasoningEffort.length === 0 ? {} : { reasoningEffort },
     })
     this.inspectors.set(sessionId, handle.agent)
+    this.holdAgent(parentSessionId, async () => {
+      this.inspectors.delete(sessionId)
+      await handle.dispose()
+    })
     return {
       ask: async (prompt: string): Promise<string> => {
         handle.agent.followup({
@@ -389,12 +399,26 @@ export class LiveDetection {
     }
   }
 
+  /** Stop live agents after a stored report, or after a failed check. Debug keeps them. */
+  private async finishHold(sessionId: string, retention: RetentionMode): Promise<void> {
+    const agents = this.holds.get(sessionId)
+    if (agents === undefined) return
+    this.holds.delete(sessionId)
+    if (retention === 'debug') return
+    await releaseInternalAgents(retention, agents)
+  }
+
+  private holdAgent(sessionId: string, dispose: () => Promise<void>): void {
+    const agents = this.holds.get(sessionId) ?? []
+    agents.push({ dispose })
+    this.holds.set(sessionId, agents)
+  }
+
   private async answerBranch(
     ports: LivePorts,
     snapshot: InferenceSnapshot,
     cwd: string,
     question: string,
-    retention: DetectionSettings['retention'],
     checkpointSeq: number | undefined,
     checkStarted: number,
     attempt: CheckAttempt,
@@ -419,31 +443,28 @@ export class LiveDetection {
         ...effort === undefined || effort.length === 0 ? {} : { reasoningEffort: effort },
         answerIndex: attempt.probeIds.length + 1,
       })
+      this.holdAgent(snapshot.sessionId, async () => {
+        this.probeAgents.delete(probe.sessionId)
+        await probe.dispose()
+      })
+      let read: Awaited<ReturnType<ProbeSession['ask']>>
       try {
-        let read: Awaited<ReturnType<ProbeSession['ask']>>
-        try {
-          read = await probe.ask(question)
-        } catch (error) {
-          if (error instanceof ProbeTurnError) throw new DetectionError('probe')
-          throw error
-        }
-        const text = read.text.trim()
-        if (text.length === 0) throw new DetectionError('probe')
-        if (read.usage !== undefined) attempt.branchUsage.push(read.usage)
-        attempt.probeIds.push(probe.sessionId)
-        return {
-          text,
-          usage: read.usage,
-          latencyMs: this.clock() - probeStarted,
-          startedAt,
-          startOffsetMs,
-          ...read.inheritedEventCount === undefined ? {} : { inheritedEventCount: read.inheritedEventCount },
-        }
-      } finally {
-        if (retention !== 'debug') {
-          this.probeAgents.delete(probe.sessionId)
-          await probe.dispose()
-        }
+        read = await probe.ask(question)
+      } catch (error) {
+        if (error instanceof ProbeTurnError) throw new DetectionError('probe')
+        throw error
+      }
+      const text = read.text.trim()
+      if (text.length === 0) throw new DetectionError('probe')
+      if (read.usage !== undefined) attempt.branchUsage.push(read.usage)
+      attempt.probeIds.push(probe.sessionId)
+      return {
+        text,
+        usage: read.usage,
+        latencyMs: this.clock() - probeStarted,
+        startedAt,
+        startOffsetMs,
+        ...read.inheritedEventCount === undefined ? {} : { inheritedEventCount: read.inheritedEventCount },
       }
     }
     const request = branchRequest(snapshot, question, BRANCH_TOKENS)

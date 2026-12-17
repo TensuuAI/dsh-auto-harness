@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
@@ -92,8 +92,23 @@ describe('scheduled cleanup of detection results', () => {
         ['recent-note'],
       )
       assert.equal(statSync(join(dir, 'dsh-auto-harness', 'reports.json')).mode & 0o777, 0o600)
+      const sessionDir = join(dir, 'sessions', 'harness-inspector-old')
+      mkdirSync(sessionDir, { recursive: true })
+      const sessionFile = join(sessionDir, 'session.jsonl')
+      writeFileSync(sessionFile, '{"kept":true}\n')
+      const removedAgain = runResultCleanup({
+        reports: new ReportStore(join(dir, 'dsh-auto-harness', 'reports.json')),
+        status: new StatusBoard({ path: join(dir, 'dsh-auto-harness', 'status.json') }),
+        enabled: true,
+        days: 7,
+        nowMs: NOW,
+      })
+      assert.deepEqual(removedAgain, { removedReports: 0, removedNotes: 0 })
+      assert.equal(existsSync(sessionFile), true)
+      assert.equal(readFileSync(sessionFile, 'utf8'), '{"kept":true}\n')
       dispose?.()
       dispose?.()
+      assert.equal(existsSync(sessionFile), true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

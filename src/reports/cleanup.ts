@@ -20,6 +20,7 @@ export interface CleanupTarget {
 /**
  * Delete persisted reports and status notes older than the configured number
  * of days. A disabled switch leaves both files untouched.
+ * This does not delete session directories. DSH has no native session delete.
  */
 export function runResultCleanup(input: {
   reports: CleanupTarget

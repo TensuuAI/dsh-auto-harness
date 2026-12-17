@@ -11,11 +11,20 @@ export interface AgentHandle {
 }
 
 /**
+ * DSH `SessionPersistence` is create, open, flush, stat, and list.
+ * The JSONL backend documents that nothing deletes session files.
+ * The SQLite backend documents that sessions cannot be deleted.
+ * There is no temporary in-memory session store on that seam.
+ * `dispose` stops the live agent only. This plugin does not wipe session files.
+ */
+export const NATIVE_SESSION_DELETE = 'unavailable' as const
+
+/**
  * Temporary (default) and research release the live inspector and probe agents
- * after the report, Q&A, and cost are stored. Debug keeps the agents so the
- * panel can open them. `dispose` closes the live agent and releases the write
- * lock; it does not delete persisted session files, and no native delete API
- * exists on session persistence.
+ * after the report is stored. A check that fails first still releases them,
+ * so a live agent is not left running. Debug keeps the agents so the panel
+ * can open them. Each `dispose` stops that live agent. It does not delete
+ * persisted session files.
  */
 export async function releaseInternalAgents(mode: RetentionMode, agents: readonly AgentHandle[]): Promise<boolean> {
   if (mode === 'debug') return false
