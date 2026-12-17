@@ -7,7 +7,7 @@ import { snapshot } from './helpers.ts'
 import { metricsFrom, overCostCap } from '../src/reports/cost.ts'
 import { defaultEffort, effortChoices } from '../src/reports/efforts.ts'
 import { LiveDetection } from '../src/reports/live.ts'
-import { CONTEXT_SIZE_NODE, contextSizeTokens, crossedContextSize, crossedTokenNode, parseTokenNodes } from '../src/reports/nodes.ts'
+import { DEFAULT_TOKEN_NODES, crossedSizeNode, invalidSizeParts, resolveSizeNodes } from '../src/reports/nodes.ts'
 import { parseJsonObject, probesFrom, reportFrom } from '../src/reports/parse.ts'
 import { probePrompt, reportPrompt, reportPromptPreview } from '../src/reports/prompts.ts'
 import { branchRequest, DetectionError, runDetection } from '../src/reports/run.ts'
@@ -167,19 +167,32 @@ describe('context detection reports', () => {
     assert.equal(reloaded.compactionEdge('session-parent', 3), false)
   })
 
-  it('crosses the highest new token node and applies the extra-cost cap to later automatic runs', () => {
-    assert.deepEqual(parseTokenNodes('32K, 64K, 128K'), [32768, 65536, 131072])
-    assert.equal(crossedTokenNode(20_000 * 4, '32K, 64K, 128K', []), undefined)
-    assert.equal(crossedTokenNode(40_000 * 4, '32K, 64K, 128K', []), '32K')
-    assert.equal(crossedTokenNode(200_000 * 4, '32K, 64K, 128K', []), '128K')
-    assert.equal(crossedTokenNode(200_000 * 4, '32K, 64K, 128K', ['128K']), undefined)
-    assert.equal(contextSizeTokens(undefined), 800_000)
-    assert.equal(contextSizeTokens(1_000_000), 800_000)
-    assert.equal(contextSizeTokens(100_000), 80_000)
-    assert.equal(crossedContextSize(799_999 * 4, undefined, []), undefined)
-    assert.equal(crossedContextSize(800_000 * 4, undefined, []), CONTEXT_SIZE_NODE)
-    assert.equal(crossedContextSize(800_000 * 4, undefined, [CONTEXT_SIZE_NODE]), undefined)
-    assert.equal(crossedContextSize(80_000 * 4, 100_000, []), CONTEXT_SIZE_NODE)
+  it('resolves mixed sizes and percents, drops duplicates, and crosses the highest new size', () => {
+    const mixed = resolveSizeNodes('128K, 512k, 1m, 80%, 800K', undefined)
+    assert.deepEqual(mixed.map((node) => [node.label, node.tokens]), [
+      ['128K', 128_000],
+      ['512K', 512_000],
+      ['80%', 800_000],
+      ['1M', 1_000_000],
+    ])
+    assert.deepEqual(resolveSizeNodes('80%, 800k', 1_000_000).map((node) => node.label), ['80%'])
+    assert.deepEqual(
+      resolveSizeNodes('50%, 64K', 128_000).map((node) => [node.label, node.tokens]),
+      [['50%', 64_000]],
+    )
+    const official = resolveSizeNodes(DEFAULT_TOKEN_NODES, 1_048_576)
+    assert.deepEqual(official.map((node) => node.tokens), [
+      128_000, 192_000, 256_000, 512_000, 768_000, Math.floor(1_048_576 * 0.8),
+    ])
+    assert.equal(official.at(-1)?.label, '80%')
+    assert.deepEqual(invalidSizeParts('128K, soon, 0K, 80%'), ['soon', '0K'])
+    assert.deepEqual(invalidSizeParts('128K，80%'), [])
+    const list = '128K, 192K, 80%'
+    assert.equal(crossedSizeNode(100_000 * 4, list, 1_000_000, []), undefined)
+    assert.equal(crossedSizeNode(150_000 * 4, list, 1_000_000, []), '128K')
+    assert.equal(crossedSizeNode(900_000 * 4, list, 1_000_000, []), '80%')
+    assert.equal(crossedSizeNode(900_000 * 4, list, 1_000_000, ['80%']), undefined)
+    assert.equal(crossedSizeNode(200_000 * 4, list, 1_000_000, ['128K']), '192K')
     assert.equal(overCostCap(100, 4_000, 0.05), true)
     assert.equal(overCostCap(10, 4_000, 0.05), false)
   })

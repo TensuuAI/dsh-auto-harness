@@ -5,7 +5,7 @@ import type { ProbeForkRequest, ProbeSession } from '../session/probe.ts'
 import { SessionRegistry } from '../session/registry.ts'
 import type { TurnUsage } from '../usage/turnUsage.ts'
 import { metricsFrom, overCostCap } from './cost.ts'
-import { crossedContextSize } from './nodes.ts'
+import { crossedSizeNode } from './nodes.ts'
 import { branchRequest, DetectionError, readModelText, runDetection } from './run.ts'
 import { splitRoute } from './settings.ts'
 import { manualProbeCut } from './storedContext.ts'
@@ -184,7 +184,12 @@ export class LiveDetection {
       return
     }
     const contextWindow = await this.contextLimit(snapshot.model.provider, snapshot.model.model)
-    const token = crossedContextSize(snapshot.prefixBytes, contextWindow, this.store.firedNodes(snapshot.sessionId))
+    const token = crossedSizeNode(
+      snapshot.prefixBytes,
+      settings.tokenNodes,
+      contextWindow,
+      this.store.firedNodes(snapshot.sessionId),
+    )
     if (token !== undefined) await this.run(snapshot, token)
   }
 

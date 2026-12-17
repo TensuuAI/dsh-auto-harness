@@ -1,5 +1,6 @@
 import z from '@deepseek-ai/schemastery'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL } from '../config.ts'
+import { DEFAULT_TOKEN_NODES } from '../reports/nodes.ts'
 import { DEFAULT_RULE_TOGGLES, DEFAULT_TRIGGERS } from './fixedProbes.ts'
 import { PANEL_PLACEMENTS, SURFACE_MODES } from './surface.ts'
 
@@ -32,7 +33,7 @@ export const Config = z.object({
   panelPlacement: z.union(PANEL_PLACEMENTS).default('session-tab').volatile(),
   inspectorModel: z.string().default('').volatile(),
   inspectorReasoningEffort: z.string().default('').volatile(),
-  tokenNodes: z.string().default('32K, 64K, 128K').volatile(),
+  tokenNodes: z.string().default(DEFAULT_TOKEN_NODES).volatile(),
   detectCompaction: z.boolean().default(true).volatile(),
   detectManual: z.boolean().default(true).volatile(),
   smartNodes: z.boolean().default(false).volatile(),

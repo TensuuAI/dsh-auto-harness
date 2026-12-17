@@ -99,6 +99,8 @@ describe('settings surface', () => {
     assert.equal(probes.rules.get()['no-auto-git-commit'], true)
     const placement = parsed.value as { panelPlacement: { get(): string } }
     assert.equal(placement.panelPlacement.get(), 'session-tab')
+    const sizes = parsed.value as { tokenNodes: { get(): string } }
+    assert.equal(sizes.tokenNodes.get(), '128K, 192K, 256K, 512K, 768K, 80%')
     assert.equal(panelPlacementOf('sidebar'), 'sidebar')
     assert.equal(panelPlacementOf('session-tab'), 'session-tab')
     assert.equal(panelPlacementOf('elsewhere'), 'session-tab')

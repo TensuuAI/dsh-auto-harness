@@ -1,3 +1,5 @@
+import { DEFAULT_TOKEN_NODES } from './nodes.ts'
+
 /** One context-detection report. Probe text comes from the inspector session, not a fixed question bank. */
 export interface DetectionQa {
   question: string
@@ -85,7 +87,7 @@ export const DEFAULT_DETECTION: DetectionSettings = {
   enabled: true,
   inspectorModel: '',
   inspectorReasoningEffort: '',
-  tokenNodes: '32K, 64K, 128K',
+  tokenNodes: DEFAULT_TOKEN_NODES,
   detectCompaction: true,
   detectManual: true,
   smartNodes: false,
