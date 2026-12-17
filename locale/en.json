@@ -155,6 +155,8 @@
     "sectionCost": "06 What automatic checks may cost",
     "sectionCostHint": "After the extra tokens spent on automatic checks pass this share of the current conversation, later automatic checks are skipped. Run check now still runs.",
     "extraCostCap": "Limit on extra use by automatic checks",
+    "costCapTitle": "Extra check cost reached the limit",
+    "costCapNotice": "Automatic size checks are paused. Checks after the context is compacted, and checks you start by hand, still run. You can raise the limit in settings.",
     "exportHistory": "Export the check records",
     "exportRound": "Export this round",
     "exportRoundFailed": "This round was not exported",

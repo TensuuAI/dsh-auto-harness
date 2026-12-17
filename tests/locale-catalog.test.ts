@@ -87,6 +87,18 @@ describe('locale catalogs', () => {
     assert.equal(client.includes('data-harness-cleanup-days'), true)
     assert.equal(en.strings['cleanupEnabled'], 'Delete old check reports')
     assert.equal(zh.strings['cleanupEnabled'], '删除旧的检查报告')
+    assert.equal(en.strings['costCapTitle'], 'Extra check cost reached the limit')
+    assert.equal(zh.strings['costCapTitle'], '额外检查费用已经到上限')
+    const enNotice = en.strings['costCapNotice'] ?? ''
+    const zhNotice = zh.strings['costCapNotice'] ?? ''
+    assert.equal(enNotice.includes('Automatic size checks are paused'), true)
+    assert.equal(enNotice.includes('still run'), true)
+    assert.equal(enNotice.includes('raise the limit'), true)
+    assert.equal(zhNotice.includes('自动检查先停一下'), true)
+    assert.equal(zhNotice.includes('手动检测'), true)
+    assert.equal(zhNotice.includes('上限调高'), true)
+    assert.equal(client.includes('costCapNotice(t, status, sessionId)'), true)
+    assert.equal(client.includes('costCapNotice(t, session.status, sessionId)'), true)
     assert.equal(client.includes('hardRuleEvidence'), false)
   })
 })

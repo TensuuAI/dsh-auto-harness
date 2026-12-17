@@ -3,6 +3,7 @@ import type { ProbeRequest } from '../contracts/probe.ts'
 import type { ProbeResult } from '../contracts/runner.ts'
 import type { ProbeRunner } from '../probeRunner/runner.ts'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfig } from '../config.ts'
+import { sessionCostStatuses } from '../reports/cost.ts'
 import { DetectionError } from '../reports/run.ts'
 import { detectionFrom } from '../reports/settings.ts'
 import { snapshotFromStoredContext, storedContextTokens, type StoredEvent, type StoredModel } from '../reports/storedContext.ts'
@@ -528,6 +529,16 @@ function mountStatus(
     const server = scope.webServer
     if (server === undefined || typeof scope.effect !== 'function') return
     const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+    const statusDocument = () => {
+      const current = settings()
+      const reports = detection?.reports() ?? []
+      const view = status.snapshot(current)
+      return {
+        ...view,
+        reports,
+        sessions: sessionCostStatuses({ cap: current.extraCostCap, reports, ticks: view.ticks }),
+      }
+    }
     scope.effect(() => server.register({
       kind: 'exact',
       path: STATUS_PATH,
@@ -538,7 +549,7 @@ function mountStatus(
           res.end('{"error":"method"}')
           return
         }
-        const body = JSON.stringify({ ...status.snapshot(settings()), reports: detection?.reports() ?? [] })
+        const body = JSON.stringify(statusDocument())
         res.writeHead(200, headers)
         res.end(req.method === 'HEAD' ? undefined : body)
       },
@@ -656,8 +667,7 @@ function mountStatus(
               }
             } else reportError = 'inspector'
             const payload = JSON.stringify({
-              ...status.snapshot(settings()),
-              reports: detection?.reports() ?? [],
+              ...statusDocument(),
               sessionId: sessionId ?? null,
               ...report === undefined ? {} : { report },
               ...reportError === undefined ? {} : { reportError },

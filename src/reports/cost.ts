@@ -31,10 +31,95 @@ export function metricsFrom(input: {
   }
 }
 
+/** Extra check tokens divided by the conversation length. The length is `prefixBytes / 4`. */
+export function extraCostRatio(spentExtraTokens: number, prefixBytes: number): number {
+  const prefixTokens = Math.max(1, Math.round(prefixBytes / 4))
+  return spentExtraTokens / prefixTokens
+}
+
 export function overCostCap(spentExtraTokens: number, prefixBytes: number, cap: number): boolean {
   if (!(cap > 0)) return false
-  const prefixTokens = Math.max(1, Math.round(prefixBytes / 4))
-  return spentExtraTokens / prefixTokens >= cap
+  return extraCostRatio(spentExtraTokens, prefixBytes) >= cap
+}
+
+export interface SessionCostStatus {
+  sessionId: string
+  /** True when extra check tokens are at or above the cap for the latest prefix. */
+  costCapReached: boolean
+  /** Spent extra tokens divided by the latest conversation length. Null when that length is unknown. */
+  extraCostRatio: number | null
+  extraCostCap: number
+  spentExtraTokens: number
+  prefixBytes: number | null
+}
+
+interface CostTick {
+  sessionId: string
+  prefixBytes?: number
+}
+
+interface CostReport {
+  sessionId: string
+  metrics?: { extraTokens?: number }
+  contextTokens?: number
+}
+
+/**
+ * One row per session that has a check report or a recorded turn.
+ * The prefix is the latest recorded turn. A report's context length is used
+ * only when that turn has no prefix yet.
+ */
+export function sessionCostStatuses(input: {
+  cap: number | undefined
+  reports: readonly CostReport[]
+  ticks: readonly CostTick[]
+}): SessionCostStatus[] {
+  const cap = clampCap(input.cap)
+  const ids = new Set<string>()
+  for (const report of input.reports) {
+    if (report.sessionId.length > 0) ids.add(report.sessionId)
+  }
+  for (const tick of input.ticks) {
+    if (tick.sessionId.length > 0) ids.add(tick.sessionId)
+  }
+  const rows: SessionCostStatus[] = []
+  for (const sessionId of [...ids].sort()) {
+    let spent = 0
+    let contextTokens: number | undefined
+    for (const report of input.reports) {
+      if (report.sessionId !== sessionId) continue
+      const extra = report.metrics?.extraTokens
+      if (typeof extra === 'number' && Number.isFinite(extra) && extra > 0) spent += extra
+      if (typeof report.contextTokens === 'number' && Number.isFinite(report.contextTokens) && report.contextTokens > 0) {
+        contextTokens = report.contextTokens
+      }
+    }
+    let prefixBytes: number | null = null
+    for (let index = input.ticks.length - 1; index >= 0; index -= 1) {
+      const tick = input.ticks[index]
+      if (tick === undefined || tick.sessionId !== sessionId) continue
+      if (typeof tick.prefixBytes === 'number' && Number.isFinite(tick.prefixBytes) && tick.prefixBytes >= 0) {
+        prefixBytes = Math.floor(tick.prefixBytes)
+        break
+      }
+    }
+    if (prefixBytes === null && contextTokens !== undefined) prefixBytes = Math.round(contextTokens * 4)
+    const ratio = prefixBytes === null ? null : extraCostRatio(spent, prefixBytes)
+    rows.push({
+      sessionId,
+      costCapReached: prefixBytes !== null && overCostCap(spent, prefixBytes, cap),
+      extraCostRatio: ratio,
+      extraCostCap: cap,
+      spentExtraTokens: spent,
+      prefixBytes,
+    })
+  }
+  return rows
+}
+
+function clampCap(value: number | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0.05
+  return Math.min(1, Math.max(0, value))
 }
 
 function sum(rows: readonly (TurnUsage | undefined)[]): { inputTokens: number, outputTokens: number, cacheReadTokens: number, cacheWriteTokens: number } {

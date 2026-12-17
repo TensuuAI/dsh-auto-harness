@@ -155,6 +155,8 @@
     "sectionCost": "06 自动检查的花费",
     "sectionCostHint": "自动检查多花的 token，超过当前对话长度的这个比例后，就先不再自动检查。手动检测仍然可以做。",
     "extraCostCap": "自动检查的额外用量上限",
+    "costCapTitle": "额外检查费用已经到上限",
+    "costCapNotice": "按对话长度的自动检查先停一下。上下文被压缩后的检查和手动检测仍然会做。可以在设置里把上限调高。",
     "exportHistory": "导出检查记录",
     "exportRound": "导出这一轮",
     "exportRoundFailed": "这一轮没有导出",
