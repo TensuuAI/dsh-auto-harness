@@ -55,5 +55,9 @@
   "dependencies": {
     "@deepseek-ai/cosmokit": "1.10.0",
     "@deepseek-ai/schemastery": "3.20.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TensuuAI/dsh-auto-harness.git"
   }
 }
