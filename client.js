@@ -1118,7 +1118,7 @@ window.__ModuleLoader__.load({
           },
           h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 } },
-              harnessMark(dockAccent(report)),
+              report ? statusIcon(statusTone(report.statusLabel)) : harnessMark(dockAccent(report)),
               report
                 ? pill(h, statusText(t, report.statusLabel), statusTone(report.statusLabel))
                 : h('span', { style: { fontSize: '13px', fontWeight: 500 } }, t('badgeIdle')),
