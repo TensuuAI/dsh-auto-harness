@@ -21,7 +21,7 @@ import { harnessForSurface, panelPlacementOf, readSetting, surfaceOf, type Panel
 import { readTurnUsage } from '../usage/turnUsage.ts'
 import { ObserveCapture, type ObserveCaptureOptions } from './capture.ts'
 import { HarnessRuntime, type HarnessNotice } from './runtime.ts'
-import type { ObserveHost } from './types.ts'
+import type { ObserveHost, SessionLike } from './types.ts'
 
 export const name = 'dsh-auto-harness-observe'
 
@@ -193,6 +193,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
   })
   const effect = (ctx as { effect?: (setup: () => () => void) => unknown }).effect
   if (typeof effect === 'function') effect(() => stopCleanup)
+  const sessionLogs: { read?: (sessionId: string) => SessionLike | undefined } = {}
   const runtime = new HarnessRuntime({
     ...runtimeOptions,
     ...traced === undefined ? {} : { tracePath: traced },
@@ -202,7 +203,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
       void job.catch(() => undefined)
     },
   })
-  mountDetection(ctx, live)
+  mountDetection(ctx, live, sessionLogs)
   mountStatus(
     ctx,
     status,
@@ -237,6 +238,10 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
       })()
     }
     const start = capture.telemetry().length
+    if (request.sessionId !== undefined) {
+      const logged = sessionLogs.read?.(request.sessionId)
+      if (logged !== undefined) capture.adoptLoggedSummaries(request.sessionId, logged, true)
+    }
     const snapshot = capture.recordRequest(request)
     const written = runtime.prepare(request)
     if (!written.injected) runtime.acceptPrompt(snapshot.systemPrompt)
@@ -335,7 +340,11 @@ async function readContextWindow(
   }
 }
 
-function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
+function mountDetection(
+  ctx: ObserveHost,
+  live: LiveDetection,
+  sessionLogs: { read?: (sessionId: string) => SessionLike | undefined },
+): void {
   const host = ctx as CordisHost
   if (typeof host.inject === 'function') {
     host.inject(['llm', 'agents', 'sessions'], (scope) => {
@@ -357,6 +366,18 @@ function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
       }
       const llm = services.llm
       const agents = services.agents
+      const sessions = services.sessions
+      const getSession = sessions?.get
+      if (sessions !== undefined && typeof getSession === 'function') {
+        sessionLogs.read = (sessionId) => {
+          try {
+            const found = getSession.call(sessions, sessionId)
+            return found === undefined ? undefined : found as SessionLike
+          } catch {
+            return undefined
+          }
+        }
+      }
       if (llm?.stream === undefined || agents?.create === undefined) return
       const create = agents.create.bind(agents)
       const stream = llm.stream.bind(llm)

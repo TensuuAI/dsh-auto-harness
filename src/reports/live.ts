@@ -185,17 +185,22 @@ export class LiveDetection {
     }
   }
 
-  /** Automatic nodes only. Manual checks call {@link run} even when the cap is spent. */
+  /**
+   * Automatic checks. A new compaction summary is applied before the extra-cost
+   * cap. Compaction shrinks the prefix, so earlier checks can already be over
+   * the cap, and that summary still writes one report. Size checks stay behind
+   * the cap. Manual checks call {@link run} even when the cap is spent.
+   */
   async runAutomatic(snapshot: InferenceSnapshot): Promise<void> {
     if (this.isInternalSession(snapshot.sessionId)) return
     if (this.ports === undefined || this.busy) return
     const settings = this.settings()
     if (!settings.enabled) return
-    if (overCostCap(this.store.spentExtraTokens(snapshot.sessionId), snapshot.prefixBytes, settings.extraCostCap)) return
     if (settings.detectCompaction && this.store.compactionEdge(snapshot.sessionId, snapshot.compaction.summaryCount)) {
       await this.run(snapshot, 'compaction')
       return
     }
+    if (overCostCap(this.store.spentExtraTokens(snapshot.sessionId), snapshot.prefixBytes, settings.extraCostCap)) return
     const contextWindow = await this.contextLimit(snapshot.model.provider, snapshot.model.model)
     const token = crossedSizeNode(
       snapshot.prefixBytes,

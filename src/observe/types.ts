@@ -65,6 +65,11 @@ export interface SessionEventLike {
 export interface SessionLike {
   id: string
   surface?: { replaceGeneration?: number }
+  /**
+   * Current event log. A restored session does not republish events that
+   * are already stored, so a compaction summary is also counted from here.
+   */
+  snapshotEvents?: () => readonly unknown[]
 }
 
 export type LlmStreamListener = (
