@@ -353,6 +353,7 @@ export class LiveDetection {
         model: snapshot.model.model,
         maxTokens: BRANCH_TOKENS,
         ...effort === undefined || effort.length === 0 ? {} : { reasoningEffort: effort },
+        answerIndex: this.lastProbeIds.length + 1,
       })
       try {
         const read = await probe.ask(question)

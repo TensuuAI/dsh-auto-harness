@@ -10,6 +10,15 @@ import { snapshotFromStoredContext, storedContextTokens, type StoredEvent, type 
 import { CLEANUP_INTERVAL_MS, runResultCleanup, startResultCleanup } from '../reports/cleanup.ts'
 import { LiveDetection } from '../reports/live.ts'
 import { OwnedSessionLedger } from '../session/owned.ts'
+import {
+  appendLiveDescriptor,
+  descriptorTargets,
+  repairHarnessDescriptor,
+  repairHarnessDescriptors,
+  type DescriptorRepairHost,
+  type DescriptorStore,
+  type LiveDescriptorSession,
+} from '../session/descriptor.ts'
 import { openProbeFork, type ProbeForkHost } from '../session/forkHost.ts'
 import { inspectorCreateMeta } from '../session/origin.ts'
 import { ReportStore } from '../reports/store.ts'
@@ -208,7 +217,12 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
       void live.runAutomatic(snapshot).catch(() => undefined)
     },
   })
-  mountDetection(ctx, live, sessionLogs)
+  const prepareHidden: { current: (sessionId: string) => Promise<void> } = {
+    current: async () => {
+      throw new Error('prepare')
+    },
+  }
+  mountDetection(ctx, live, sessionLogs, () => reports.list(), prepareHidden)
   mountStatus(
     ctx,
     status,
@@ -224,6 +238,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
         if (!live.ready()) return Promise.reject(new DetectionError('inspector'))
         return live.runManual(sessionId, runtime.snapshotOf(sessionId))
       },
+      prepare: (sessionId) => prepareHidden.current(sessionId),
     },
   )
   ctx.on('llm/stream', (request, next) => {
@@ -261,6 +276,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
 
 const STATUS_PATH = '/dsh-auto-harness/status'
 const CHECK_PATH = '/dsh-auto-harness/check'
+const PREPARE_PATH = '/dsh-auto-harness/prepare-session'
 const MODELS_PATH = '/dsh-auto-harness/models'
 const REPORTS_PATH = '/dsh-auto-harness/reports'
 const EXPORT_PATH = '/dsh-auto-harness/export'
@@ -288,6 +304,11 @@ function ownedFile(ctx: ObserveHost, config: ObservePluginConfig): string | unde
   if (config.status !== undefined || config.statusPath !== undefined) return undefined
   const dir = profileDir(ctx)
   return dir === undefined ? undefined : join(dir, 'dsh-auto-harness', 'owned-sessions.json')
+}
+
+function descriptorSession(session: unknown): LiveDescriptorSession | undefined {
+  if (typeof session !== 'object' || session === null) return undefined
+  return session as LiveDescriptorSession
 }
 
 function parentOf(ctx: ObserveHost, sessionId: string | undefined): string | undefined {
@@ -349,10 +370,12 @@ function mountDetection(
   ctx: ObserveHost,
   live: LiveDetection,
   sessionLogs: { read?: (sessionId: string) => SessionLike | undefined },
+  reports: () => readonly { inspectorSessionId?: string, probeSessionIds?: readonly string[] }[],
+  prepareHidden: { current: (sessionId: string) => Promise<void> },
 ): void {
   const host = ctx as CordisHost
   if (typeof host.inject === 'function') {
-    host.inject(['llm', 'agents', 'sessions'], (scope) => {
+    host.inject(['llm', 'agents', 'sessions', 'sessionPersistence'], (scope) => {
       const services = scope as CordisHost & {
         llm?: {
           stream?: (request: object) => AsyncIterable<{ type?: unknown, text?: unknown, usage?: unknown }>
@@ -383,6 +406,18 @@ function mountDetection(
           }
         }
       }
+      const persistence = (services as { sessionPersistence?: DescriptorStore }).sessionPersistence
+      const repairHost = (): DescriptorRepairHost => ({
+        live: (sessionId) => services.sessions?.get?.(sessionId) as LiveDescriptorSession | undefined,
+        ...persistence === undefined ? {} : { store: persistence },
+      })
+      prepareHidden.current = async (sessionId) => {
+        const target = descriptorTargets(reports()).find((item) => item.sessionId === sessionId)
+        if (target === undefined) throw new Error('session')
+        const status = await repairHarnessDescriptor(repairHost(), target)
+        if (status === 'skipped' || status === 'busy') throw new Error('prepare')
+      }
+      void repairHarnessDescriptors(repairHost(), reports())
       if (llm?.stream === undefined || agents?.create === undefined) return
       const create = agents.create.bind(agents)
       const stream = llm.stream.bind(llm)
@@ -392,18 +427,22 @@ function mountDetection(
           const cwd = services.sessions?.get?.(sessionId)?.header?.cwd
           return typeof cwd === 'string' && cwd.startsWith('/') ? cwd : undefined
         },
-        createAgent: (input) => create({
-          sessionId: input.sessionId,
-          meta: inspectorCreateMeta({ cwd: input.cwd, parentSessionId: input.parentSessionId }),
-          agentOptions: {
-            provider: input.provider,
-            model: input.model,
-            maxTokens: input.maxTokens,
-            ...input.reasoningEffort === undefined || input.reasoningEffort.length === 0
-              ? {}
-              : { reasoningEffort: input.reasoningEffort },
-          },
-        }),
+        createAgent: async (input) => {
+          const handle = await create({
+            sessionId: input.sessionId,
+            meta: inspectorCreateMeta({ cwd: input.cwd, parentSessionId: input.parentSessionId }),
+            agentOptions: {
+              provider: input.provider,
+              model: input.model,
+              maxTokens: input.maxTokens,
+              ...input.reasoningEffort === undefined || input.reasoningEffort.length === 0
+                ? {}
+                : { reasoningEffort: input.reasoningEffort },
+            },
+          })
+          appendLiveDescriptor(descriptorSession(handle.agent.session), 'check')
+          return handle
+        },
         loadStored: (sessionId) => loadStoredSession(services.sessions?.get?.(sessionId), services.agents?.get?.(sessionId), sessionId),
         contextWindow: (provider, model) => readContextWindow(llm, provider, model),
         ...createFromData === undefined ? {} : {
@@ -525,6 +564,7 @@ function mountStatus(
     reports: () => DetectionReport[]
     models: () => Promise<string[]>
     detect: (sessionId?: string) => Promise<DetectionReport | undefined>
+    prepare?: (sessionId: string) => Promise<void>
   },
 ): void {
   const host = ctx as CordisHost
@@ -624,6 +664,59 @@ function mountStatus(
           'content-disposition': `attachment; filename="check-${safeNumber}.json"`,
         })
         res.end(req.method === 'HEAD' ? undefined : body)
+      },
+    }))
+    scope.effect(() => server.register({
+      kind: 'exact',
+      path: PREPARE_PATH,
+      auth: 'required',
+      handler: (req, res) => {
+        if (req.method !== 'POST') {
+          res.writeHead(405, headers)
+          res.end('{"error":"method"}')
+          return
+        }
+        return readCheckBody(req).then((limited) => {
+          if (!limited.ok) {
+            res.writeHead(400, headers)
+            res.end('{"error":"body"}')
+            return
+          }
+          let parsed: unknown
+          try {
+            parsed = limited.text.length === 0 ? undefined : JSON.parse(limited.text) as unknown
+          } catch {
+            res.writeHead(400, headers)
+            res.end('{"error":"body"}')
+            return
+          }
+          const target = checkSessionId(parsed)
+          const sessionId = target.ok ? target.target.sessionId : undefined
+          if (!target.ok || sessionId === undefined) {
+            res.writeHead(400, headers)
+            res.end('{"error":"session"}')
+            return
+          }
+          const prepare = detection?.prepare
+          if (prepare === undefined) {
+            res.writeHead(500, headers)
+            res.end('{"error":"prepare"}')
+            return
+          }
+          return prepare(sessionId).then(() => {
+            res.writeHead(200, headers)
+            res.end('{"ok":true}')
+          }).catch((error: unknown) => {
+            if (res.headersSent === true) return
+            const missing = error instanceof Error && error.message === 'session'
+            res.writeHead(missing ? 404 : 500, headers)
+            res.end(missing ? '{"error":"session"}' : '{"error":"prepare"}')
+          })
+        }).catch(() => {
+          if (res.headersSent === true) return
+          res.writeHead(500, headers)
+          res.end('{"error":"prepare"}')
+        })
       },
     }))
     scope.effect(() => server.register({

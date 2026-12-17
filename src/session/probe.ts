@@ -12,6 +12,8 @@ export interface ProbeForkRequest {
   model: string
   maxTokens: number
   reasoningEffort?: string
+  /** 1-based probe on this check. The descriptor label uses it when more than one answer is kept. */
+  answerIndex?: number
 }
 
 export interface ProbeContextCheck {

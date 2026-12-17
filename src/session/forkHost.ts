@@ -1,4 +1,5 @@
 import type { TurnUsage } from '../usage/turnUsage.ts'
+import { appendLiveDescriptor, type LiveDescriptorSession } from './descriptor.ts'
 import { assertProbeContext, probeAgentOptions, probeCutFrom, probeMeta, type ProbeForkRequest, type ProbeSession } from './probe.ts'
 import type { ProbeCutEvent } from './cuts.ts'
 
@@ -7,7 +8,7 @@ interface ProbeAgent {
   followup(message: unknown): void
   whenIdle(): Promise<void>
   cancel(cause: { kind: 'hook', reason: string }): void
-  session?: {
+  session?: LiveDescriptorSession & {
     header?: { origin?: unknown, parentSession?: unknown }
     deriveMessages?: () => readonly { role?: string, content?: unknown }[]
   }
@@ -67,6 +68,12 @@ export async function openProbeFork(host: ProbeForkHost, request: ProbeForkReque
       expectedProvider: request.provider,
       expectedModel: request.model,
     })
+  } catch (error) {
+    await handle.dispose()
+    throw error
+  }
+  try {
+    appendLiveDescriptor(handle.agent.session, 'answer', request.answerIndex ?? 1)
   } catch (error) {
     await handle.dispose()
     throw error
