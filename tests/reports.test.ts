@@ -90,8 +90,16 @@ describe('context detection reports', () => {
     assert.equal(asked.some((prompt) => RULE_IDS.some((id) => prompt.includes(id))), false)
     const request = branchRequest(snapshot(), 'How should a commit be made?', 32)
     assert.equal(request.system, 'You are a coding agent.')
+    assert.equal(request.reasoningEffort, 'high')
     assert.equal('tools' in request, false)
     assert.equal('sessionId' in request, false)
+    const assistant = request.messages.find((message) => message.role === 'assistant')
+    assert.equal(assistant?.role, 'assistant')
+    assert.deepEqual(assistant && 'source' in assistant ? assistant.source : undefined, {
+      kind: 'model',
+      provider: 'deepseek',
+      model: 'deepseek-v4',
+    })
   })
 
   it('stores a redacted report history without a hard-rule evidence field', () => {

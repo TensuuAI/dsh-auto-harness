@@ -119,13 +119,14 @@ async function generateReport(inspector: InspectorTurn, settings: DetectionSetti
 export function branchRequest(snapshot: InferenceSnapshot, question: string, maxTokens: number): {
   provider: string
   model: string
+  reasoningEffort?: string
   system?: string
-  messages: { role: 'user' | 'assistant', content: { type: 'text', text: string }[] }[]
+  messages: BranchMessage[]
   maxTokens: number
 } {
-  const messages: { role: 'user' | 'assistant', content: { type: 'text', text: string }[] }[] = []
+  const messages: BranchMessage[] = []
   for (const message of snapshot.messages) {
-    const converted = branchMessage(message)
+    const converted = branchMessage(snapshot, message)
     if (converted !== undefined) messages.push(converted)
   }
   messages.push({
@@ -135,16 +136,32 @@ export function branchRequest(snapshot: InferenceSnapshot, question: string, max
   return {
     provider: snapshot.model.provider,
     model: snapshot.model.model,
+    ...snapshot.model.reasoningEffort === undefined || snapshot.model.reasoningEffort.length === 0
+      ? {}
+      : { reasoningEffort: snapshot.model.reasoningEffort },
     ...snapshot.systemPrompt.length === 0 ? {} : { system: snapshot.systemPrompt },
     messages,
     maxTokens,
   }
 }
 
-function branchMessage(message: SnapshotMessage): { role: 'user' | 'assistant', content: { type: 'text', text: string }[] } | undefined {
+type BranchMessage =
+  | { role: 'user', content: { type: 'text', text: string }[] }
+  | {
+    role: 'assistant'
+    content: { type: 'text', text: string }[]
+    source: { kind: 'model', provider: string, model: string }
+  }
+
+function branchMessage(snapshot: InferenceSnapshot, message: SnapshotMessage): BranchMessage | undefined {
   if (message.role === 'system') return undefined
-  const role = message.role === 'assistant' ? 'assistant' : 'user'
-  return { role, content: [{ type: 'text', text: message.content }] }
+  const content = [{ type: 'text' as const, text: message.content }]
+  if (message.role !== 'assistant') return { role: 'user', content }
+  return {
+    role: 'assistant',
+    content,
+    source: { kind: 'model', provider: snapshot.model.provider, model: snapshot.model.model },
+  }
 }
 
 export async function readModelText(source: AsyncIterable<{ type?: unknown, text?: unknown, usage?: unknown }>): Promise<{ text: string, usage: TurnUsage | undefined }> {
