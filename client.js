@@ -394,21 +394,10 @@ window.__ModuleLoader__.load({
       return count > 1 ? `${base} ${index + 1}` : base
     }
 
-    function openConversation(sessionId, setOpenError) {
-      setOpenError('')
-      fetch('/dsh-auto-harness/prepare-session', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ sessionId }),
-      }).then((response) => {
-        if (!response.ok) throw new Error('prepare')
-        const workspace = ctx.uiWorkspace
-        if (workspace === undefined || workspace === null || typeof workspace.openSession !== 'function') {
-          throw new Error('workspace')
-        }
-        workspace.openSession(sessionId)
-      }).catch(() => { setOpenError(sessionId) })
+    function openFailureDetail(error) {
+      const message = error instanceof Error ? error.message : String(error ?? '')
+      const clean = message.replace(/sk-[A-Za-z0-9_-]+/g, '').replace(/\s+/g, ' ').trim()
+      return clean.length > 160 ? clean.slice(0, 160) : clean
     }
 
     /** A hand check stops only for a missing session, a check already running, or checks turned off. Cost and budget do not count. */
@@ -999,6 +988,27 @@ window.__ModuleLoader__.load({
             }))
         }
 
+        function openConversation(sessionId, setOpenError) {
+          setOpenError(null)
+          fetch('/dsh-auto-harness/prepare-session', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ sessionId }),
+          }).then((response) => {
+            if (!response.ok) throw new Error('prepare')
+            const workspace = ctx.uiWorkspace
+            if (workspace === undefined || workspace === null || typeof workspace.openSession !== 'function') {
+              throw new Error('workspace')
+            }
+            workspace.openSession(sessionId)
+          }).catch((error) => {
+            const detail = openFailureDetail(error)
+            console.error('[dsh-auto-harness] could not open conversation', sessionId, error)
+            setOpenError({ id: sessionId, detail })
+          })
+        }
+
         function SessionHarnessPanel(props) {
           const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
           const placement = props.placement === 'sidebar' ? 'sidebar' : 'session-tab'
@@ -1008,7 +1018,7 @@ window.__ModuleLoader__.load({
           const rounds = newestFirst(reports)
           const roundState = useRoundOpen(rounds)
           const [exportState, setExportState] = React.useState('')
-          const [openError, setOpenError] = React.useState('')
+          const [openError, setOpenError] = React.useState(null)
           const report = rounds[0]
           const empty = report === undefined
           const settings = status?.settings ?? {}
@@ -1187,8 +1197,13 @@ window.__ModuleLoader__.load({
                 onClick: () => openConversation(id, setOpenError),
                 style: buttonStyle(false, false),
               }, answerButtonLabel(t, probes.length, index))),
-              openError === item.inspectorSessionId || (item.probeSessionIds ?? []).includes(openError)
-                ? h('span', { role: 'status', 'data-harness-open-error': openError, style: hint }, t('openFailed'))
+              openError && (openError.id === item.inspectorSessionId || (item.probeSessionIds ?? []).includes(openError.id))
+                ? h('span', {
+                  role: 'status',
+                  'data-harness-open-error': openError.id,
+                  'data-harness-open-error-detail': openError.detail,
+                  style: hint,
+                }, openError.detail ? `${t('openFailed')} (${openError.detail})` : t('openFailed'))
                 : null)) : null,
             h('p', { style: hint }, t(mode)))
           })))
