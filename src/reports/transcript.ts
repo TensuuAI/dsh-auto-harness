@@ -38,7 +38,11 @@ export function roundDocument(
 ): {
   format: 'dsh-auto-harness-round-v1'
   checkpointSeq?: number
+  checkpointCut?: { kind: 'exact', atSeq: number }
   snapshotTimingNote?: string
+  promptVersion?: string
+  probePrompt?: string
+  reportPrompt?: string
   report: DetectionReport
   inspector: SessionTranscript
   probes: SessionTranscript[]
@@ -48,11 +52,18 @@ export function roundDocument(
     ? read(inspectorId) ?? missing(inspectorId, 'inspector')
     : missing('', 'inspector')
   const probes = (report.probeSessionIds ?? []).map((sessionId) => read(sessionId) ?? missing(sessionId, 'probe'))
+  const prompts = report.prompts
   return {
     format: 'dsh-auto-harness-round-v1',
     ...report.checkpointSeq === undefined ? {} : {
       checkpointSeq: report.checkpointSeq,
       snapshotTimingNote: report.snapshotTimingNote ?? SNAPSHOT_TIMING_NOTE,
+    },
+    ...report.checkpointCut === undefined ? {} : { checkpointCut: report.checkpointCut },
+    ...prompts === undefined ? {} : {
+      promptVersion: prompts.version,
+      probePrompt: prompts.probe,
+      reportPrompt: prompts.report,
     },
     report,
     inspector,

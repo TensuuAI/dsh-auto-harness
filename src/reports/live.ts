@@ -286,6 +286,7 @@ export class LiveDetection {
     })
     if (checkpointSeq !== undefined) {
       report.checkpointSeq = checkpointSeq
+      report.checkpointCut = { kind: 'exact', atSeq: checkpointSeq }
       report.snapshotTimingNote = SNAPSHOT_TIMING_NOTE
     }
     const branchPrice = await this.lookupPrice(snapshot.model.provider, snapshot.model.model)

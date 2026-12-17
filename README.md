@@ -128,7 +128,7 @@ The body has, for each question:
 - the answer from the conversation at that point
 - the project instruction it was checked against
 
-Then the findings (a title and a detail for each), the conclusion, and what to do. It also records the session model, the question count, the extra non-cached token share, the cache hit rate, and an estimated extra cost. The dollar figure is a list-price estimate, not a bill. When the model catalog has no price, and the model is not DeepSeek Flash, the estimate says the price is unknown instead of using the Flash list. A missing usage count is shown as **Not measured yet**.
+Then the findings (a title and a detail for each), the conclusion, and what to do. It also records the session model, the question count, the extra non-cached token share, the cache hit rate, and an estimated extra cost. It stores the probe-question prompt and the report prompt that were sent on that run, and the prompt version `probe-strategy-v1`. A later change in settings does not rewrite those texts. When a checkpoint was frozen, it also stores `checkpointSeq` and the exact cut `{ kind: 'exact', atSeq }`. **Export this round** includes the same fields. The dollar figure is a list-price estimate, not a bill. When the model catalog has no price, and the model is not DeepSeek Flash, the estimate says the price is unknown instead of using the Flash list. A missing usage count is shown as **Not measured yet**.
 
 Reports are stored in the profile at `dsh-auto-harness/reports.json`, next to `status.json`. The files are written so only the owner can read them. If that file cannot be read, it is left in place and the session says the saved reports could not be read. The plugin does not replace it with an empty history. **Export this round** downloads one report. **Export the check records** is on the settings page.
 
@@ -327,7 +327,7 @@ flowchart TD
 - 当时对话给出的回答
 - 对照的项目说明
 
-然后是发现（每条有标题和说明）、结论，以及下一步。报告还记下会话模型、问题数量、额外非缓存 token 占比、实际缓存命中率，以及估算的额外推理费用。美元数字是按标价估算的，不是账单。模型信息里没有价格，而且这个模型不是 DeepSeek Flash 时，估算会标明价格未知，而不是套用 Flash 标价。没有用量数字时，显示**还没测到**。
+然后是发现（每条有标题和说明）、结论，以及下一步。报告还记下会话模型、问题数量、额外非缓存 token 占比、实际缓存命中率，以及估算的额外推理费用。它会存下这一轮实际发出的检查问题提示词和报告提示词，以及提示词版本 `probe-strategy-v1`。之后再改设置，不会改写这两段已经记下的文字。冻结过检查点时，还会记下 `checkpointSeq` 和精确切点 `{ kind: 'exact', atSeq }`。**导出这一轮**带上同样的字段。美元数字是按标价估算的，不是账单。模型信息里没有价格，而且这个模型不是 DeepSeek Flash 时，估算会标明价格未知，而不是套用 Flash 标价。没有用量数字时，显示**还没测到**。
 
 报告存在配置档的 `dsh-auto-harness/reports.json`，旁边是 `status.json`。文件写成只有所有者可以读。这个文件读不出来时，它会留在原地，会话里会说已保存的报告读不出来。插件不会用一份空记录把它换掉。**导出这一轮**下载一份报告。**导出检查记录**在设置页。
 

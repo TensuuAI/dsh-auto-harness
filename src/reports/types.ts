@@ -95,8 +95,19 @@ export interface DetectionReport {
   contextTokens?: number
   /** Inclusive main-log sequence frozen once when this check started. */
   checkpointSeq?: number
+  /** The fork cut used for every probe in this round. `atSeq` is `checkpointSeq`. */
+  checkpointCut?: { kind: 'exact', atSeq: number }
   /** Why probe start times in this round can differ. */
   snapshotTimingNote?: string
+  /**
+   * The probe-question prompt and the report prompt sent on this run.
+   * This is the text that was asked, not a later reading of the settings.
+   */
+  prompts?: {
+    version: string
+    probe: string
+    report: string
+  }
   experiment?: DetectionExperiment
 }
 

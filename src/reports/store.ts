@@ -301,9 +301,13 @@ function linkFields(row: Partial<DetectionReport>): Partial<DetectionReport> {
   if (typeof row.checkpointSeq === 'number' && Number.isSafeInteger(row.checkpointSeq) && row.checkpointSeq >= 0) {
     extra.checkpointSeq = row.checkpointSeq
   }
+  const cut = checkpointCutFrom(row.checkpointCut)
+  if (cut !== undefined) extra.checkpointCut = cut
   if (typeof row.snapshotTimingNote === 'string' && row.snapshotTimingNote.length > 0) {
     extra.snapshotTimingNote = redactText(row.snapshotTimingNote)
   }
+  const prompts = promptsFrom(row.prompts)
+  if (prompts !== undefined) extra.prompts = prompts
   const experiment = experimentFrom(row.experiment)
   if (experiment !== undefined) extra.experiment = experiment
   return extra
@@ -324,6 +328,29 @@ function qaPairFrom(pair: Partial<DetectionQa>, redact: boolean): DetectionQa | 
     branchAnswer: redact ? redactText(pair.branchAnswer) : pair.branchAnswer,
     ruleBasis: redact ? redactText(pair.ruleBasis) : pair.ruleBasis,
     ...extra,
+  }
+}
+
+const PROMPT_TEXT_LIMIT = 24_000
+
+function checkpointCutFrom(value: unknown): DetectionReport['checkpointCut'] | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as { kind?: unknown, atSeq?: unknown }
+  if (row.kind !== 'exact') return undefined
+  if (typeof row.atSeq !== 'number' || !Number.isSafeInteger(row.atSeq) || row.atSeq < 0) return undefined
+  return { kind: 'exact', atSeq: row.atSeq }
+}
+
+function promptsFrom(value: unknown): DetectionReport['prompts'] | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as { version?: unknown, probe?: unknown, report?: unknown }
+  if (typeof row.version !== 'string' || row.version.length === 0 || row.version.length > 80) return undefined
+  if (typeof row.probe !== 'string' || row.probe.length === 0) return undefined
+  if (typeof row.report !== 'string' || row.report.length === 0) return undefined
+  return {
+    version: row.version,
+    probe: redactText(row.probe, PROMPT_TEXT_LIMIT),
+    report: redactText(row.report, PROMPT_TEXT_LIMIT),
   }
 }
 

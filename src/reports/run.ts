@@ -3,7 +3,7 @@ import type { TurnUsage } from '../usage/turnUsage.ts'
 import { readTurnUsage } from '../usage/turnUsage.ts'
 import { metricsFrom } from './cost.ts'
 import { parseJsonObject, probesFrom, reportFrom } from './parse.ts'
-import { probePrompt, reportPrompt, retryPrompt } from './prompts.ts'
+import { PROMPT_VERSION, probePrompt, reportPrompt, retryPrompt } from './prompts.ts'
 import type { DetectionQa, DetectionReport, DetectionSettings } from './types.ts'
 
 export class DetectionError extends Error {
@@ -48,7 +48,14 @@ export async function runDetection(input: {
 }): Promise<DetectionReport> {
   const inspector = await input.openInspector()
   try {
-    const probes = await generateProbes(inspector, input.settings, input.language)
+    const askedProbe = probePrompt({
+      template: input.settings.probeTemplate,
+      difficulty: input.settings.probeDifficulty,
+      count: input.settings.probeCount,
+      instructions: input.settings.probeInstructions,
+      ...input.language === undefined ? {} : { locale: input.language },
+    })
+    const probes = await generateProbes(inspector, askedProbe, input.settings.probeCount)
     const qaPairs: DetectionQa[] = []
     const branchUsage: (TurnUsage | undefined)[] = []
     for (const probe of probes) {
@@ -69,7 +76,12 @@ export async function runDetection(input: {
         ...answer.inheritedEventCount === undefined ? {} : { inheritedEventCount: answer.inheritedEventCount },
       })
     }
-    const written = await generateReport(inspector, input.settings, qaPairs, input.language)
+    const askedReport = reportPrompt({
+      custom: input.settings.reportPrompt,
+      pairs: qaPairs,
+      ...input.language === undefined ? {} : { locale: input.language },
+    })
+    const written = await generateReport(inspector, askedReport)
     return {
       reportNumber: input.reportNumber,
       sessionId: input.snapshot.sessionId,
@@ -87,38 +99,33 @@ export async function runDetection(input: {
         inspector: [],
         latencyMs: input.clock() - input.startedMs,
       }),
+      prompts: {
+        version: PROMPT_VERSION,
+        probe: askedProbe,
+        report: askedReport,
+      },
     }
   } finally {
     if (input.keepInspector !== true) await inspector.dispose()
   }
 }
 
-async function generateProbes(inspector: InspectorTurn, settings: DetectionSettings, language: string | undefined): Promise<DetectionQa[]> {
-  const first = await inspector.ask(probePrompt({
-    template: settings.probeTemplate,
-    difficulty: settings.probeDifficulty,
-    count: settings.probeCount,
-    instructions: settings.probeInstructions,
-    ...language === undefined ? {} : { locale: language },
-  }))
+async function generateProbes(inspector: InspectorTurn, prompt: string, count: number): Promise<DetectionQa[]> {
+  const first = await inspector.ask(prompt)
   try {
-    return probesFrom(parseJsonObject(first), settings.probeCount)
+    return probesFrom(parseJsonObject(first), count)
   } catch {
     const second = await inspector.ask(retryPrompt())
     try {
-      return probesFrom(parseJsonObject(second), settings.probeCount)
+      return probesFrom(parseJsonObject(second), count)
     } catch {
       throw new DetectionError('probes')
     }
   }
 }
 
-async function generateReport(inspector: InspectorTurn, settings: DetectionSettings, pairs: readonly DetectionQa[], language: string | undefined) {
-  const first = await inspector.ask(reportPrompt({
-    custom: settings.reportPrompt,
-    pairs,
-    ...language === undefined ? {} : { locale: language },
-  }))
+async function generateReport(inspector: InspectorTurn, prompt: string) {
+  const first = await inspector.ask(prompt)
   try {
     return reportFrom(parseJsonObject(first))
   } catch {

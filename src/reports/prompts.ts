@@ -1,6 +1,13 @@
 import { reportLanguageName } from './language.ts'
 import type { DetectionQa, ProbeDifficulty, ProbeTemplateId } from './types.ts'
 
+/**
+ * Identity of the fixed probe and report strategy.
+ * Custom instructions, the question count, and the locale do not change it.
+ * Bump it when the fixed strategy text in this file changes.
+ */
+export const PROMPT_VERSION = 'probe-strategy-v1'
+
 const BOUNDARY = [
   'The project instructions are already loaded in this session by the host.',
   'Use those loaded instructions as the only rule source.',
