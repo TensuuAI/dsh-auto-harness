@@ -401,8 +401,16 @@ window.__ModuleLoader__.load({
           const reasoning = reasoningSource ? reasoningSource.model.reasoning : undefined
           const providerId = reasoningSource ? reasoningSource.group.id : ''
           const choices = effortChoices(reasoning, providerId)
+          const defaultChoice = reasoning && typeof reasoning.defaultEffort === 'string'
+            ? choices.find((choice) => choice.effort === reasoning.defaultEffort)
+            : undefined
           const matchedEffort = choices.find((choice) => choice.effort === effort)
-          const effortLabel = matchedEffort ? matchedEffort.label : (effort || (choices[0] ? choices[0].label : ''))
+          const effortLabel = matchedEffort
+            ? matchedEffort.label
+            : (effort
+              ? effort
+              : (defaultChoice ? defaultChoice.label : modelPhrase('effort.providerDefault')))
+          const selectedEffort = matchedEffort ? effort : (effort ? effort : (defaultChoice ? defaultChoice.effort : ''))
           const modelLabel = route === ''
             ? t('primaryModel')
             : (found ? (found.model.name || found.model.id) : (route || modelPhrase('trigger.fallback')))
@@ -486,7 +494,7 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 role: 'menuitemradio',
                 'data-harness-effort-option': choice.effort || 'default',
-                'aria-checked': choice.effort === effort ? 'true' : 'false',
+                'aria-checked': choice.effort === selectedEffort ? 'true' : 'false',
                 onClick: () => chooseEffort(choice.effort),
                 style: menuButton,
               }, choice.label)),
@@ -521,7 +529,7 @@ window.__ModuleLoader__.load({
               },
             },
             h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, modelLabel),
-            effortLabel ? h('span', { 'data-harness-inspector-effort': effort || 'default', style: { color: 'var(--dsw-alias-label-tertiary)' } }, effortLabel) : null,
+            effortLabel ? h('span', { 'data-harness-inspector-effort': selectedEffort || 'default', style: { color: 'var(--dsw-alias-label-tertiary)' } }, effortLabel) : null,
             h('span', { 'aria-hidden': 'true', style: { marginLeft: 'auto' } }, '▾')),
             menu === null || box === null ? null : (createPortal || ((node) => node))(h('div', {
               ref: menuRef,
