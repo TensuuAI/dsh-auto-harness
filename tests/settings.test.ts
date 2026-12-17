@@ -9,7 +9,7 @@ import type { GenerateOptionsLike, LlmStreamListener, ObserveHost, SessionEventL
 import { Config } from '../src/settings/schema.ts'
 import { checkSessionId, readCheckBody } from '../src/settings/checkTarget.ts'
 import { StatusBoard, publicReason } from '../src/settings/status.ts'
-import { harnessForSurface, readSetting, surfaceOf } from '../src/settings/surface.ts'
+import { harnessForSurface, panelPlacementOf, readSetting, surfaceOf } from '../src/settings/surface.ts'
 
 function request(): GenerateOptionsLike {
   return {
@@ -97,6 +97,11 @@ describe('settings surface', () => {
     assert.equal(probes.triggers.get()['every-turn'], true)
     assert.equal(probes.triggers.get().manual, true)
     assert.equal(probes.rules.get()['no-auto-git-commit'], true)
+    const placement = parsed.value as { panelPlacement: { get(): string } }
+    assert.equal(placement.panelPlacement.get(), 'session-tab')
+    assert.equal(panelPlacementOf('sidebar'), 'sidebar')
+    assert.equal(panelPlacementOf('session-tab'), 'session-tab')
+    assert.equal(panelPlacementOf('elsewhere'), 'session-tab')
   })
 
   it('redacts credential-shaped text from a verdict reason', () => {

@@ -14,6 +14,15 @@ import {
 /** Modes the settings page offers. They map onto the existing mode ceiling. */
 export const SURFACE_MODES = ['observe', 'warn', 'intervene'] as const
 
+/** Where the shared session panel is mounted. The top session tab is the default. */
+export const PANEL_PLACEMENTS = ['session-tab', 'sidebar'] as const
+
+export type PanelPlacement = (typeof PANEL_PLACEMENTS)[number]
+
+export function panelPlacementOf(value: unknown): PanelPlacement {
+  return value === 'sidebar' ? 'sidebar' : 'session-tab'
+}
+
 export type SurfaceMode = (typeof SURFACE_MODES)[number]
 
 export type SettingSource<T> = T | { get(): T }

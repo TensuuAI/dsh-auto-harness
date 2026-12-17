@@ -1,7 +1,7 @@
 import z from '@deepseek-ai/schemastery'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL } from '../config.ts'
 import { DEFAULT_RULE_TOGGLES, DEFAULT_TRIGGERS } from './fixedProbes.ts'
-import { SURFACE_MODES } from './surface.ts'
+import { PANEL_PLACEMENTS, SURFACE_MODES } from './surface.ts'
 
 /**
  * Live fields for the DSH settings page. Volatile fields update without
@@ -29,4 +29,5 @@ export const Config = z.object({
   }).volatile(),
   smartProbes: z.boolean().default(false).volatile(),
   smartModel: z.string().default('').volatile(),
+  panelPlacement: z.union(PANEL_PLACEMENTS).default('session-tab').volatile(),
 })

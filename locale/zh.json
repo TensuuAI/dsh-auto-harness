@@ -119,6 +119,13 @@
     "emptyTitle": "这个会话还没有检测",
     "emptyAction": "检测当前会话",
     "prefixShort": "前缀",
-    "cacheShort": "缓存命中"
+    "cacheShort": "缓存命中",
+    "disabled": "已关闭",
+    "placementTitle": "会话面板",
+    "placementHint": "选择这个会话的自动马具出现在哪里。",
+    "placementSessionTab": "顶部会话标签",
+    "placementSidebar": "右侧边栏",
+    "placementSessionHint": "放在聊天和轨迹旁边的标签。",
+    "placementSidebarHint": "放在右侧边栏的标签。"
   }
 }

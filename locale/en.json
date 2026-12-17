@@ -119,6 +119,13 @@
     "emptyTitle": "No checks for this session yet",
     "emptyAction": "Check this session",
     "prefixShort": "Prefix",
-    "cacheShort": "Cache hit"
+    "cacheShort": "Cache hit",
+    "disabled": "Disabled",
+    "placementTitle": "Session panel",
+    "placementHint": "Choose where this session's Auto harness view appears.",
+    "placementSessionTab": "Top session tab",
+    "placementSidebar": "Right sidebar",
+    "placementSessionHint": "A tab beside Chat and Trajectory.",
+    "placementSidebarHint": "A tab in the right sidebar."
   }
 }

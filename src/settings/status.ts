@@ -60,6 +60,8 @@ export interface StatusSettings {
   rules?: { [key: string]: boolean }
   smartProbes?: boolean
   smartModel?: string
+  /** `session-tab` mounts the shared panel beside Chat. `sidebar` mounts it in the right sidebar. */
+  panelPlacement?: 'session-tab' | 'sidebar'
 }
 
 export interface StatusSummary {

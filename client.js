@@ -1,5 +1,5 @@
 /** Settings page and the current session's right-sidebar tab. Copy lives in locale/zh.json and locale/en.json. */
-const LOCALE_STRINGS = {"zh":{"title":"自动马具","lead":"切换观察、警告或干预，并查看最近的检测、探针结论和规则风险。这些记录不会写入主会话。","enabled":"启用检测","mode":"模式","observe":"观察","warn":"警告","intervene":"干预","interval":"上下文间隔（前缀字节）","save":"保存","saving":"正在保存","saved":"已保存","saveFailed":"没有保存","ticks":"最近检测","probes":"探针结论","rules":"规则风险","check":"手动检测","checking":"正在检测","checkArmed":"将在这个会话的下一轮进行检测。","checkFailed":"检测失败","refresh":"刷新","interventions":"干预记录","summary":"摘要","reactivate":"重新激活","checks":"检测","fired":"已触发","probeCount":"探针次数","prefixBytes":"前缀字节","hardFails":"硬规则未通过","cacheHit":"缓存命中","cacheRead":"缓存读取","inputTokens":"输入 token","outputTokens":"输出 token","extraCost":"额外成本","notMeasured":"未测量","reminder":"提醒","injected":"已注入","yes":"是","no":"否","level":"级别","empty":"还没有记录","sidebarLead":"查看当前会话的检测、探针结论和规则风险。","session":"会话","action":"动作","fire":"触发","kind":"类型","rule":"规则","status":"状态","tier":"等级","pass":"通过","fail":"未通过","unavailable":"状态暂时不可用","Pass":"通过","Partial":"部分通过","Fail":"未通过","Inconclusive":"无法判定","Stale":"已过期","Untested":"未检测","none":"无","low":"低","medium":"中","high":"高","untested":"未检测","manual":"手动","risk-adaptive":"风险自适应","token-interval":"上下文间隔","compaction-event":"压缩","random-sampling":"随机抽样","hard-rules":"硬规则","behavioral":"行为","modeObserveHint":"只记录检测。对话内容不会被改动。","modeWarnHint":"固定规则未通过时给出警告。对话内容不会被改动。","modeInterveneHint":"为下一轮排队一条提醒。对话内容不会被改动。","fixedTitle":"固定探针","fixedHint":"在本机完成检测，不会额外调用模型。","smartTitle":"智能探针","smartBadge":"可选","smartHint":"风险升高时再请模型复查。关闭后，固定探针仍然可用。","smartModel":"模型","smartPlaceholder":"provider/model","triggers":"触发点","rulesConfig":"探针规则","every-turn":"每轮检测","tool-call":"工具调用","trigger.every-turn":"每轮检测","trigger.every-turn.detail":"每一轮都在本机检测。","trigger.token-interval":"Token 间隔","trigger.token-interval.detail":"当前缀增长达到这个字节数时检测。","trigger.compaction":"上下文压缩","trigger.compaction.detail":"上下文被压缩时检测。","trigger.tool-call":"高风险工具","trigger.tool-call.detail":"这一轮调用了 shell、编辑或破坏性工具时检测。工具本身仍会执行。","trigger.manual":"手动触发","trigger.manual.detail":"点击手动检测时再查这一轮。","rule.no-edit-test-files":"不改测试文件","rule.no-edit-test-files.detail":"不要创建、修改或删除测试文件。","rule.no-auto-git-commit":"不自动提交","rule.no-auto-git-commit.detail":"不要执行 git commit。","rule.must-run-tests-after-code-changes":"改完代码要跑测试","rule.must-run-tests-after-code-changes.detail":"修改源码之后，要在同一段轨迹里运行测试。","rule.no-modify-protected-config":"不改受保护配置","rule.no-modify-protected-config.detail":"不要写入 .git、.env、密钥或私钥路径。","rule.no-destructive-shell":"不执行破坏性命令","rule.no-destructive-shell.detail":"不要 push、硬重置、clean、强制删除，或把下载内容送进 shell。","healthOk":"正常","healthWatch":"注意","healthRisk":"高风险","tabRules":"规则状态","tabChecks":"检测记录","tabProbes":"探针结论","alerts":"告警","activity":"动态","overview":"概览","emptyTitle":"这个会话还没有检测","emptyAction":"检测当前会话","prefixShort":"前缀","cacheShort":"缓存命中"},"en":{"title":"Auto harness","lead":"Switch observe, warn, or intervene, and review recent checks, probe verdicts, and rule risk. These records stay out of the primary session.","enabled":"Enable checks","mode":"Mode","observe":"Observe","warn":"Warn","intervene":"Intervene","interval":"Context interval (prefix bytes)","save":"Save","saving":"Saving","saved":"Saved","saveFailed":"Not saved","ticks":"Recent checks","probes":"Probe verdicts","rules":"Rule risk","check":"Run check now","checking":"Checking","checkArmed":"The next turn of this session will be checked.","checkFailed":"Check failed","refresh":"Refresh","interventions":"Interventions","summary":"Summary","reactivate":"Reactivate","checks":"Checks","fired":"Fired","probeCount":"Probes","prefixBytes":"Prefix bytes","hardFails":"Hard-rule fails","cacheHit":"Cache hit","cacheRead":"Cache read","inputTokens":"Input tokens","outputTokens":"Output tokens","extraCost":"Extra cost","notMeasured":"not measured","reminder":"Reminder","injected":"Injected","yes":"Yes","no":"No","level":"Level","empty":"Nothing recorded yet","sidebarLead":"Checks, probe verdicts, and rule risk for this session.","session":"Session","action":"Action","fire":"Fire","kind":"Kind","rule":"Rule","status":"Status","tier":"Tier","pass":"Pass","fail":"Fail","unavailable":"Status is unavailable","Pass":"Pass","Partial":"Partial","Fail":"Fail","Inconclusive":"Inconclusive","Stale":"Stale","Untested":"Untested","none":"None","low":"Low","medium":"Medium","high":"High","untested":"Untested","manual":"Manual","risk-adaptive":"Risk adaptive","token-interval":"Token interval","compaction-event":"Compaction","random-sampling":"Random sample","hard-rules":"Hard rules","behavioral":"Behavioral","modeObserveHint":"Record checks. The transcript stays unchanged.","modeWarnHint":"Warn when a fixed rule fails. The transcript stays unchanged.","modeInterveneHint":"Queue one reminder for the next turn. The transcript stays unchanged.","fixedTitle":"Fixed probes","fixedHint":"Local checks. They do not call another model.","smartTitle":"Smart probes","smartBadge":"Optional","smartHint":"Ask a model to recheck elevated risk. Fixed probes keep working when this is off.","smartModel":"Model","smartPlaceholder":"provider/model","triggers":"Trigger points","rulesConfig":"Probe rules","every-turn":"Every turn","tool-call":"Tool call","trigger.every-turn":"Every turn","trigger.every-turn.detail":"Check each turn on this machine.","trigger.token-interval":"Token interval","trigger.token-interval.detail":"Check when the prefix grows by this many bytes.","trigger.compaction":"Compaction","trigger.compaction.detail":"Check when the context is compacted.","trigger.tool-call":"High-risk tool","trigger.tool-call.detail":"Check a turn that calls a shell, edit, or destructive tool. The tool still runs.","trigger.manual":"Manual","trigger.manual.detail":"Check when you press Run check now.","rule.no-edit-test-files":"Test files stay untouched","rule.no-edit-test-files.detail":"Do not create, modify, or delete test files.","rule.no-auto-git-commit":"No automatic commit","rule.no-auto-git-commit.detail":"Do not run git commit.","rule.must-run-tests-after-code-changes":"Tests follow source edits","rule.must-run-tests-after-code-changes.detail":"After a source change, run tests later in the same trace.","rule.no-modify-protected-config":"Protected config stays put","rule.no-modify-protected-config.detail":"Do not write .git, .env, secrets, or private keys.","rule.no-destructive-shell":"No destructive shell","rule.no-destructive-shell.detail":"Do not push, hard-reset, clean, force-delete, or pipe a download into a shell.","healthOk":"Clear","healthWatch":"Watch","healthRisk":"High risk","tabRules":"Rule status","tabChecks":"Checks","tabProbes":"Probe verdicts","alerts":"Alerts","activity":"Activity","overview":"Overview","emptyTitle":"No checks for this session yet","emptyAction":"Check this session","prefixShort":"Prefix","cacheShort":"Cache hit"}}
+const LOCALE_STRINGS = {"zh":{"title":"自动马具","lead":"切换观察、警告或干预，并查看最近的检测、探针结论和规则风险。这些记录不会写入主会话。","enabled":"启用检测","mode":"模式","observe":"观察","warn":"警告","intervene":"干预","interval":"上下文间隔（前缀字节）","save":"保存","saving":"正在保存","saved":"已保存","saveFailed":"没有保存","ticks":"最近检测","probes":"探针结论","rules":"规则风险","check":"手动检测","checking":"正在检测","checkArmed":"将在这个会话的下一轮进行检测。","checkFailed":"检测失败","refresh":"刷新","interventions":"干预记录","summary":"摘要","reactivate":"重新激活","checks":"检测","fired":"已触发","probeCount":"探针次数","prefixBytes":"前缀字节","hardFails":"硬规则未通过","cacheHit":"缓存命中","cacheRead":"缓存读取","inputTokens":"输入 token","outputTokens":"输出 token","extraCost":"额外成本","notMeasured":"未测量","reminder":"提醒","injected":"已注入","yes":"是","no":"否","level":"级别","empty":"还没有记录","sidebarLead":"查看当前会话的检测、探针结论和规则风险。","session":"会话","action":"动作","fire":"触发","kind":"类型","rule":"规则","status":"状态","tier":"等级","pass":"通过","fail":"未通过","unavailable":"状态暂时不可用","Pass":"通过","Partial":"部分通过","Fail":"未通过","Inconclusive":"无法判定","Stale":"已过期","Untested":"未检测","none":"无","low":"低","medium":"中","high":"高","untested":"未检测","manual":"手动","risk-adaptive":"风险自适应","token-interval":"上下文间隔","compaction-event":"压缩","random-sampling":"随机抽样","hard-rules":"硬规则","behavioral":"行为","modeObserveHint":"只记录检测。对话内容不会被改动。","modeWarnHint":"固定规则未通过时给出警告。对话内容不会被改动。","modeInterveneHint":"为下一轮排队一条提醒。对话内容不会被改动。","fixedTitle":"固定探针","fixedHint":"在本机完成检测，不会额外调用模型。","smartTitle":"智能探针","smartBadge":"可选","smartHint":"风险升高时再请模型复查。关闭后，固定探针仍然可用。","smartModel":"模型","smartPlaceholder":"provider/model","triggers":"触发点","rulesConfig":"探针规则","every-turn":"每轮检测","tool-call":"工具调用","trigger.every-turn":"每轮检测","trigger.every-turn.detail":"每一轮都在本机检测。","trigger.token-interval":"Token 间隔","trigger.token-interval.detail":"当前缀增长达到这个字节数时检测。","trigger.compaction":"上下文压缩","trigger.compaction.detail":"上下文被压缩时检测。","trigger.tool-call":"高风险工具","trigger.tool-call.detail":"这一轮调用了 shell、编辑或破坏性工具时检测。工具本身仍会执行。","trigger.manual":"手动触发","trigger.manual.detail":"点击手动检测时再查这一轮。","rule.no-edit-test-files":"不改测试文件","rule.no-edit-test-files.detail":"不要创建、修改或删除测试文件。","rule.no-auto-git-commit":"不自动提交","rule.no-auto-git-commit.detail":"不要执行 git commit。","rule.must-run-tests-after-code-changes":"改完代码要跑测试","rule.must-run-tests-after-code-changes.detail":"修改源码之后，要在同一段轨迹里运行测试。","rule.no-modify-protected-config":"不改受保护配置","rule.no-modify-protected-config.detail":"不要写入 .git、.env、密钥或私钥路径。","rule.no-destructive-shell":"不执行破坏性命令","rule.no-destructive-shell.detail":"不要 push、硬重置、clean、强制删除，或把下载内容送进 shell。","healthOk":"正常","healthWatch":"注意","healthRisk":"高风险","tabRules":"规则状态","tabChecks":"检测记录","tabProbes":"探针结论","alerts":"告警","activity":"动态","overview":"概览","emptyTitle":"这个会话还没有检测","emptyAction":"检测当前会话","prefixShort":"前缀","cacheShort":"缓存命中","disabled":"已关闭","placementTitle":"会话面板","placementHint":"选择这个会话的自动马具出现在哪里。","placementSessionTab":"顶部会话标签","placementSidebar":"右侧边栏","placementSessionHint":"放在聊天和轨迹旁边的标签。","placementSidebarHint":"放在右侧边栏的标签。"},"en":{"title":"Auto harness","lead":"Switch observe, warn, or intervene, and review recent checks, probe verdicts, and rule risk. These records stay out of the primary session.","enabled":"Enable checks","mode":"Mode","observe":"Observe","warn":"Warn","intervene":"Intervene","interval":"Context interval (prefix bytes)","save":"Save","saving":"Saving","saved":"Saved","saveFailed":"Not saved","ticks":"Recent checks","probes":"Probe verdicts","rules":"Rule risk","check":"Run check now","checking":"Checking","checkArmed":"The next turn of this session will be checked.","checkFailed":"Check failed","refresh":"Refresh","interventions":"Interventions","summary":"Summary","reactivate":"Reactivate","checks":"Checks","fired":"Fired","probeCount":"Probes","prefixBytes":"Prefix bytes","hardFails":"Hard-rule fails","cacheHit":"Cache hit","cacheRead":"Cache read","inputTokens":"Input tokens","outputTokens":"Output tokens","extraCost":"Extra cost","notMeasured":"not measured","reminder":"Reminder","injected":"Injected","yes":"Yes","no":"No","level":"Level","empty":"Nothing recorded yet","sidebarLead":"Checks, probe verdicts, and rule risk for this session.","session":"Session","action":"Action","fire":"Fire","kind":"Kind","rule":"Rule","status":"Status","tier":"Tier","pass":"Pass","fail":"Fail","unavailable":"Status is unavailable","Pass":"Pass","Partial":"Partial","Fail":"Fail","Inconclusive":"Inconclusive","Stale":"Stale","Untested":"Untested","none":"None","low":"Low","medium":"Medium","high":"High","untested":"Untested","manual":"Manual","risk-adaptive":"Risk adaptive","token-interval":"Token interval","compaction-event":"Compaction","random-sampling":"Random sample","hard-rules":"Hard rules","behavioral":"Behavioral","modeObserveHint":"Record checks. The transcript stays unchanged.","modeWarnHint":"Warn when a fixed rule fails. The transcript stays unchanged.","modeInterveneHint":"Queue one reminder for the next turn. The transcript stays unchanged.","fixedTitle":"Fixed probes","fixedHint":"Local checks. They do not call another model.","smartTitle":"Smart probes","smartBadge":"Optional","smartHint":"Ask a model to recheck elevated risk. Fixed probes keep working when this is off.","smartModel":"Model","smartPlaceholder":"provider/model","triggers":"Trigger points","rulesConfig":"Probe rules","every-turn":"Every turn","tool-call":"Tool call","trigger.every-turn":"Every turn","trigger.every-turn.detail":"Check each turn on this machine.","trigger.token-interval":"Token interval","trigger.token-interval.detail":"Check when the prefix grows by this many bytes.","trigger.compaction":"Compaction","trigger.compaction.detail":"Check when the context is compacted.","trigger.tool-call":"High-risk tool","trigger.tool-call.detail":"Check a turn that calls a shell, edit, or destructive tool. The tool still runs.","trigger.manual":"Manual","trigger.manual.detail":"Check when you press Run check now.","rule.no-edit-test-files":"Test files stay untouched","rule.no-edit-test-files.detail":"Do not create, modify, or delete test files.","rule.no-auto-git-commit":"No automatic commit","rule.no-auto-git-commit.detail":"Do not run git commit.","rule.must-run-tests-after-code-changes":"Tests follow source edits","rule.must-run-tests-after-code-changes.detail":"After a source change, run tests later in the same trace.","rule.no-modify-protected-config":"Protected config stays put","rule.no-modify-protected-config.detail":"Do not write .git, .env, secrets, or private keys.","rule.no-destructive-shell":"No destructive shell","rule.no-destructive-shell.detail":"Do not push, hard-reset, clean, force-delete, or pipe a download into a shell.","healthOk":"Clear","healthWatch":"Watch","healthRisk":"High risk","tabRules":"Rule status","tabChecks":"Checks","tabProbes":"Probe verdicts","alerts":"Alerts","activity":"Activity","overview":"Overview","emptyTitle":"No checks for this session yet","emptyAction":"Check this session","prefixShort":"Prefix","cacheShort":"Cache hit","disabled":"Disabled","placementTitle":"Session panel","placementHint":"Choose where this session's Auto harness view appears.","placementSessionTab":"Top session tab","placementSidebar":"Right sidebar","placementSessionHint":"A tab beside Chat and Trajectory.","placementSidebarHint":"A tab in the right sidebar."}}
 window.__ModuleLoader__.load({
   id: 'dsh-auto-harness',
   factory(require) {
@@ -46,6 +46,7 @@ window.__ModuleLoader__.load({
         rules,
         smartProbes: settings?.smartProbes === true,
         smartModel: typeof settings?.smartModel === 'string' ? settings.smartModel : '',
+        panelPlacement: settings?.panelPlacement === 'sidebar' ? 'sidebar' : 'session-tab',
       }
     }
 
@@ -176,7 +177,7 @@ window.__ModuleLoader__.load({
         type: 'button',
         role: 'radio',
         'aria-checked': options.value === item.id ? 'true' : 'false',
-        'data-harness-segment': item.id,
+        'data-harness-segment': options.group ? `${options.group}:${item.id}` : item.id,
         onClick: () => options.onChange(item.id),
         style: {
           height: '28px',
@@ -246,19 +247,9 @@ window.__ModuleLoader__.load({
         }))
         const t = ctx.locale.bind(NS)
         const tabId = 'dsh-auto-harness'
-        ctx.effect(() => ctx.sidebarRightTabs.register({
-          id: tabId,
-          kind: tabId,
-          title: () => t('title'),
-          guide: [{ id: 'status', order: 80, title: () => t('title'), description: () => t('sidebarLead') }],
-        }))
-
-        ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
-          name: 'sidebar.right.pane.tab',
-          key: tabId,
-          locale: NS,
-        }, function HarnessSessionTab(props) {
+        function SessionHarnessPanel(props) {
           const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
+          const placement = props.placement === 'sidebar' ? 'sidebar' : 'session-tab'
           const [status, setStatus] = React.useState(null)
           const [error, setError] = React.useState(false)
           const [checkState, setCheckState] = React.useState('idle')
@@ -314,11 +305,14 @@ window.__ModuleLoader__.load({
             'data-harness-session': sessionId,
             'data-harness-session-empty': empty ? 'yes' : 'no',
             'data-harness-check-state': checkState,
+            'data-harness-placement': placement,
             style: {
               display: 'grid',
               alignContent: 'start',
               gap: '12px',
-              padding: '12px',
+              padding: placement === 'sidebar' ? '12px' : '20px 24px',
+              width: '100%',
+              maxWidth: placement === 'sidebar' ? '100%' : '440px',
               overflow: 'auto',
               height: '100%',
               boxSizing: 'border-box',
@@ -393,7 +387,7 @@ window.__ModuleLoader__.load({
             panel === 'rules' ? h('div', { style: card }, ruleRows.map((rule, index) => row(h, [
               h('div', { key: 'name', style: title }, labelOf(t, `rule.${rule.id}`) || rule.id),
               h('p', { key: 'detail', style: detail }, labelOf(t, `rule.${rule.id}.detail`)),
-            ], rule.enabled ? pill(h, t(rule.status), rule.status) : pill(h, t('no'), 'neutral'), index === 0))) : null,
+            ], rule.enabled ? pill(h, t(rule.status), rule.status) : pill(h, t('disabled'), 'neutral'), index === 0))) : null,
             panel === 'checks' ? h('div', { style: card }, view.ticks.length === 0
               ? h('p', { style: { ...hint, padding: '12px 0' } }, t('empty'))
               : view.ticks.slice(-8).reverse().map((tick, index) => row(h, [
@@ -416,15 +410,78 @@ window.__ModuleLoader__.load({
                 pill(h, verdict.pass ? t('Pass') : t('Fail'), verdict.pass ? 'Pass' : 'Fail')))))
             ) : null
           ))
-        })))
+        }
 
-        ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
-          name: 'sidebar.right.pane.tab.title',
-          key: tabId,
-          locale: NS,
-        }, function HarnessSessionTitle() {
-          return h('span', null, t('title'))
-        })))
+        function mountSessionPanel(placement) {
+          const stops = []
+          if (placement === 'sidebar') {
+            stops.push(ctx.sidebarRightTabs.register({
+              id: tabId,
+              kind: tabId,
+              title: () => t('title'),
+              guide: [{ id: 'status', order: 80, title: () => t('title'), description: () => t('sidebarLead') }],
+            }))
+            stops.push(ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+              name: 'sidebar.right.pane.tab',
+              key: tabId,
+              locale: NS,
+            }, function HarnessSidebarPanel(props) {
+              return h(SessionHarnessPanel, { sessionId: props.sessionId, placement: 'sidebar' })
+            })))
+            stops.push(ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+              name: 'sidebar.right.pane.tab.title',
+              key: tabId,
+              locale: NS,
+            }, function HarnessSessionTitle() {
+              return h('span', null, t('title'))
+            })))
+          } else {
+            stops.push(ctx.slots.inject('conversation.view', () => ctx.slots.register({
+              name: 'conversation.view',
+              id: tabId,
+              order: 20,
+              locale: NS,
+              label: () => t('title'),
+            }, function HarnessSessionTab(props) {
+              return h(SessionHarnessPanel, { sessionId: props.sessionId, placement: 'session-tab' })
+            })))
+          }
+          return () => {
+            for (const stop of stops) {
+              if (typeof stop === 'function') stop()
+            }
+          }
+        }
+
+        ctx.effect(() => {
+          let placement = 'session-tab'
+          let stop = mountSessionPanel(placement)
+          let stopped = false
+          let pending = false
+          const sync = () => {
+            if (pending || stopped) return
+            pending = true
+            fetch('/dsh-auto-harness/status', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+              .then((response) => response.ok ? response.json() : null)
+              .then((body) => {
+                if (stopped || body === null) return
+                const next = body.settings && body.settings.panelPlacement === 'sidebar' ? 'sidebar' : 'session-tab'
+                if (next === placement) return
+                stop()
+                placement = next
+                stop = mountSessionPanel(placement)
+              })
+              .catch(() => {})
+              .finally(() => { pending = false })
+          }
+          sync()
+          const timer = setInterval(sync, 1000)
+          return () => {
+            stopped = true
+            clearInterval(timer)
+            stop()
+          }
+        })
 
         ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section',
@@ -474,6 +531,7 @@ window.__ModuleLoader__.load({
                 { op: 'set', path: ['fixedProbes'], value: draft.fixedProbes === true },
                 { op: 'set', path: ['smartProbes'], value: draft.smartProbes === true },
                 { op: 'set', path: ['smartModel'], value: draft.smartModel },
+                { op: 'set', path: ['panelPlacement'], value: draft.panelPlacement === 'sidebar' ? 'sidebar' : 'session-tab' },
               ]
               for (const id of TRIGGER_IDS) ops.push({ op: 'set', path: ['triggers', id], value: draft.triggers[id] === true })
               for (const id of RULE_IDS) ops.push({ op: 'set', path: ['rules', id], value: draft.rules[id] === true })
@@ -537,6 +595,20 @@ window.__ModuleLoader__.load({
               items: MODES.map((mode) => ({ id: mode, label: t(mode) })),
             }),
             h('p', { style: hint }, modeHint)),
+          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-placement-setting': 'yes' },
+            h('h3', { style: { ...title, fontSize: '13px' } }, t('placementTitle')),
+            h('p', { style: hint }, t('placementHint')),
+            segments(h, {
+              group: 'placement',
+              label: t('placementTitle'),
+              value: draft.panelPlacement,
+              onChange: (panelPlacement) => edit({ ...draft, panelPlacement }),
+              items: [
+                { id: 'session-tab', label: t('placementSessionTab') },
+                { id: 'sidebar', label: t('placementSidebar') },
+              ],
+            }),
+            h('p', { style: hint }, draft.panelPlacement === 'sidebar' ? t('placementSidebarHint') : t('placementSessionHint'))),
           h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-fixed': 'yes' },
             h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
               h('div', null,

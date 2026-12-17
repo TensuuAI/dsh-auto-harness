@@ -4,9 +4,9 @@ import type { ProbeResult } from '../contracts/runner.ts'
 import type { ProbeRunner } from '../probeRunner/runner.ts'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfig } from '../config.ts'
 import { checkSessionId, readCheckBody } from '../settings/checkTarget.ts'
-import { StatusBoard } from '../settings/status.ts'
+import { StatusBoard, type StatusSettings } from '../settings/status.ts'
 import { fixedProbePolicy, type FixedRuleToggles, type FixedTriggerToggles } from '../settings/fixedProbes.ts'
-import { harnessForSurface, readSetting, surfaceOf, type SettingSource, type SurfaceMode } from '../settings/surface.ts'
+import { harnessForSurface, panelPlacementOf, readSetting, surfaceOf, type PanelPlacement, type SettingSource, type SurfaceMode } from '../settings/surface.ts'
 import { ObserveCapture, type ObserveCaptureOptions } from './capture.ts'
 import { HarnessRuntime, type HarnessNotice } from './runtime.ts'
 import type { ObserveHost } from './types.ts'
@@ -57,6 +57,7 @@ export interface ObservePluginConfig {
   rules?: SettingSource<FixedRuleToggles>
   smartProbes?: SettingSource<boolean>
   smartModel?: SettingSource<string>
+  panelPlacement?: SettingSource<PanelPlacement>
   cooldownMs?: number
   sample?: () => number
   clock?: () => number
@@ -144,7 +145,10 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
   mountStatus(
     ctx,
     status,
-    () => surfaceOf(currentHarness(config)),
+    () => ({
+      ...surfaceOf(currentHarness(config)),
+      panelPlacement: panelPlacementOf(readSetting(config.panelPlacement, 'session-tab')),
+    }),
     (sessionId) => runtime.replayManual(sessionId),
     (sessionId) => { runtime.armManual(sessionId) },
   )
@@ -198,7 +202,7 @@ function statusFile(ctx: ObserveHost, config: ObservePluginConfig): string | und
 function mountStatus(
   ctx: ObserveHost,
   status: StatusBoard,
-  settings: () => ReturnType<typeof surfaceOf>,
+  settings: () => StatusSettings,
   replay: (sessionId?: string) => Promise<boolean>,
   arm: (sessionId?: string) => void,
 ): void {
