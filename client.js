@@ -18,6 +18,9 @@ window.__ModuleLoader__.load({
       background: 'var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-2))',
       borderRadius: 'var(--dsw-radius-xl, 20px)',
       padding: '4px 16px',
+      width: '100%',
+      minWidth: 0,
+      boxSizing: 'border-box',
     }
     const hint = { margin: 0, color: 'var(--dsw-alias-label-secondary)', fontSize: '13px', lineHeight: '20px' }
     const title = { margin: 0, fontSize: '14px', lineHeight: '22px', fontWeight: 500 }
@@ -35,7 +38,18 @@ window.__ModuleLoader__.load({
       font: 'inherit',
       fontSize: '13px',
     }
-    const areaStyle = { ...fieldStyle, height: '88px', maxWidth: '100%', padding: '8px 10px', resize: 'vertical' }
+    const areaStyle = {
+      ...fieldStyle,
+      display: 'block',
+      width: '100%',
+      minWidth: 0,
+      maxWidth: '100%',
+      height: '88px',
+      padding: '8px 10px',
+      resize: 'vertical',
+    }
+    const wideFieldStyle = { ...fieldStyle, display: 'block', width: '100%', minWidth: 0, maxWidth: '100%' }
+    const stack = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '10px', width: '100%', minWidth: 0 }
     const promptStyle = {
       ...areaStyle,
       height: 'auto',
@@ -526,13 +540,20 @@ window.__ModuleLoader__.load({
       return h('div', {
         style: {
           display: 'flex',
-          alignItems: 'center',
+          alignItems: control ? 'center' : 'stretch',
           justifyContent: 'space-between',
           gap: '16px',
+          width: '100%',
+          minWidth: 0,
+          boxSizing: 'border-box',
           padding: '12px 0',
           borderTop: first ? '0' : '0.5px solid var(--dsw-alias-border-l3)',
         },
-      }, h('div', { style: { minWidth: 0 } }, body), control)
+      }, h('div', {
+        style: control
+          ? { minWidth: 0, flex: '1 1 0%' }
+          : { minWidth: 0, flex: '1 1 auto', width: '100%' },
+      }, body), control)
     }
 
     function metric(h, label, value) {
@@ -1506,7 +1527,17 @@ window.__ModuleLoader__.load({
             'aria-label': t('title'),
             'data-harness-settings': 'yes',
             'data-harness-save-state': saveState,
-            style: { display: 'grid', gap: '28px', maxWidth: '880px', color: 'var(--dsw-alias-label-primary)', fontFamily: 'inherit' },
+            style: {
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr)',
+              gap: '28px',
+              width: '100%',
+              maxWidth: '880px',
+              minWidth: 0,
+              boxSizing: 'border-box',
+              color: 'var(--dsw-alias-label-primary)',
+              fontFamily: 'inherit',
+            },
           },
           h('div', { style: { display: 'grid', gap: '8px' } },
             h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
@@ -1522,7 +1553,7 @@ window.__ModuleLoader__.load({
                   onChange: (value) => edit({ ...draft, enabled: value }),
                 }))),
             h('p', { style: hint }, t('lead'))),
-          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-inspector': 'yes' },
+          h('div', { style: stack, 'data-harness-inspector': 'yes' },
             h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionModel')),
             h('p', { style: hint }, t('sectionModelHint')),
             h(InspectorModelPicker, {
@@ -1532,7 +1563,7 @@ window.__ModuleLoader__.load({
               disabled: busy,
               onChange: (next) => edit({ ...draft, inspectorModel: next.inspectorModel, inspectorReasoningEffort: next.inspectorReasoningEffort }),
             })),
-          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-fixed': 'yes' },
+          h('div', { style: stack, 'data-harness-fixed': 'yes' },
             h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionNodes')),
             h('p', { style: hint }, t('sectionNodesHint')),
             h('div', { style: card },
@@ -1549,7 +1580,7 @@ window.__ModuleLoader__.load({
                   'aria-label': t('tokenNodes'),
                   'aria-invalid': badSizes.length > 0,
                   onChange: (event) => edit({ ...draft, tokenNodes: event.target.value }),
-                  style: { ...fieldStyle, maxWidth: '100%', marginTop: '8px' },
+                  style: { ...wideFieldStyle, marginTop: '8px' },
                 }),
                 badSizes.length > 0
                   ? h('p', {
@@ -1580,7 +1611,7 @@ window.__ModuleLoader__.load({
                 disabled: busy,
                 onChange: (value) => edit({ ...draft, detectManual: value }),
               })))),
-          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-smart': 'yes' },
+          h('div', { style: stack, 'data-harness-smart': 'yes' },
             h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
               h('div', null,
                 h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
@@ -1594,7 +1625,7 @@ window.__ModuleLoader__.load({
                 disabled: busy,
                 onChange: (value) => edit({ ...draft, smartNodes: value }),
               }))),
-          h('div', { style: { display: 'grid', gap: '10px' } },
+          h('div', { style: stack },
             h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionStrategy')),
             h('p', { style: hint }, t('sectionStrategyHint')),
             h('div', { style: card },
@@ -1644,7 +1675,7 @@ window.__ModuleLoader__.load({
                   style: { ...areaStyle, marginTop: '8px' },
                 }),
               ], null),
-              h('div', { style: { display: 'grid', gap: '6px', padding: '4px 0 12px' } },
+              h('div', { style: { ...stack, gap: '6px', padding: '4px 0 12px' } },
                 h('div', { style: title }, t('promptProbeTitle')),
                 h('p', { style: hint }, t('promptPreviewHint')),
                 h('pre', {
@@ -1670,7 +1701,7 @@ window.__ModuleLoader__.load({
               disabled: busy,
               onChange: (value) => edit({ ...draft, smartStrategy: value }),
             })),
-          h('div', { style: { display: 'grid', gap: '10px' } },
+          h('div', { style: stack },
             h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionReport')),
             h('p', { style: hint }, t('sectionReportHint')),
             h('textarea', {
@@ -1692,7 +1723,7 @@ window.__ModuleLoader__.load({
               instructions: draft.probeInstructions,
               report: draft.reportPrompt,
             }).report)),
-          h('div', { style: { display: 'grid', gap: '10px' } },
+          h('div', { style: stack },
             h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionMode')),
             segments(h, {
               label: t('mode'),
@@ -1701,7 +1732,7 @@ window.__ModuleLoader__.load({
               items: MODES.map((mode) => ({ id: mode, label: t(mode) })),
             }),
             h('p', { style: hint }, modeHint)),
-          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-placement-setting': 'yes' },
+          h('div', { style: stack, 'data-harness-placement-setting': 'yes' },
             h('h3', { style: { ...title, fontSize: '13px' } }, t('placementTitle')),
             h('p', { style: hint }, t('placementHint')),
             segments(h, {
@@ -1715,7 +1746,7 @@ window.__ModuleLoader__.load({
               ],
             }),
             h('p', { style: hint }, draft.panelPlacement === 'sidebar' ? t('placementSidebarHint') : t('placementSessionHint'))),
-          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-retention-setting': 'yes' },
+          h('div', { style: stack, 'data-harness-retention-setting': 'yes' },
             h('h3', { style: { ...title, fontSize: '13px' } }, t('retentionTitle')),
             h('p', { style: hint }, t('retentionHint')),
             segments(h, {
@@ -1729,7 +1760,7 @@ window.__ModuleLoader__.load({
                 { id: 'research', label: t('retentionResearch') },
               ],
             })),
-          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-cleanup-setting': 'yes' },
+          h('div', { style: stack, 'data-harness-cleanup-setting': 'yes' },
             h('h3', { style: { ...title, fontSize: '13px' } }, t('cleanupTitle')),
             h('p', { style: hint }, t('cleanupHint')),
             toggle(h, {
@@ -1756,7 +1787,7 @@ window.__ModuleLoader__.load({
             badDays
               ? h('p', { role: 'status', 'data-harness-cleanup-days-error': 'yes', style: hint }, t('cleanupDaysInvalid'))
               : h('p', { style: hint }, t('cleanupDaysHint'))),
-          h('div', { style: { display: 'grid', gap: '10px' } },
+          h('div', { style: stack },
             h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionCost')),
             h('p', { style: hint }, t('sectionCostHint')),
             h('input', {
