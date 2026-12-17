@@ -3,10 +3,16 @@ import type { ProbeRequest } from '../contracts/probe.ts'
 import type { ProbeResult } from '../contracts/runner.ts'
 import type { ProbeRunner } from '../probeRunner/runner.ts'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfig } from '../config.ts'
+import { DetectionError } from '../reports/run.ts'
+import { detectionFrom } from '../reports/settings.ts'
+import { LiveDetection } from '../reports/live.ts'
+import { ReportStore } from '../reports/store.ts'
+import type { DetectionReport } from '../reports/types.ts'
 import { checkSessionId, readCheckBody } from '../settings/checkTarget.ts'
 import { StatusBoard, type StatusSettings } from '../settings/status.ts'
 import { fixedProbePolicy, type FixedRuleToggles, type FixedTriggerToggles } from '../settings/fixedProbes.ts'
 import { harnessForSurface, panelPlacementOf, readSetting, surfaceOf, type PanelPlacement, type SettingSource, type SurfaceMode } from '../settings/surface.ts'
+import { readTurnUsage } from '../usage/turnUsage.ts'
 import { ObserveCapture, type ObserveCaptureOptions } from './capture.ts'
 import { HarnessRuntime, type HarnessNotice } from './runtime.ts'
 import type { ObserveHost } from './types.ts'
@@ -58,6 +64,19 @@ export interface ObservePluginConfig {
   smartProbes?: SettingSource<boolean>
   smartModel?: SettingSource<string>
   panelPlacement?: SettingSource<PanelPlacement>
+  inspectorModel?: SettingSource<string>
+  inspectorReasoningEffort?: SettingSource<string>
+  tokenNodes?: SettingSource<string>
+  detectCompaction?: SettingSource<boolean>
+  detectManual?: SettingSource<boolean>
+  smartNodes?: SettingSource<boolean>
+  probeTemplate?: SettingSource<string>
+  probeInstructions?: SettingSource<string>
+  probeDifficulty?: SettingSource<string>
+  probeCount?: SettingSource<number>
+  smartStrategy?: SettingSource<boolean>
+  reportPrompt?: SettingSource<string>
+  extraCostCap?: SettingSource<number>
   cooldownMs?: number
   sample?: () => number
   clock?: () => number
@@ -117,9 +136,10 @@ function tracePath(config: ObservePluginConfig): string | undefined {
 }
 
 /**
- * Standalone Cordis plugin. Registers `llm/stream` and `session/event` only.
- * It does not register a tool, does not call `tools.execute`, and does not
- * append `tool/call`. Scheduler and intervention decisions stay off the primary transcript.
+ * Standalone Cordis plugin. Registers `llm/stream` and `session/event`.
+ * A detection session it creates is denied at `tools/pre-execute` so that
+ * session answers in text. The plugin does not register a tool, does not call
+ * `tools.execute`, and does not append `tool/call` on the primary session.
  */
 export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): ObserveCapture {
   const options: ObserveCaptureOptions = {
@@ -140,19 +160,49 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     ...config.onNotice === undefined ? {} : { onNotice: config.onNotice },
   }
   const traced = tracePath(config)
-  const runtime = new HarnessRuntime(traced === undefined ? runtimeOptions : { ...runtimeOptions, tracePath: traced })
+  const reports = new ReportStore(reportsFile(ctx, config))
+  const live = new LiveDetection(reports, () => detectionFrom(config), () => new Date().toISOString(), () => Date.now())
+  const runtime = new HarnessRuntime({
+    ...runtimeOptions,
+    ...traced === undefined ? {} : { tracePath: traced },
+    onTurnComplete: (snapshot, manual) => {
+      const job = manual ? live.run(snapshot, 'manual') : live.runAutomatic(snapshot)
+      void job.catch(() => undefined)
+    },
+  })
   mountReminder(ctx, () => runtime.reminderText())
+  mountDetection(ctx, live)
   mountStatus(
     ctx,
     status,
     () => ({
       ...surfaceOf(currentHarness(config)),
       panelPlacement: panelPlacementOf(readSetting(config.panelPlacement, 'session-tab')),
+      ...detectionFrom(config),
     }),
     (sessionId) => runtime.replayManual(sessionId),
     (sessionId) => { runtime.armManual(sessionId) },
+    {
+      reports: () => reports.list(),
+      models: () => live.listModels(),
+      detect: async (sessionId) => {
+        const snapshot = runtime.snapshotOf(sessionId)
+        if (snapshot === undefined || !live.ready()) return undefined
+        return live.run(snapshot, 'manual')
+      },
+    },
   )
   ctx.on('llm/stream', (request, next) => {
+    if (live.claims(request)) return next()
+    if (live.isInspector(request.sessionId)) {
+      return (async function* () {
+        for await (const chunk of next()) {
+          const usage = readTurnUsage(chunk)
+          if (usage !== undefined) live.noteInspectorUsage(usage)
+          yield chunk
+        }
+      })()
+    }
     const start = capture.telemetry().length
     const snapshot = capture.recordRequest(request)
     const written = runtime.prepare(request)
@@ -186,7 +236,10 @@ function mountReminder(ctx: ObserveHost, text: () => string): void {
 
 const STATUS_PATH = '/dsh-auto-harness/status'
 const CHECK_PATH = '/dsh-auto-harness/check'
+const MODELS_PATH = '/dsh-auto-harness/models'
+const REPORTS_PATH = '/dsh-auto-harness/reports'
 const STATUS_FILE = join('dsh-auto-harness', 'status.json')
+const REPORTS_FILE = join('dsh-auto-harness', 'reports.json')
 
 function storeOptions(path: string | undefined): { path: string } | undefined {
   return path === undefined ? undefined : { path }
@@ -195,8 +248,93 @@ function storeOptions(path: string | undefined): { path: string } | undefined {
 function statusFile(ctx: ObserveHost, config: ObservePluginConfig): string | undefined {
   if (config.status !== undefined) return undefined
   if (config.statusPath !== undefined) return config.statusPath.length === 0 ? undefined : config.statusPath
+  const dir = profileDir(ctx)
+  return dir === undefined ? undefined : join(dir, STATUS_FILE)
+}
+
+function reportsFile(ctx: ObserveHost, config: ObservePluginConfig): string | undefined {
+  if (config.status !== undefined || config.statusPath !== undefined) return undefined
+  const dir = profileDir(ctx)
+  return dir === undefined ? undefined : join(dir, REPORTS_FILE)
+}
+
+function profileDir(ctx: ObserveHost): string | undefined {
   const dir = (ctx as { profileContext?: { dir?: unknown } }).profileContext?.dir
-  return typeof dir === 'string' && dir.length > 0 ? join(dir, STATUS_FILE) : undefined
+  return typeof dir === 'string' && dir.length > 0 ? dir : undefined
+}
+
+function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
+  const host = ctx as CordisHost
+  if (typeof host.inject === 'function') {
+    host.inject(['llm', 'agents', 'sessions'], (scope) => {
+      const services = scope as CordisHost & {
+        llm?: {
+          stream?: (request: object) => AsyncIterable<{ type?: unknown, text?: unknown, usage?: unknown }>
+          listProviders?: () => readonly { id?: string }[]
+          listModels?: (provider: string) => Promise<readonly { id?: string }[]>
+        }
+        agents?: {
+          create?: (input: { sessionId: string, meta: { cwd: string }, agentOptions: { provider: string, model: string, maxTokens: number, reasoningEffort?: string } }) => Promise<{ agent: { id?: string, followup(message: unknown): void, whenIdle(): Promise<void>, cancel(cause: { kind: 'hook', reason: string }): void, session?: { deriveMessages?: () => readonly { role?: string, content?: unknown }[] } }, dispose(): Promise<void> }>
+        }
+        sessions?: { get?: (id: string) => { header?: { cwd?: unknown } } | undefined }
+      }
+      const llm = services.llm
+      const agents = services.agents
+      if (llm?.stream === undefined || agents?.create === undefined) return
+      const create = agents.create.bind(agents)
+      const stream = llm.stream.bind(llm)
+      live.bind({
+        cwdFor: (sessionId) => {
+          const cwd = services.sessions?.get?.(sessionId)?.header?.cwd
+          return typeof cwd === 'string' && cwd.startsWith('/') ? cwd : undefined
+        },
+        createAgent: (input) => create({
+          sessionId: input.sessionId,
+          meta: { cwd: input.cwd },
+          agentOptions: {
+            provider: input.provider,
+            model: input.model,
+            maxTokens: input.maxTokens,
+            ...input.reasoningEffort === undefined || input.reasoningEffort.length === 0
+              ? {}
+              : { reasoningEffort: input.reasoningEffort },
+          },
+        }),
+        stream,
+        listModels: async () => {
+          const routes: string[] = []
+          const providers = llm.listProviders?.() ?? []
+          for (const provider of providers) {
+            const id = provider.id
+            if (id === undefined || id.length === 0 || llm.listModels === undefined) continue
+            const models = await llm.listModels(id)
+            for (const model of models) {
+              if (model.id !== undefined && model.id.length > 0) routes.push(`${id}/${model.id}`)
+            }
+          }
+          return routes
+        },
+      })
+    })
+  }
+  const guarded = ctx as ObserveHost & {
+    on(event: 'tools/pre-execute', listener: (
+      exec: { agent?: { id?: string } },
+      next: () => Promise<{ kind: string }>,
+    ) => Promise<{ kind: string, reason?: string }>): () => void
+  }
+  try {
+    guarded.on('tools/pre-execute', (exec, next) => {
+      const id = exec.agent?.id
+      if (typeof id === 'string' && live.isInspector(id)) {
+        live.cancelInspector(id)
+        return Promise.resolve({ kind: 'deny', reason: 'This detection session answers in text and does not run tools.' })
+      }
+      return next()
+    })
+  } catch {
+    // A host without the tool pipeline has no inspector tool to deny.
+  }
 }
 
 function mountStatus(
@@ -205,6 +343,11 @@ function mountStatus(
   settings: () => StatusSettings,
   replay: (sessionId?: string) => Promise<boolean>,
   arm: (sessionId?: string) => void,
+  detection?: {
+    reports: () => DetectionReport[]
+    models: () => Promise<string[]>
+    detect: (sessionId?: string) => Promise<DetectionReport | undefined>
+  },
 ): void {
   const host = ctx as CordisHost
   if (typeof host.inject !== 'function') return
@@ -222,7 +365,43 @@ function mountStatus(
           res.end('{"error":"method"}')
           return
         }
-        const body = JSON.stringify(status.snapshot(settings()))
+        const body = JSON.stringify({ ...status.snapshot(settings()), reports: detection?.reports() ?? [] })
+        res.writeHead(200, headers)
+        res.end(req.method === 'HEAD' ? undefined : body)
+      },
+    }))
+    scope.effect(() => server.register({
+      kind: 'exact',
+      path: MODELS_PATH,
+      auth: 'required',
+      handler: (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.writeHead(405, headers)
+          res.end('{"error":"method"}')
+          return
+        }
+        return Promise.resolve(detection?.models() ?? []).then((models) => {
+          const body = JSON.stringify({ models })
+          res.writeHead(200, headers)
+          res.end(req.method === 'HEAD' ? undefined : body)
+        }).catch(() => {
+          if (res.headersSent === true) return
+          res.writeHead(200, headers)
+          res.end('{"models":[]}')
+        })
+      },
+    }))
+    scope.effect(() => server.register({
+      kind: 'exact',
+      path: REPORTS_PATH,
+      auth: 'required',
+      handler: (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.writeHead(405, headers)
+          res.end('{"error":"method"}')
+          return
+        }
+        const body = JSON.stringify({ reports: detection?.reports() ?? [] })
         res.writeHead(200, headers)
         res.end(req.method === 'HEAD' ? undefined : body)
       },
@@ -261,12 +440,25 @@ function mountStatus(
             return
           }
           const sessionId = target.target.sessionId
-          return replay(sessionId).then((ran) => {
-            if (!ran) arm(sessionId)
+          return replay(sessionId).then(async (ran) => {
+            let report: DetectionReport | undefined
+            let reportError: string | undefined
+            if (ran && detection !== undefined) {
+              try {
+                report = await detection.detect(sessionId)
+              } catch (error) {
+                reportError = error instanceof DetectionError ? error.code : 'inspector'
+              }
+            } else if (!ran) {
+              arm(sessionId)
+            }
             const payload = JSON.stringify({
               ...status.snapshot(settings()),
-              armed: !ran,
+              reports: detection?.reports() ?? [],
+              armed: report === undefined && !ran,
               sessionId: sessionId ?? null,
+              ...report === undefined ? {} : { report },
+              ...reportError === undefined ? {} : { reportError },
             })
             res.writeHead(200, headers)
             res.end(payload)

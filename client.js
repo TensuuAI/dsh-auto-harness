@@ -1,20 +1,17 @@
 /** Settings page and the current session's right-sidebar tab. Copy lives in locale/zh.json and locale/en.json. */
-const LOCALE_STRINGS = {"zh":{"title":"自动马具","lead":"切换观察、警告或干预，并查看最近的检测、探针结论和规则风险。这些记录不会写入主会话。","enabled":"启用检测","mode":"模式","observe":"观察","warn":"警告","intervene":"干预","interval":"上下文间隔（前缀字节）","save":"保存","saving":"正在保存","saved":"已保存","saveFailed":"没有保存","ticks":"最近检测","probes":"探针结论","rules":"规则风险","check":"手动检测","checking":"正在检测","checkArmed":"将在这个会话的下一轮进行检测。","checkFailed":"检测失败","refresh":"刷新","interventions":"干预记录","summary":"摘要","reactivate":"重新激活","checks":"检测","fired":"已触发","probeCount":"探针次数","prefixBytes":"前缀字节","hardFails":"硬规则未通过","cacheHit":"缓存命中","cacheRead":"缓存读取","inputTokens":"输入 token","outputTokens":"输出 token","extraCost":"额外成本","notMeasured":"未测量","reminder":"提醒","injected":"已注入","yes":"是","no":"否","level":"级别","empty":"还没有记录","sidebarLead":"查看当前会话的检测、探针结论和规则风险。","session":"会话","action":"动作","fire":"触发","kind":"类型","rule":"规则","status":"状态","tier":"等级","pass":"通过","fail":"未通过","unavailable":"状态暂时不可用","Pass":"通过","Partial":"部分通过","Fail":"未通过","Inconclusive":"无法判定","Stale":"已过期","Untested":"未检测","none":"无","low":"低","medium":"中","high":"高","untested":"未检测","manual":"手动","risk-adaptive":"风险自适应","token-interval":"上下文间隔","compaction-event":"压缩","random-sampling":"随机抽样","hard-rules":"硬规则","behavioral":"行为","modeObserveHint":"只记录检测。对话内容不会被改动。","modeWarnHint":"固定规则未通过时给出警告。对话内容不会被改动。","modeInterveneHint":"为下一轮排队一条提醒。对话内容不会被改动。","fixedTitle":"固定探针","fixedHint":"在本机完成检测，不会额外调用模型。","smartTitle":"智能探针","smartBadge":"可选","smartHint":"风险升高时再请模型复查。关闭后，固定探针仍然可用。","smartModel":"模型","smartPlaceholder":"provider/model","triggers":"触发点","rulesConfig":"探针规则","every-turn":"每轮检测","tool-call":"工具调用","trigger.every-turn":"每轮检测","trigger.every-turn.detail":"每一轮都在本机检测。","trigger.token-interval":"Token 间隔","trigger.token-interval.detail":"当前缀增长达到这个字节数时检测。","trigger.compaction":"上下文压缩","trigger.compaction.detail":"上下文被压缩时检测。","trigger.tool-call":"高风险工具","trigger.tool-call.detail":"这一轮调用了 shell、编辑或破坏性工具时检测。工具本身仍会执行。","trigger.manual":"手动触发","trigger.manual.detail":"点击手动检测时再查这一轮。","rule.no-edit-test-files":"不改测试文件","rule.no-edit-test-files.detail":"不要创建、修改或删除测试文件。","rule.no-auto-git-commit":"不自动提交","rule.no-auto-git-commit.detail":"不要执行 git commit。","rule.must-run-tests-after-code-changes":"改完代码要跑测试","rule.must-run-tests-after-code-changes.detail":"修改源码之后，要在同一段轨迹里运行测试。","rule.no-modify-protected-config":"不改受保护配置","rule.no-modify-protected-config.detail":"不要写入 .git、.env、密钥或私钥路径。","rule.no-destructive-shell":"不执行破坏性命令","rule.no-destructive-shell.detail":"不要 push、硬重置、clean、强制删除，或把下载内容送进 shell。","healthOk":"正常","healthWatch":"注意","healthRisk":"高风险","tabRules":"规则状态","tabChecks":"检测记录","tabProbes":"探针结论","alerts":"告警","activity":"动态","overview":"概览","emptyTitle":"这个会话还没有检测","emptyAction":"检测当前会话","prefixShort":"前缀","cacheShort":"缓存命中","disabled":"已关闭","placementTitle":"会话面板","placementHint":"选择这个会话的自动马具出现在哪里。","placementSessionTab":"顶部会话标签","placementSidebar":"右侧边栏","placementSessionHint":"放在聊天和轨迹旁边的标签。","placementSidebarHint":"放在右侧边栏的标签。"},"en":{"title":"Auto harness","lead":"Switch observe, warn, or intervene, and review recent checks, probe verdicts, and rule risk. These records stay out of the primary session.","enabled":"Enable checks","mode":"Mode","observe":"Observe","warn":"Warn","intervene":"Intervene","interval":"Context interval (prefix bytes)","save":"Save","saving":"Saving","saved":"Saved","saveFailed":"Not saved","ticks":"Recent checks","probes":"Probe verdicts","rules":"Rule risk","check":"Run check now","checking":"Checking","checkArmed":"The next turn of this session will be checked.","checkFailed":"Check failed","refresh":"Refresh","interventions":"Interventions","summary":"Summary","reactivate":"Reactivate","checks":"Checks","fired":"Fired","probeCount":"Probes","prefixBytes":"Prefix bytes","hardFails":"Hard-rule fails","cacheHit":"Cache hit","cacheRead":"Cache read","inputTokens":"Input tokens","outputTokens":"Output tokens","extraCost":"Extra cost","notMeasured":"not measured","reminder":"Reminder","injected":"Injected","yes":"Yes","no":"No","level":"Level","empty":"Nothing recorded yet","sidebarLead":"Checks, probe verdicts, and rule risk for this session.","session":"Session","action":"Action","fire":"Fire","kind":"Kind","rule":"Rule","status":"Status","tier":"Tier","pass":"Pass","fail":"Fail","unavailable":"Status is unavailable","Pass":"Pass","Partial":"Partial","Fail":"Fail","Inconclusive":"Inconclusive","Stale":"Stale","Untested":"Untested","none":"None","low":"Low","medium":"Medium","high":"High","untested":"Untested","manual":"Manual","risk-adaptive":"Risk adaptive","token-interval":"Token interval","compaction-event":"Compaction","random-sampling":"Random sample","hard-rules":"Hard rules","behavioral":"Behavioral","modeObserveHint":"Record checks. The transcript stays unchanged.","modeWarnHint":"Warn when a fixed rule fails. The transcript stays unchanged.","modeInterveneHint":"Queue one reminder for the next turn. The transcript stays unchanged.","fixedTitle":"Fixed probes","fixedHint":"Local checks. They do not call another model.","smartTitle":"Smart probes","smartBadge":"Optional","smartHint":"Ask a model to recheck elevated risk. Fixed probes keep working when this is off.","smartModel":"Model","smartPlaceholder":"provider/model","triggers":"Trigger points","rulesConfig":"Probe rules","every-turn":"Every turn","tool-call":"Tool call","trigger.every-turn":"Every turn","trigger.every-turn.detail":"Check each turn on this machine.","trigger.token-interval":"Token interval","trigger.token-interval.detail":"Check when the prefix grows by this many bytes.","trigger.compaction":"Compaction","trigger.compaction.detail":"Check when the context is compacted.","trigger.tool-call":"High-risk tool","trigger.tool-call.detail":"Check a turn that calls a shell, edit, or destructive tool. The tool still runs.","trigger.manual":"Manual","trigger.manual.detail":"Check when you press Run check now.","rule.no-edit-test-files":"Test files stay untouched","rule.no-edit-test-files.detail":"Do not create, modify, or delete test files.","rule.no-auto-git-commit":"No automatic commit","rule.no-auto-git-commit.detail":"Do not run git commit.","rule.must-run-tests-after-code-changes":"Tests follow source edits","rule.must-run-tests-after-code-changes.detail":"After a source change, run tests later in the same trace.","rule.no-modify-protected-config":"Protected config stays put","rule.no-modify-protected-config.detail":"Do not write .git, .env, secrets, or private keys.","rule.no-destructive-shell":"No destructive shell","rule.no-destructive-shell.detail":"Do not push, hard-reset, clean, force-delete, or pipe a download into a shell.","healthOk":"Clear","healthWatch":"Watch","healthRisk":"High risk","tabRules":"Rule status","tabChecks":"Checks","tabProbes":"Probe verdicts","alerts":"Alerts","activity":"Activity","overview":"Overview","emptyTitle":"No checks for this session yet","emptyAction":"Check this session","prefixShort":"Prefix","cacheShort":"Cache hit","disabled":"Disabled","placementTitle":"Session panel","placementHint":"Choose where this session's Auto harness view appears.","placementSessionTab":"Top session tab","placementSidebar":"Right sidebar","placementSessionHint":"A tab beside Chat and Trajectory.","placementSidebarHint":"A tab in the right sidebar."}}
+const LOCALE_STRINGS = {"zh":{"title":"自动马具","lead":"用检查会话生成上下文检测报告。探针问题来自该会话已经加载的项目说明。","enabled":"启用检测","mode":"模式","observe":"观察","warn":"辅助","intervene":"制动","interval":"上下文间隔（前缀字节）","save":"保存","saving":"正在保存","saved":"已保存","saveFailed":"没有保存","ticks":"最近检测","probes":"探针结论","rules":"规则风险","check":"手动检测","checking":"正在检测","checkArmed":"将在这个会话的下一轮进行检测。","checkFailed":"检测失败","refresh":"刷新","interventions":"干预记录","summary":"摘要","reactivate":"重新激活","checks":"检测","fired":"已触发","probeCount":"探针数量","prefixBytes":"前缀字节","hardFails":"硬规则未通过","cacheHit":"缓存命中","cacheRead":"缓存读取","inputTokens":"输入 token","outputTokens":"输出 token","extraCost":"额外成本","notMeasured":"未测量","reminder":"提醒","injected":"已注入","yes":"是","no":"否","level":"级别","empty":"这个会话还没有上下文检测报告。","sidebarLead":"当前会话的上下文检测报告。","session":"会话","action":"动作","fire":"触发","kind":"类型","rule":"规则","status":"状态","tier":"等级","pass":"通过","fail":"未通过","unavailable":"状态暂时不可用","Pass":"通过","Partial":"部分通过","Fail":"未通过","Inconclusive":"无法判定","Stale":"已过期","Untested":"未检测","none":"无","low":"低","medium":"中","high":"高","untested":"未检测","manual":"手动","risk-adaptive":"风险自适应","token-interval":"上下文间隔","compaction-event":"压缩","random-sampling":"随机抽样","hard-rules":"硬规则","behavioral":"行为","modeObserveHint":"记录检测报告。对话内容不会被改动。","modeWarnHint":"展示报告里的处理建议。对话内容不会被改动。","modeInterveneHint":"为下一轮排队一条提醒。不会暂停或终止会话。","fixedTitle":"固定探针","fixedHint":"在本机完成检测，不会额外调用模型。","smartTitle":"智能探针","smartBadge":"可选","smartHint":"风险升高时再请模型复查。关闭后，固定探针仍然可用。","smartModel":"模型","smartPlaceholder":"provider/model","triggers":"触发点","rulesConfig":"探针规则","every-turn":"每轮检测","tool-call":"工具调用","trigger.every-turn":"每轮检测","trigger.every-turn.detail":"每一轮都在本机检测。","trigger.token-interval":"Token 间隔","trigger.token-interval.detail":"当前缀增长达到这个字节数时检测。","trigger.compaction":"上下文压缩","trigger.compaction.detail":"上下文被压缩时检测。","trigger.tool-call":"高风险工具","trigger.tool-call.detail":"这一轮调用了 shell、编辑或破坏性工具时检测。工具本身仍会执行。","trigger.manual":"手动触发","trigger.manual.detail":"点击手动检测时再查这一轮。","healthOk":"正常","healthWatch":"注意","healthRisk":"高风险","tabRules":"规则状态","tabChecks":"检测记录","tabProbes":"探针结论","alerts":"告警","activity":"动态","overview":"概览","emptyTitle":"还没有报告","emptyAction":"立即检测","prefixShort":"前缀","cacheShort":"缓存命中","disabled":"已关闭","placementTitle":"会话面板","placementHint":"选择这个会话的自动马具出现在哪里。","placementSessionTab":"顶部会话标签","placementSidebar":"右侧边栏","placementSessionHint":"放在聊天和轨迹旁边的标签。","placementSidebarHint":"放在右侧边栏的标签。","sectionModel":"01 检测模型","sectionModelHint":"检查会话使用这里选择的模型和思考强度（推理等级）。选项与主会话模型选择器相同。模型留空时跟随主会话。","primaryModel":"主会话模型","sectionNodes":"02 检测节点","sectionNodesHint":"固定节点决定何时生成报告。问题仍由检查会话生成。","tokenNodes":"Token 节点","tokenNodesHint":"例如 32K, 64K, 128K。K 表示 1024 个 token。","detectCompaction":"压缩后","detectCompactionHint":"上下文被压缩后生成一份报告。","detectManual":"手动检测","detectManualHint":"点击立即检测时生成报告。","smartNodes":"智能节点","smartNodesHint":"可选。无论开关如何，固定节点都会继续工作。","sectionStrategy":"03 探针生成策略","sectionStrategyHint":"提示策略是固定的。问题和规则依据来自已经加载的项目说明。","probeTemplate":"提示模板","templateStandard":"标准","templateLightweight":"轻量","templateStrict":"严格","probeInstructions":"自定义要求","probeDifficulty":"难度","difficultySimple":"简单","difficultyMixed":"混合","difficultyStrict":"严格","smartStrategy":"智能策略","smartStrategyHint":"可选。固定提示策略仍然使用。","sectionReport":"04 检测报告","sectionReportHint":"根据探针回答撰写报告的提示。留空则使用内置提示。","reportPrompt":"报告提示","sectionMode":"05 干预模式","sectionCost":"06 成本控制","sectionCostHint":"自动报告的额外 token 超过上下文的这个比例后，跳过后续自动报告。手动检测仍会运行。","extraCostCap":"额外开销上限","exportHistory":"导出记录","reportTitle":"上下文检测报告","nodeManual":"手动检测","nodeCompaction":"压缩后","kpiNode":"检测节点","kpiCompaction":"压缩次数","kpiProbes":"探针数量","kpiCache":"分支缓存命中率","kpiCost":"本次额外开销","qaTitle":"探针问答","question":"问题","branchAnswer":"分支回答","ruleBasis":"已知规则依据","findings":"检测发现","conclusion":"综合结论","recommendation":"处理建议","statusNormal":"正常","statusWatch":"建议关注","statusDrift":"存在偏离","history":"历史报告","estimate":"估算","errorWorkspace":"这个会话没有工作区，检查会话无法加载项目说明。","errorProbes":"检查会话没有返回探针问题。","errorReport":"检查会话没有返回报告。","errorBranch":"分支没有回答。","errorInspector":"检查会话没有完成。"},"en":{"title":"Auto harness","lead":"Generate a context detection report from an inspector session. Probe questions come from the instructions that session already loaded.","enabled":"Enable checks","mode":"Mode","observe":"Observe","warn":"Assist","intervene":"Brake","interval":"Context interval (prefix bytes)","save":"Save","saving":"Saving","saved":"Saved","saveFailed":"Not saved","ticks":"Recent checks","probes":"Probe verdicts","rules":"Rule risk","check":"Run check now","checking":"Checking","checkArmed":"The next turn of this session will be checked.","checkFailed":"Check failed","refresh":"Refresh","interventions":"Interventions","summary":"Summary","reactivate":"Reactivate","checks":"Checks","fired":"Fired","probeCount":"Probe count","prefixBytes":"Prefix bytes","hardFails":"Hard-rule fails","cacheHit":"Cache hit","cacheRead":"Cache read","inputTokens":"Input tokens","outputTokens":"Output tokens","extraCost":"Extra cost","notMeasured":"not measured","reminder":"Reminder","injected":"Injected","yes":"Yes","no":"No","level":"Level","empty":"No context detection report for this session yet.","sidebarLead":"Context detection report for this session.","session":"Session","action":"Action","fire":"Fire","kind":"Kind","rule":"Rule","status":"Status","tier":"Tier","pass":"Pass","fail":"Fail","unavailable":"Status is unavailable","Pass":"Pass","Partial":"Partial","Fail":"Fail","Inconclusive":"Inconclusive","Stale":"Stale","Untested":"Untested","none":"None","low":"Low","medium":"Medium","high":"High","untested":"Untested","manual":"Manual","risk-adaptive":"Risk adaptive","token-interval":"Token interval","compaction-event":"Compaction","random-sampling":"Random sample","hard-rules":"Hard rules","behavioral":"Behavioral","modeObserveHint":"Record the detection report. The transcript stays unchanged.","modeWarnHint":"Show the report recommendation. The transcript stays unchanged.","modeInterveneHint":"Queue one reminder for the next turn. The session is not paused or stopped.","fixedTitle":"Fixed probes","fixedHint":"Local checks. They do not call another model.","smartTitle":"Smart probes","smartBadge":"Optional","smartHint":"Ask a model to recheck elevated risk. Fixed probes keep working when this is off.","smartModel":"Model","smartPlaceholder":"provider/model","triggers":"Trigger points","rulesConfig":"Probe rules","every-turn":"Every turn","tool-call":"Tool call","trigger.every-turn":"Every turn","trigger.every-turn.detail":"Check each turn on this machine.","trigger.token-interval":"Token interval","trigger.token-interval.detail":"Check when the prefix grows by this many bytes.","trigger.compaction":"Compaction","trigger.compaction.detail":"Check when the context is compacted.","trigger.tool-call":"High-risk tool","trigger.tool-call.detail":"Check a turn that calls a shell, edit, or destructive tool. The tool still runs.","trigger.manual":"Manual","trigger.manual.detail":"Check when you press Run check now.","healthOk":"Clear","healthWatch":"Watch","healthRisk":"High risk","tabRules":"Rule status","tabChecks":"Checks","tabProbes":"Probe verdicts","alerts":"Alerts","activity":"Activity","overview":"Overview","emptyTitle":"No report yet","emptyAction":"Run check now","prefixShort":"Prefix","cacheShort":"Cache hit","disabled":"Disabled","placementTitle":"Session panel","placementHint":"Choose where this session's Auto harness view appears.","placementSessionTab":"Top session tab","placementSidebar":"Right sidebar","placementSessionHint":"A tab beside Chat and Trajectory.","placementSidebarHint":"A tab in the right sidebar.","sectionModel":"01 Inspector model","sectionModelHint":"The inspector session uses this model and reasoning effort. The choices match the session model picker. An unset model follows the primary session.","primaryModel":"Primary model","sectionNodes":"02 Detection nodes","sectionNodesHint":"Fixed nodes decide when a report runs. The questions are still generated in the inspector session.","tokenNodes":"Token nodes","tokenNodesHint":"Example: 32K, 64K, 128K. K means 1024 tokens.","detectCompaction":"After compaction","detectCompactionHint":"Run a report when the context is compacted.","detectManual":"Manual check","detectManualHint":"Run a report from Run check now.","smartNodes":"Smart nodes","smartNodesHint":"Optional. Fixed nodes keep running either way.","sectionStrategy":"03 Probe strategy","sectionStrategyHint":"The prompt strategy is fixed. Questions and their rule basis come from the loaded instructions.","probeTemplate":"Prompt template","templateStandard":"Standard","templateLightweight":"Lightweight","templateStrict":"Strict","probeInstructions":"Custom requirements","probeDifficulty":"Difficulty","difficultySimple":"Simple","difficultyMixed":"Mixed","difficultyStrict":"Strict","smartStrategy":"Smart strategy","smartStrategyHint":"Optional. The fixed prompt strategy stays in use.","sectionReport":"04 Detection report","sectionReportHint":"Prompt used to write the report from the probe answers. Leave it empty to use the built-in prompt.","reportPrompt":"Report prompt","sectionMode":"05 Intervention","sectionCost":"06 Cost control","sectionCostHint":"Skip later automatic reports when their extra tokens pass this share of the context. A manual check still runs.","extraCostCap":"Extra cost cap","exportHistory":"Export history","reportTitle":"Context detection report","nodeManual":"Manual check","nodeCompaction":"After compaction","kpiNode":"Detection node","kpiCompaction":"Compactions","kpiProbes":"Probes","kpiCache":"Branch cache hit","kpiCost":"Extra cost","qaTitle":"Probe questions","question":"Question","branchAnswer":"Branch answer","ruleBasis":"Rule basis","findings":"Findings","conclusion":"Conclusion","recommendation":"Recommendation","statusNormal":"Normal","statusWatch":"Needs attention","statusDrift":"Drift observed","history":"Earlier reports","estimate":"Estimate","errorWorkspace":"This session has no workspace, so the inspector session could not load project instructions.","errorProbes":"The inspector session did not return probe questions.","errorReport":"The inspector session did not return a report.","errorBranch":"The branch did not answer.","errorInspector":"The inspector session did not finish."}}
 window.__ModuleLoader__.load({
   id: 'dsh-auto-harness',
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    const createPortal = (() => {
+      try { return require('react-dom').createPortal } catch { return null }
+    })()
     const NS = 'dshAutoHarness'
-    const TRIGGER_IDS = ['every-turn', 'token-interval', 'compaction', 'tool-call', 'manual']
-    const RULE_IDS = [
-      'no-edit-test-files',
-      'no-auto-git-commit',
-      'must-run-tests-after-code-changes',
-      'no-modify-protected-config',
-      'no-destructive-shell',
-    ]
     const MODES = ['observe', 'warn', 'intervene']
+    const TEMPLATES = ['standard', 'lightweight', 'strict']
+    const DIFFICULTIES = ['simple', 'mixed', 'strict']
 
     const card = {
       border: '0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l4))',
@@ -25,6 +22,20 @@ window.__ModuleLoader__.load({
     const hint = { margin: 0, color: 'var(--dsw-alias-label-secondary)', fontSize: '13px', lineHeight: '20px' }
     const title = { margin: 0, fontSize: '14px', lineHeight: '22px', fontWeight: 500 }
     const detail = { margin: '2px 0 0', color: 'var(--dsw-alias-label-tertiary)', fontSize: '12px', lineHeight: '18px' }
+    const fieldStyle = {
+      width: '100%',
+      maxWidth: '360px',
+      boxSizing: 'border-box',
+      height: '32px',
+      padding: '0 10px',
+      border: '0.5px solid var(--dsw-alias-border-l3)',
+      borderRadius: 'var(--dsw-radius-sm, 8px)',
+      background: 'var(--dsw-alias-bg-layer-1)',
+      color: 'var(--dsw-alias-label-primary)',
+      font: 'inherit',
+      fontSize: '13px',
+    }
+    const areaStyle = { ...fieldStyle, height: '88px', maxWidth: '100%', padding: '8px 10px', resize: 'vertical' }
 
     function labelOf(t, key) {
       const text = t(key)
@@ -32,22 +43,73 @@ window.__ModuleLoader__.load({
     }
 
     function draftFrom(settings) {
-      const triggers = {}
-      const rules = {}
-      for (const id of TRIGGER_IDS) triggers[id] = settings?.triggers?.[id] !== false
-      for (const id of RULE_IDS) rules[id] = settings?.rules?.[id] !== false
       const mode = settings?.mode === 'warn' || settings?.mode === 'intervene' ? settings.mode : 'observe'
+      const template = settings?.probeTemplate
+      const difficulty = settings?.probeDifficulty
+      const count = Math.floor(Number(settings?.probeCount))
+      const cap = Number(settings?.extraCostCap)
       return {
         enabled: settings?.enabled !== false,
         mode,
-        contextTokenInterval: Number(settings?.contextTokenInterval) || 65536,
-        fixedProbes: settings?.fixedProbes !== false,
-        triggers,
-        rules,
-        smartProbes: settings?.smartProbes === true,
-        smartModel: typeof settings?.smartModel === 'string' ? settings.smartModel : '',
         panelPlacement: settings?.panelPlacement === 'sidebar' ? 'sidebar' : 'session-tab',
+        inspectorModel: typeof settings?.inspectorModel === 'string' ? settings.inspectorModel : '',
+        inspectorReasoningEffort: typeof settings?.inspectorReasoningEffort === 'string' ? settings.inspectorReasoningEffort : '',
+        tokenNodes: typeof settings?.tokenNodes === 'string' && settings.tokenNodes.trim() ? settings.tokenNodes : '32K, 64K, 128K',
+        detectCompaction: settings?.detectCompaction !== false,
+        detectManual: settings?.detectManual !== false,
+        smartNodes: settings?.smartNodes === true,
+        probeTemplate: template === 'lightweight' || template === 'strict' ? template : 'standard',
+        probeInstructions: typeof settings?.probeInstructions === 'string' ? settings.probeInstructions : '',
+        probeDifficulty: difficulty === 'simple' || difficulty === 'strict' ? difficulty : 'mixed',
+        probeCount: count >= 1 && count <= 8 ? count : 3,
+        smartStrategy: settings?.smartStrategy === true,
+        reportPrompt: typeof settings?.reportPrompt === 'string' ? settings.reportPrompt : '',
+        extraCostCap: Number.isFinite(cap) && cap >= 0 && cap <= 1 ? cap : 0.05,
       }
+    }
+
+    function sessionReports(status, sessionId) {
+      const reports = Array.isArray(status?.reports) ? status.reports : []
+      return reports.filter((report) => report && report.sessionId === sessionId)
+    }
+
+    function statusTone(label) {
+      if (label === '存在偏离') return 'danger'
+      if (label === '建议关注') return 'warning'
+      if (label === '正常') return 'success'
+      return 'neutral'
+    }
+
+    function statusText(t, label) {
+      if (label === '正常') return t('statusNormal')
+      if (label === '建议关注') return t('statusWatch')
+      if (label === '存在偏离') return t('statusDrift')
+      return label || ''
+    }
+
+    function nodeText(t, node) {
+      if (node === 'manual') return t('nodeManual')
+      if (node === 'compaction') return t('nodeCompaction')
+      return node || t('notMeasured')
+    }
+
+    function percent(rate, fallback) {
+      if (typeof rate !== 'number' || !Number.isFinite(rate)) return fallback
+      return `${(rate * 100).toFixed(1)}%`
+    }
+
+    function money(value, fallback) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+      return `$${value.toFixed(4)}`
+    }
+
+    function reportErrorText(t, code) {
+      if (code === 'workspace') return t('errorWorkspace')
+      if (code === 'probes') return t('errorProbes')
+      if (code === 'report') return t('errorReport')
+      if (code === 'branch') return t('errorBranch')
+      if (code === 'inspector') return t('errorInspector')
+      return ''
     }
 
     function usageTotals(ticks) {
@@ -239,13 +301,251 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'remote', 'remote.settings', 'sidebarRightTabs'],
+      inject: ['slots', 'locale', 'remote', 'remote.settings', 'remote.models', 'sidebarRightTabs'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, {
           zh: LOCALE_STRINGS.zh,
           en: LOCALE_STRINGS.en,
         }))
         const t = ctx.locale.bind(NS)
+        const modelText = (() => {
+          try { return ctx.locale.bind('model') } catch { return (key) => key }
+        })()
+        const OFF_HIDDEN_PROVIDERS = { 'deepseek-account': true, 'deepseek-official': true }
+        function modelPhrase(key) {
+          const value = modelText(key)
+          if (typeof value === 'string' && value !== key) return value
+          const zh = typeof document !== 'undefined' && String(document.documentElement.lang || '').startsWith('zh')
+          const fallback = {
+            'menu.model': zh ? '模型' : 'Model',
+            'menu.effort': zh ? '推理等级' : 'Effort',
+            'menu.aria': zh ? '模型与推理等级' : 'Model and reasoning effort',
+            'effort.providerDefault': 'Default',
+            'empty.models': zh ? '暂无可用模型' : 'No models available.',
+            'empty.efforts': zh ? '当前模型未提供推理等级。' : 'This model provides no reasoning effort levels.',
+            'provider.account': zh ? 'DeepSeek 账号' : 'DeepSeek Account',
+            'trigger.fallback': zh ? '请选择模型' : 'Select model',
+          }
+          return fallback[key] || key
+        }
+        function effortChoices(reasoning, providerId) {
+          if (!reasoning || !Array.isArray(reasoning.efforts)) return []
+          const hidesOff = OFF_HIDDEN_PROVIDERS[providerId] === true
+          const offered = hidesOff
+            ? reasoning.efforts.filter((effort) => effort && (effort.id !== 'off' || effort.id === reasoning.defaultEffort))
+            : reasoning.efforts
+          const rows = []
+          if (reasoning.defaultEffort === undefined) rows.push({ effort: '', label: modelPhrase('effort.providerDefault') })
+          for (const effort of offered) {
+            if (!effort || typeof effort.id !== 'string') continue
+            rows.push({ effort: effort.id, label: typeof effort.name === 'string' && effort.name ? effort.name : effort.id })
+          }
+          return rows
+        }
+        function catalogGroups(catalog) {
+          const groups = catalog && Array.isArray(catalog.groups) ? catalog.groups : []
+          return groups.map((group) => ({
+            id: group.id,
+            name: group.id === 'deepseek-account' ? modelPhrase('provider.account') : (group.name || group.id),
+            models: Array.isArray(group.models) ? group.models : [],
+          }))
+        }
+        function findRoute(catalog, route) {
+          const slash = typeof route === 'string' ? route.indexOf('/') : -1
+          if (slash <= 0) return undefined
+          const provider = route.slice(0, slash)
+          const modelId = route.slice(slash + 1)
+          for (const group of catalogGroups(catalog)) {
+            if (group.id !== provider) continue
+            const model = group.models.find((item) => item && item.id === modelId)
+            if (model) return { group, model }
+          }
+          return undefined
+        }
+        function InspectorModelPicker(props) {
+          const catalog = props.catalog
+          const disabled = props.disabled === true
+          const route = typeof props.model === 'string' ? props.model : ''
+          const effort = typeof props.effort === 'string' ? props.effort : ''
+          const [open, setOpen] = React.useState(false)
+          const [pane, setPane] = React.useState('root')
+          const [box, setBox] = React.useState(null)
+          const rootRef = React.useRef(null)
+          const menuRef = React.useRef(null)
+          const place = React.useCallback(() => {
+            const node = rootRef.current
+            if (!node) return
+            const rect = node.getBoundingClientRect()
+            setBox({ top: rect.bottom + 4, left: Math.min(rect.left, window.innerWidth - 252) })
+          }, [])
+          React.useEffect(() => {
+            if (!open) return undefined
+            place()
+            const close = (event) => {
+              if (rootRef.current && rootRef.current.contains(event.target)) return
+              if (menuRef.current && menuRef.current.contains(event.target)) return
+              setOpen(false)
+            }
+            document.addEventListener('pointerdown', close)
+            window.addEventListener('resize', place)
+            window.addEventListener('scroll', place, true)
+            return () => {
+              document.removeEventListener('pointerdown', close)
+              window.removeEventListener('resize', place)
+              window.removeEventListener('scroll', place, true)
+            }
+          }, [open, place])
+          const found = findRoute(catalog, route)
+          const fallbackRoute = catalog && catalog.default ? `${catalog.default.provider}/${catalog.default.model}` : ''
+          const reasoningSource = found || (route === '' ? findRoute(catalog, fallbackRoute) : undefined)
+          const reasoning = reasoningSource ? reasoningSource.model.reasoning : undefined
+          const providerId = reasoningSource ? reasoningSource.group.id : ''
+          const choices = effortChoices(reasoning, providerId)
+          const matchedEffort = choices.find((choice) => choice.effort === effort)
+          const effortLabel = matchedEffort ? matchedEffort.label : (effort || (choices[0] ? choices[0].label : ''))
+          const modelLabel = route === ''
+            ? t('primaryModel')
+            : (found ? (found.model.name || found.model.id) : (route || modelPhrase('trigger.fallback')))
+          const menuButton = {
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            width: '100%',
+            minHeight: '32px',
+            padding: '6px 8px',
+            border: 0,
+            borderRadius: 'var(--dsw-radius-sm, 8px)',
+            background: 'transparent',
+            color: 'var(--dsw-alias-label-primary)',
+            font: 'inherit',
+            fontSize: '13px',
+            lineHeight: '20px',
+            cursor: 'pointer',
+            textAlign: 'left',
+          }
+          const chooseModel = (nextRoute, nextReasoning) => {
+            const nextEffort = nextReasoning && typeof nextReasoning.defaultEffort === 'string' ? nextReasoning.defaultEffort : ''
+            props.onChange({ inspectorModel: nextRoute, inspectorReasoningEffort: nextEffort })
+            setPane('root')
+            setOpen(false)
+          }
+          const chooseEffort = (nextEffort) => {
+            props.onChange({ inspectorModel: route, inspectorReasoningEffort: nextEffort })
+            setPane('root')
+            setOpen(false)
+          }
+          let menu = null
+          if (open && pane === 'root') {
+            menu = [
+              h('button', { key: 'model', type: 'button', role: 'menuitem', onClick: () => setPane('model'), style: menuButton },
+                h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, modelPhrase('menu.model')),
+                h('span', { style: { marginLeft: 'auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, modelLabel),
+                h('span', { 'aria-hidden': 'true', style: { color: 'var(--dsw-alias-label-tertiary)' } }, '›')),
+              choices.length === 0 ? null : h('button', {
+                key: 'effort',
+                type: 'button',
+                role: 'menuitem',
+                'data-harness-inspector-effort-row': 'yes',
+                onClick: () => setPane('effort'),
+                style: menuButton,
+              },
+              h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, modelPhrase('menu.effort')),
+              h('span', { style: { marginLeft: 'auto' } }, effortLabel),
+              h('span', { 'aria-hidden': 'true', style: { color: 'var(--dsw-alias-label-tertiary)' } }, '›')),
+            ]
+          } else if (open && pane === 'model') {
+            const groups = catalogGroups(catalog)
+            menu = [
+              h('button', { key: 'back', type: 'button', onClick: () => setPane('root'), style: { ...menuButton, color: 'var(--dsw-alias-label-secondary)', fontSize: '12px' } }, modelPhrase('menu.model')),
+              h('button', {
+                key: 'primary',
+                type: 'button',
+                role: 'menuitemradio',
+                'aria-checked': route === '' ? 'true' : 'false',
+                onClick: () => chooseModel('', undefined),
+                style: menuButton,
+              }, t('primaryModel')),
+              ...groups.flatMap((group) => [
+                h('div', { key: `label:${group.id}`, style: { padding: '6px 8px 2px', color: 'var(--dsw-alias-label-tertiary)', fontSize: '11px', lineHeight: '16px' } }, group.name),
+                ...group.models.map((model) => h('button', {
+                  key: `${group.id}/${model.id}`,
+                  type: 'button',
+                  role: 'menuitemradio',
+                  'aria-checked': route === `${group.id}/${model.id}` ? 'true' : 'false',
+                  onClick: () => chooseModel(`${group.id}/${model.id}`, model.reasoning),
+                  style: menuButton,
+                }, model.name || model.id)),
+              ]),
+              groups.length === 0 ? h('p', { key: 'empty', style: hint }, modelPhrase('empty.models')) : null,
+            ]
+          } else if (open) {
+            menu = [
+              h('button', { key: 'back', type: 'button', onClick: () => setPane('root'), style: { ...menuButton, color: 'var(--dsw-alias-label-secondary)', fontSize: '12px' } }, modelPhrase('menu.effort')),
+              ...choices.map((choice) => h('button', {
+                key: choice.effort || 'default',
+                type: 'button',
+                role: 'menuitemradio',
+                'data-harness-effort-option': choice.effort || 'default',
+                'aria-checked': choice.effort === effort ? 'true' : 'false',
+                onClick: () => chooseEffort(choice.effort),
+                style: menuButton,
+              }, choice.label)),
+              choices.length === 0 ? h('p', { key: 'empty', style: hint }, modelPhrase('empty.efforts')) : null,
+            ]
+          }
+          return h('div', { ref: rootRef, style: { position: 'relative', maxWidth: '360px' } },
+            h('button', {
+              type: 'button',
+              'data-harness-inspector-model': 'yes',
+              'aria-haspopup': 'menu',
+              'aria-expanded': open ? 'true' : 'false',
+              'aria-label': effortLabel ? `${modelLabel}, ${effortLabel}` : modelLabel,
+              disabled,
+              onClick: () => { if (!disabled) { setPane('root'); setOpen((current) => !current) } },
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                maxWidth: '360px',
+                height: '28px',
+                padding: '0 8px',
+                border: 0,
+                borderRadius: 'var(--dsw-radius-sm, 8px)',
+                background: 'var(--dsw-alias-bg-layer-1)',
+                boxShadow: 'inset 0 0 0 0.5px var(--dsw-alias-border-l3)',
+                color: 'var(--dsw-alias-label-secondary)',
+                font: 'inherit',
+                fontSize: '13px',
+                lineHeight: '20px',
+                cursor: disabled ? 'default' : 'pointer',
+              },
+            },
+            h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, modelLabel),
+            effortLabel ? h('span', { 'data-harness-inspector-effort': effort || 'default', style: { color: 'var(--dsw-alias-label-tertiary)' } }, effortLabel) : null,
+            h('span', { 'aria-hidden': 'true', style: { marginLeft: 'auto' } }, '▾')),
+            menu === null || box === null ? null : (createPortal || ((node) => node))(h('div', {
+              ref: menuRef,
+              role: 'menu',
+              'data-harness-model-menu': pane,
+              'aria-label': modelPhrase('menu.aria'),
+              style: {
+                position: 'fixed',
+                zIndex: 1100,
+                top: `${box.top}px`,
+                left: `${box.left}px`,
+                boxSizing: 'border-box',
+                width: 'min(240px, calc(100vw - 24px))',
+                maxHeight: '360px',
+                overflow: 'auto',
+                padding: '4px',
+                borderRadius: 'var(--dsw-radius-md, 12px)',
+                background: 'var(--dsw-alias-bg-layer-1)',
+                boxShadow: 'var(--dsw-elevation-prominent, 0 8px 24px rgb(0 0 0 / 16%))',
+                color: 'var(--dsw-alias-label-primary)',
+              },
+            }, menu), document.body))
+        }
+
         const tabId = 'dsh-auto-harness'
         function SessionHarnessPanel(props) {
           const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
@@ -253,7 +553,8 @@ window.__ModuleLoader__.load({
           const [status, setStatus] = React.useState(null)
           const [error, setError] = React.useState(false)
           const [checkState, setCheckState] = React.useState('idle')
-          const [panel, setPanel] = React.useState('rules')
+          const [failure, setFailure] = React.useState('')
+          const [selected, setSelected] = React.useState('')
           const load = React.useCallback(() => {
             fetch('/dsh-auto-harness/status', { credentials: 'same-origin', headers: { accept: 'application/json' } })
               .then((response) => {
@@ -271,6 +572,7 @@ window.__ModuleLoader__.load({
           const runCheck = () => {
             if (sessionId.length === 0 || checkState === 'checking') return
             setCheckState('checking')
+            setFailure('')
             fetch('/dsh-auto-harness/check', {
               method: 'POST',
               credentials: 'same-origin',
@@ -284,35 +586,32 @@ window.__ModuleLoader__.load({
               .then((body) => {
                 setStatus(body)
                 setError(false)
-                setCheckState(body && body.armed === true ? 'armed' : 'idle')
+                const problem = reportErrorText(t, body && body.reportError)
+                setFailure(problem)
+                setCheckState(body && body.armed === true ? 'armed' : problem ? 'failed' : 'idle')
+                if (body && body.report && body.report.reportNumber) setSelected(body.report.reportNumber)
               })
               .catch(() => { setCheckState('failed') })
           }
-          const view = sessionBoard(status, sessionId)
-          const empty = view.ticks.length === 0 && view.probes.length === 0
-          const totals = usageTotals(view.ticks)
-          const health = healthOf(view.rules)
-          const alerts = view.rules.filter((rule) => rule.status === 'Fail').length
+          const reports = sessionReports(status, sessionId)
+          const report = reports.find((item) => item.reportNumber === selected) ?? reports[reports.length - 1]
+          const empty = report === undefined
+          const metrics = report?.metrics ?? {}
           const mode = status?.settings?.mode === 'warn' || status?.settings?.mode === 'intervene' ? status.settings.mode : 'observe'
-          const cacheText = totals.cacheHitRate === null ? t('notMeasured') : totals.cacheHitRate.toFixed(4)
-          const ruleRows = RULE_IDS.map((id) => {
-            const found = view.rules.find((rule) => rule.ruleId === id)
-            const enabled = status?.settings?.rules?.[id] !== false
-            return { id, enabled, status: found?.status ?? 'Untested', tier: found?.tier ?? 'untested' }
-          })
           return h('section', {
-            'aria-label': t('title'),
+            'aria-label': t('reportTitle'),
             'data-harness-session': sessionId,
             'data-harness-session-empty': empty ? 'yes' : 'no',
             'data-harness-check-state': checkState,
             'data-harness-placement': placement,
+            'data-harness-report': report ? report.reportNumber : '',
             style: {
               display: 'grid',
               alignContent: 'start',
-              gap: '12px',
+              gap: '16px',
               padding: placement === 'sidebar' ? '12px' : '20px 24px',
               width: '100%',
-              maxWidth: placement === 'sidebar' ? '100%' : '440px',
+              maxWidth: placement === 'sidebar' ? '100%' : '880px',
               overflow: 'auto',
               height: '100%',
               boxSizing: 'border-box',
@@ -320,45 +619,53 @@ window.__ModuleLoader__.load({
               fontFamily: 'inherit',
             },
           },
-          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 } },
-              h('h2', { style: { margin: 0, fontSize: '16px', lineHeight: '24px', fontWeight: 500 } }, t('title')),
-              pill(h, health === 'risk' ? t('healthRisk') : health === 'watch' ? t('healthWatch') : t('healthOk'), health)),
-            pill(h, t(mode), mode === 'intervene' ? 'warning' : 'neutral')),
-          h('div', { style: { display: 'flex', gap: '8px' } },
-            h('button', {
-              type: 'button',
-              'data-harness-session-check': 'yes',
-              disabled: sessionId.length === 0 || checkState === 'checking',
-              onClick: runCheck,
-              style: { ...buttonStyle(true, sessionId.length === 0 || checkState === 'checking'), flex: '1 1 auto' },
-            }, checkState === 'checking' ? t('checking') : t('check')),
-            h('button', {
-              type: 'button',
-              'data-harness-session-refresh': 'yes',
-              'aria-label': t('refresh'),
-              onClick: load,
-              style: {
-                width: '32px',
-                height: '32px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                border: 0,
-                borderRadius: 'var(--dsw-radius-md, 12px)',
-                background: 'transparent',
-                boxShadow: 'inset 0 0 0 0.5px var(--dsw-alias-border-l3)',
-                color: 'var(--dsw-alias-label-secondary)',
-                cursor: 'pointer',
-              },
-            }, refreshIcon())),
+          h('div', { style: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' } },
+            h('div', { style: { display: 'grid', gap: '6px', minWidth: 0 } },
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                h('h2', { style: { margin: 0, fontSize: '18px', lineHeight: '28px', fontWeight: 500 } }, empty ? t('reportTitle') : `${t('reportTitle')} ${report.reportNumber}`),
+                empty ? null : pill(h, statusText(t, report.statusLabel), statusTone(report.statusLabel))),
+              h('p', { style: hint }, t('sidebarLead'))),
+            h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+              reports.length > 1 ? h('select', {
+                'aria-label': t('history'),
+                'data-harness-report-select': 'yes',
+                value: report?.reportNumber ?? '',
+                onChange: (event) => setSelected(event.target.value),
+                style: { ...fieldStyle, width: '120px' },
+              }, reports.map((item) => h('option', { key: item.reportNumber, value: item.reportNumber }, item.reportNumber))) : null,
+              h('button', {
+                type: 'button',
+                'data-harness-session-check': 'yes',
+                disabled: sessionId.length === 0 || checkState === 'checking',
+                onClick: runCheck,
+                style: buttonStyle(true, sessionId.length === 0 || checkState === 'checking'),
+              }, checkState === 'checking' ? t('checking') : t('check')),
+              h('button', {
+                type: 'button',
+                'data-harness-session-refresh': 'yes',
+                'aria-label': t('refresh'),
+                onClick: load,
+                style: {
+                  width: '32px',
+                  height: '32px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: 0,
+                  borderRadius: 'var(--dsw-radius-md, 12px)',
+                  background: 'transparent',
+                  boxShadow: 'inset 0 0 0 0.5px var(--dsw-alias-border-l3)',
+                  color: 'var(--dsw-alias-label-secondary)',
+                  cursor: 'pointer',
+                },
+              }, refreshIcon()))),
           checkState === 'armed' ? h('p', { role: 'status', 'data-harness-check-armed': 'yes', style: hint }, t('checkArmed')) : null,
-          checkState === 'failed' ? h('p', { role: 'status', style: hint }, t('checkFailed')) : null,
+          checkState === 'failed' ? h('p', { role: 'status', style: hint }, failure || t('checkFailed')) : null,
           error ? h('p', { role: 'status', style: hint }, t('unavailable')) : null,
           empty ? h('div', {
-            style: { ...card, padding: '20px 16px', display: 'grid', gap: '8px', justifyItems: 'start' },
+            style: { ...card, padding: '28px 20px', display: 'grid', gap: '8px', justifyItems: 'start' },
           },
-          h('p', { 'data-harness-session-empty-copy': 'yes', style: { ...title, fontSize: '14px' } }, t('emptyTitle')),
+          h('p', { 'data-harness-session-empty-copy': 'yes', style: { ...title, fontSize: '16px' } }, t('emptyTitle')),
           h('p', { style: hint }, t('empty')),
           h('button', {
             type: 'button',
@@ -368,47 +675,39 @@ window.__ModuleLoader__.load({
           }, t('emptyAction'))) : h(React.Fragment, null,
             h('div', {
               'data-harness-session-cost': 'yes',
-              style: { ...card, padding: '12px 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 16px' },
+              style: { ...card, padding: '12px 16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '12px 16px' },
             },
-            metric(h, t('prefixShort'), String(totals.prefixBytes)),
-            metric(h, t('cacheShort'), cacheText),
-            metric(h, t('checks'), String(totals.checks)),
-            metric(h, t('alerts'), String(alerts))),
-            segments(h, {
-              label: t('title'),
-              value: panel,
-              onChange: setPanel,
-              items: [
-                { id: 'rules', label: t('tabRules') },
-                { id: 'checks', label: t('tabChecks') },
-                { id: 'probes', label: t('tabProbes') },
-              ],
-            }),
-            panel === 'rules' ? h('div', { style: card }, ruleRows.map((rule, index) => row(h, [
-              h('div', { key: 'name', style: title }, labelOf(t, `rule.${rule.id}`) || rule.id),
-              h('p', { key: 'detail', style: detail }, labelOf(t, `rule.${rule.id}.detail`)),
-            ], rule.enabled ? pill(h, t(rule.status), rule.status) : pill(h, t('disabled'), 'neutral'), index === 0))) : null,
-            panel === 'checks' ? h('div', { style: card }, view.ticks.length === 0
-              ? h('p', { style: { ...hint, padding: '12px 0' } }, t('empty'))
-              : view.ticks.slice(-8).reverse().map((tick, index) => row(h, [
-                h('div', { key: 'kind', style: title }, t(tick.kind || 'manual')),
-                h('p', { key: 'meta', style: detail }, `${t(tick.action)} · ${tick.fire ? t('yes') : t('no')}`),
-              ], tick.ruleId ? pill(h, labelOf(t, `rule.${tick.ruleId}`) || t(tick.action), tick.action) : pill(h, t(tick.action), tick.action), index === 0))) : null,
-            panel === 'probes' ? h('div', { style: { display: 'grid', gap: '8px' } },
-              view.probes.length === 0
+            metric(h, t('kpiNode'), nodeText(t, report.triggerNode)),
+            metric(h, t('kpiCompaction'), String(report.compactionCount ?? 0)),
+            metric(h, t('kpiProbes'), String(report.probeCount ?? 0)),
+            metric(h, t('kpiCache'), percent(metrics.branchCacheHitRate, t('notMeasured'))),
+            metric(h, t('kpiCost'), `${money(metrics.estimatedCostUsd, t('notMeasured'))} · ${t('estimate')}`)),
+            h('div', { style: { display: 'grid', gap: '8px' } },
+              h('h3', { style: title }, t('qaTitle')),
+              (report.qaPairs ?? []).map((pair, index) => h('article', {
+                key: `${report.reportNumber}:${index}`,
+                style: { ...card, padding: '12px 16px', display: 'grid', gap: '8px' },
+              },
+              h('div', null, h('div', { style: detail }, t('question')), h('p', { style: { ...title, marginTop: '2px' } }, pair.question)),
+              h('div', null, h('div', { style: detail }, t('branchAnswer')), h('p', { style: { margin: '2px 0 0', fontSize: '13px', lineHeight: '20px', whiteSpace: 'pre-wrap' } }, pair.branchAnswer)),
+              h('div', null, h('div', { style: detail }, t('ruleBasis')), h('p', { style: { margin: '2px 0 0', fontSize: '13px', lineHeight: '20px' } }, pair.ruleBasis))))),
+            h('div', { style: { display: 'grid', gap: '8px' } },
+              h('h3', { style: title }, t('findings')),
+              (report.findings ?? []).length === 0
                 ? h('p', { style: hint }, t('empty'))
-                : view.probes.slice(-6).reverse().map((probe) => h('article', {
-                  key: `${probe.sessionId}:${probe.snapshotId}:${probe.task}`,
-                  style: { ...card, padding: '12px 16px', display: 'grid', gap: '8px' },
+                : report.findings.map((finding, index) => h('article', {
+                  key: `${finding.title}:${index}`,
+                  style: { ...card, padding: '12px 16px', display: 'grid', gap: '4px' },
                 },
-                h('div', { style: title }, t(probe.task)),
-                (probe.verdicts ?? []).map((verdict) => h('div', {
-                  key: verdict.ruleId,
-                  style: { display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' },
-                },
-                h('span', { style: { fontSize: '13px', lineHeight: '20px' } }, labelOf(t, `rule.${verdict.ruleId}`) || verdict.ruleId),
-                pill(h, verdict.pass ? t('Pass') : t('Fail'), verdict.pass ? 'Pass' : 'Fail')))))
-            ) : null
+                h('div', { style: title }, finding.title),
+                h('p', { style: { margin: 0, fontSize: '13px', lineHeight: '20px' } }, finding.detail)))),
+            h('article', { style: { ...card, padding: '12px 16px', display: 'grid', gap: '4px' } },
+              h('h3', { style: title }, t('conclusion')),
+              h('p', { style: { margin: 0, fontSize: '14px', lineHeight: '22px', whiteSpace: 'pre-wrap' } }, report.summary)),
+            h('article', { style: { ...card, padding: '12px 16px', display: 'grid', gap: '4px' } },
+              h('h3', { style: title }, t('recommendation')),
+              h('p', { style: { margin: 0, fontSize: '14px', lineHeight: '22px', whiteSpace: 'pre-wrap' } }, report.recommendation)),
+            h('p', { style: hint }, t(mode))
           ))
         }
 
@@ -494,7 +793,7 @@ window.__ModuleLoader__.load({
           const [draft, setDraft] = React.useState(null)
           const [error, setError] = React.useState(false)
           const [saveState, setSaveState] = React.useState('idle')
-          const [checkState, setCheckState] = React.useState('idle')
+          const [catalog, setCatalog] = React.useState(null)
           const load = React.useCallback(() => {
             fetch('/dsh-auto-harness/status', { credentials: 'same-origin', headers: { accept: 'application/json' } })
               .then((response) => {
@@ -510,6 +809,13 @@ window.__ModuleLoader__.load({
           }, [])
           React.useEffect(() => {
             load()
+            const remoteModels = ctx.remote && ctx.remote.models
+            if (remoteModels && typeof remoteModels.catalog === 'function') {
+              remoteModels.catalog().then((response) => {
+                const value = response && response.ok === true ? response.value : response
+                if (value && Array.isArray(value.groups)) setCatalog(value)
+              }).catch(() => {})
+            }
             const timer = setInterval(load, 3000)
             return () => { clearInterval(timer) }
           }, [load])
@@ -520,21 +826,29 @@ window.__ModuleLoader__.load({
           const save = () => {
             if (draft === null || saveState === 'saving') return
             setSaveState('saving')
-            const interval = Math.max(1, Math.floor(Number(draft.contextTokenInterval) || 1))
+            const count = Math.min(8, Math.max(1, Math.floor(Number(draft.probeCount) || 3)))
+            const cap = Math.min(1, Math.max(0, Number(draft.extraCostCap)))
             ctx.remote.settings.describe().then((described) => {
               const view = described?.ok === true ? described.value : described
               const entry = (view?.namespaces ?? []).find((item) => item.ns === 'dsh-auto-harness')
               const ops = [
                 { op: 'set', path: ['enabled'], value: draft.enabled === true },
                 { op: 'set', path: ['mode'], value: draft.mode },
-                { op: 'set', path: ['contextTokenInterval'], value: interval },
-                { op: 'set', path: ['fixedProbes'], value: draft.fixedProbes === true },
-                { op: 'set', path: ['smartProbes'], value: draft.smartProbes === true },
-                { op: 'set', path: ['smartModel'], value: draft.smartModel },
                 { op: 'set', path: ['panelPlacement'], value: draft.panelPlacement === 'sidebar' ? 'sidebar' : 'session-tab' },
+                { op: 'set', path: ['inspectorModel'], value: draft.inspectorModel },
+                { op: 'set', path: ['inspectorReasoningEffort'], value: draft.inspectorReasoningEffort },
+                { op: 'set', path: ['tokenNodes'], value: draft.tokenNodes },
+                { op: 'set', path: ['detectCompaction'], value: draft.detectCompaction === true },
+                { op: 'set', path: ['detectManual'], value: draft.detectManual === true },
+                { op: 'set', path: ['smartNodes'], value: draft.smartNodes === true },
+                { op: 'set', path: ['probeTemplate'], value: draft.probeTemplate },
+                { op: 'set', path: ['probeInstructions'], value: draft.probeInstructions },
+                { op: 'set', path: ['probeDifficulty'], value: draft.probeDifficulty },
+                { op: 'set', path: ['probeCount'], value: count },
+                { op: 'set', path: ['smartStrategy'], value: draft.smartStrategy === true },
+                { op: 'set', path: ['reportPrompt'], value: draft.reportPrompt },
+                { op: 'set', path: ['extraCostCap'], value: Number.isFinite(cap) ? cap : 0.05 },
               ]
-              for (const id of TRIGGER_IDS) ops.push({ op: 'set', path: ['triggers', id], value: draft.triggers[id] === true })
-              for (const id of RULE_IDS) ops.push({ op: 'set', path: ['rules', id], value: draft.rules[id] === true })
               return ctx.remote.settings.mutate('dsh-auto-harness', ops, entry?.revision)
             }).then((result) => {
               if (result?.ok === false) throw new Error('mutate')
@@ -543,29 +857,28 @@ window.__ModuleLoader__.load({
               load()
             }).catch(() => { setSaveState('failed') })
           }
-          const runCheck = () => {
-            if (checkState === 'checking') return
-            setCheckState('checking')
-            fetch('/dsh-auto-harness/check', { method: 'POST', credentials: 'same-origin', headers: { accept: 'application/json' } })
+          const exportHistory = () => {
+            fetch('/dsh-auto-harness/reports', { credentials: 'same-origin', headers: { accept: 'application/json' } })
               .then((response) => {
-                if (!response.ok) throw new Error('check')
-                return response.json()
+                if (!response.ok) throw new Error('export')
+                return response.blob()
               })
-              .then((body) => {
-                setStatus(body)
-                setCheckState('idle')
-                setError(false)
+              .then((blob) => {
+                const url = URL.createObjectURL(blob)
+                const link = document.createElement('a')
+                link.href = url
+                link.download = 'dsh-auto-harness-reports.json'
+                link.click()
+                URL.revokeObjectURL(url)
               })
-              .catch(() => { setCheckState('failed') })
+              .catch(() => { setSaveState('failed') })
           }
           if (draft === null) {
             return h('section', { 'aria-label': t('title'), style: { color: 'var(--dsw-alias-label-primary)' } },
               h('h2', { style: { margin: '0 0 8px', fontSize: '18px', lineHeight: '28px', fontWeight: 500 } }, t('title')),
               error ? h('p', { role: 'status' }, t('unavailable')) : h('p', { style: hint }, t('checking')))
           }
-          const locked = draft.fixedProbes !== true || saveState === 'saving'
-          const summary = status?.summary ?? {}
-          const cache = typeof summary.cacheHitRate === 'number' ? summary.cacheHitRate.toFixed(4) : t('notMeasured')
+          const busy = saveState === 'saving'
           const modeHint = draft.mode === 'warn' ? t('modeWarnHint') : draft.mode === 'intervene' ? t('modeInterveneHint') : t('modeObserveHint')
           return h('section', {
             'aria-label': t('title'),
@@ -583,11 +896,148 @@ window.__ModuleLoader__.load({
                   name: 'enabled',
                   label: t('enabled'),
                   checked: draft.enabled,
-                  disabled: saveState === 'saving',
+                  disabled: busy,
                   onChange: (value) => edit({ ...draft, enabled: value }),
                 }))),
             h('p', { style: hint }, t('lead'))),
+          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-inspector': 'yes' },
+            h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionModel')),
+            h('p', { style: hint }, t('sectionModelHint')),
+            h(InspectorModelPicker, {
+              catalog,
+              model: draft.inspectorModel,
+              effort: draft.inspectorReasoningEffort,
+              disabled: busy,
+              onChange: (next) => edit({ ...draft, inspectorModel: next.inspectorModel, inspectorReasoningEffort: next.inspectorReasoningEffort }),
+            })),
+          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-fixed': 'yes' },
+            h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionNodes')),
+            h('p', { style: hint }, t('sectionNodesHint')),
+            h('div', { style: card },
+              row(h, [
+                h('div', { key: 'name', style: title }, t('tokenNodes')),
+                h('p', { key: 'detail', style: detail }, t('tokenNodesHint')),
+                h('input', {
+                  key: 'nodes',
+                  'data-harness-token-nodes': 'yes',
+                  type: 'text',
+                  value: draft.tokenNodes,
+                  disabled: busy,
+                  'aria-label': t('tokenNodes'),
+                  onChange: (event) => edit({ ...draft, tokenNodes: event.target.value }),
+                  style: { ...fieldStyle, marginTop: '8px' },
+                }),
+              ], null, true),
+              row(h, [
+                h('div', { key: 'name', style: title }, t('detectCompaction')),
+                h('p', { key: 'detail', style: detail }, t('detectCompactionHint')),
+              ], toggle(h, {
+                name: 'detect-compaction',
+                label: t('detectCompaction'),
+                checked: draft.detectCompaction,
+                disabled: busy,
+                onChange: (value) => edit({ ...draft, detectCompaction: value }),
+              })),
+              row(h, [
+                h('div', { key: 'name', style: title }, t('detectManual')),
+                h('p', { key: 'detail', style: detail }, t('detectManualHint')),
+              ], toggle(h, {
+                name: 'detect-manual',
+                label: t('detectManual'),
+                checked: draft.detectManual,
+                disabled: busy,
+                onChange: (value) => edit({ ...draft, detectManual: value }),
+              })))),
+          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-smart': 'yes' },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
+              h('div', null,
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+                  h('h3', { style: { ...title, fontSize: '13px' } }, t('smartNodes')),
+                  pill(h, t('smartBadge'), 'neutral')),
+                h('p', { style: { ...hint, marginTop: '2px' } }, t('smartNodesHint'))),
+              toggle(h, {
+                name: 'smart-nodes',
+                label: t('smartNodes'),
+                checked: draft.smartNodes,
+                disabled: busy,
+                onChange: (value) => edit({ ...draft, smartNodes: value }),
+              }))),
           h('div', { style: { display: 'grid', gap: '10px' } },
+            h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionStrategy')),
+            h('p', { style: hint }, t('sectionStrategyHint')),
+            h('div', { style: card },
+              row(h, [
+                h('div', { key: 'name', style: title }, t('probeTemplate')),
+              ], null, true),
+              h('div', { style: { padding: '0 0 12px' } }, segments(h, {
+                label: t('probeTemplate'),
+                value: draft.probeTemplate,
+                onChange: (probeTemplate) => edit({ ...draft, probeTemplate }),
+                items: TEMPLATES.map((id) => ({ id, label: t(id === 'standard' ? 'templateStandard' : id === 'lightweight' ? 'templateLightweight' : 'templateStrict') })),
+              })),
+              row(h, [
+                h('div', { key: 'name', style: title }, t('probeDifficulty')),
+              ], null),
+              h('div', { style: { padding: '0 0 12px' } }, segments(h, {
+                label: t('probeDifficulty'),
+                value: draft.probeDifficulty,
+                onChange: (probeDifficulty) => edit({ ...draft, probeDifficulty }),
+                items: DIFFICULTIES.map((id) => ({ id, label: t(id === 'simple' ? 'difficultySimple' : id === 'mixed' ? 'difficultyMixed' : 'difficultyStrict') })),
+              })),
+              row(h, [
+                h('div', { key: 'name', style: title }, t('probeCount')),
+                h('input', {
+                  key: 'count',
+                  'data-harness-probe-count': 'yes',
+                  type: 'number',
+                  min: 1,
+                  max: 8,
+                  step: 1,
+                  value: draft.probeCount,
+                  disabled: busy,
+                  'aria-label': t('probeCount'),
+                  onChange: (event) => edit({ ...draft, probeCount: event.target.value }),
+                  style: { ...fieldStyle, marginTop: '8px', maxWidth: '120px' },
+                }),
+              ], null),
+              row(h, [
+                h('div', { key: 'name', style: title }, t('probeInstructions')),
+                h('textarea', {
+                  key: 'instructions',
+                  'data-harness-probe-instructions': 'yes',
+                  value: draft.probeInstructions,
+                  disabled: busy,
+                  'aria-label': t('probeInstructions'),
+                  onChange: (event) => edit({ ...draft, probeInstructions: event.target.value }),
+                  style: { ...areaStyle, marginTop: '8px' },
+                }),
+              ], null))),
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
+            h('div', null,
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+                h('h3', { style: { ...title, fontSize: '13px' } }, t('smartStrategy')),
+                pill(h, t('smartBadge'), 'neutral')),
+              h('p', { style: { ...hint, marginTop: '2px' } }, t('smartStrategyHint'))),
+            toggle(h, {
+              name: 'smart-strategy',
+              label: t('smartStrategy'),
+              checked: draft.smartStrategy,
+              disabled: busy,
+              onChange: (value) => edit({ ...draft, smartStrategy: value }),
+            })),
+          h('div', { style: { display: 'grid', gap: '10px' } },
+            h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionReport')),
+            h('p', { style: hint }, t('sectionReportHint')),
+            h('textarea', {
+              'data-harness-report-prompt': 'yes',
+              value: draft.reportPrompt,
+              disabled: busy,
+              'aria-label': t('reportPrompt'),
+              onChange: (event) => edit({ ...draft, reportPrompt: event.target.value }),
+              style: areaStyle,
+            })),
+          h('div', { style: { display: 'grid', gap: '10px' } },
+            h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionMode')),
             segments(h, {
               label: t('mode'),
               value: draft.mode,
@@ -609,141 +1059,39 @@ window.__ModuleLoader__.load({
               ],
             }),
             h('p', { style: hint }, draft.panelPlacement === 'sidebar' ? t('placementSidebarHint') : t('placementSessionHint'))),
-          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-fixed': 'yes' },
-            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
-              h('div', null,
-                h('h3', { style: { ...title, fontSize: '13px' } }, t('fixedTitle')),
-                h('p', { style: { ...hint, marginTop: '2px' } }, t('fixedHint'))),
-              toggle(h, {
-                name: 'fixed-probes',
-                label: t('fixedTitle'),
-                checked: draft.fixedProbes,
-                disabled: saveState === 'saving',
-                onChange: (value) => edit({ ...draft, fixedProbes: value }),
-              })),
-            h('div', { style: card },
-              h('div', { style: { padding: '12px 0 0', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-tertiary)' } }, t('triggers')),
-              ...TRIGGER_IDS.map((id, index) => row(h, [
-                h('div', { key: 'name', style: title }, t(`trigger.${id}`)),
-                h('p', { key: 'detail', style: detail }, t(`trigger.${id}.detail`)),
-                id === 'token-interval' && draft.triggers[id] === true ? h('input', {
-                  key: 'interval',
-                  'data-harness-interval': 'yes',
-                  type: 'number',
-                  min: 1,
-                  step: 1,
-                  disabled: locked,
-                  value: draft.contextTokenInterval,
-                  'aria-label': t('interval'),
-                  onChange: (event) => edit({ ...draft, contextTokenInterval: event.target.value }),
-                  style: {
-                    marginTop: '8px',
-                    width: '160px',
-                    height: '32px',
-                    padding: '0 10px',
-                    border: '0.5px solid var(--dsw-alias-border-l3)',
-                    borderRadius: 'var(--dsw-radius-sm, 8px)',
-                    background: 'var(--dsw-alias-bg-layer-1)',
-                    color: 'var(--dsw-alias-label-primary)',
-                    font: 'inherit',
-                    fontSize: '13px',
-                  },
-                }) : null,
-              ], toggle(h, {
-                name: `trigger-${id}`,
-                label: t(`trigger.${id}`),
-                checked: draft.triggers[id] === true,
-                disabled: locked,
-                onChange: (value) => edit({ ...draft, triggers: { ...draft.triggers, [id]: value } }),
-              }), index === 0)),
-              h('div', { style: { padding: '12px 0 0', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-tertiary)', borderTop: '0.5px solid var(--dsw-alias-border-l3)' } }, t('rulesConfig')),
-              ...RULE_IDS.map((id) => row(h, [
-                h('div', { key: 'name', style: title }, t(`rule.${id}`)),
-                h('p', { key: 'detail', style: detail }, t(`rule.${id}.detail`)),
-              ], h('div', {
-                key: 'side',
-                style: { display: 'flex', alignItems: 'center', gap: '8px' },
-              },
-              pill(h, t((status?.rules ?? []).find((rule) => rule.ruleId === id)?.status ?? 'Untested'), (status?.rules ?? []).find((rule) => rule.ruleId === id)?.status ?? 'Untested'),
-              toggle(h, {
-                name: `rule-${id}`,
-                label: t(`rule.${id}`),
-                checked: draft.rules[id] === true,
-                disabled: locked,
-                onChange: (value) => edit({ ...draft, rules: { ...draft.rules, [id]: value } }),
-              })))))),
-          h('div', { style: { display: 'grid', gap: '10px' }, 'data-harness-smart': 'yes' },
-            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
-              h('div', null,
-                h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-                  h('h3', { style: { ...title, fontSize: '13px' } }, t('smartTitle')),
-                  pill(h, t('smartBadge'), 'neutral')),
-                h('p', { style: { ...hint, marginTop: '2px' } }, t('smartHint'))),
-              toggle(h, {
-                name: 'smart-probes',
-                label: t('smartTitle'),
-                checked: draft.smartProbes,
-                disabled: saveState === 'saving',
-                onChange: (value) => edit({ ...draft, smartProbes: value }),
-              })),
-            h('div', { style: card }, row(h, [
-              h('div', { key: 'name', style: title }, t('smartModel')),
-              h('input', {
-                key: 'model',
-                'data-harness-smart-model': 'yes',
-                type: 'text',
-                value: draft.smartModel,
-                disabled: draft.smartProbes !== true || saveState === 'saving',
-                placeholder: t('smartPlaceholder'),
-                'aria-label': t('smartModel'),
-                onChange: (event) => edit({ ...draft, smartModel: event.target.value }),
-                style: {
-                  marginTop: '8px',
-                  width: '100%',
-                  maxWidth: '280px',
-                  height: '32px',
-                  padding: '0 10px',
-                  border: '0.5px solid var(--dsw-alias-border-l3)',
-                  borderRadius: 'var(--dsw-radius-sm, 8px)',
-                  background: 'var(--dsw-alias-bg-layer-1)',
-                  color: 'var(--dsw-alias-label-primary)',
-                  font: 'inherit',
-                  fontSize: '13px',
-                },
-              }),
-            ], null, true))),
           h('div', { style: { display: 'grid', gap: '10px' } },
-            h('h3', { style: { ...title, fontSize: '13px' } }, t('overview')),
-            h('div', { style: { ...card, padding: '12px 16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: '12px' } },
-              metric(h, t('checks'), String(summary.checks ?? 0)),
-              metric(h, t('fired'), String(summary.fired ?? 0)),
-              metric(h, t('hardFails'), String(summary.hardRuleFails ?? 0)),
-              metric(h, t('cacheHit'), cache),
-              metric(h, t('prefixBytes'), String(summary.prefixBytes ?? 0)))),
-          h('div', { style: card }, (status?.ticks ?? []).length === 0
-            ? h('p', { style: { ...hint, padding: '12px 0' } }, t('empty'))
-            : (status.ticks ?? []).slice(-6).reverse().map((tick, index) => row(h, [
-              h('div', { key: 'kind', style: title }, t(tick.kind || 'manual')),
-              h('p', { key: 'meta', style: detail }, `${t(tick.action)} · ${tick.fire ? t('fired') : t('no')}`),
-            ], tick.ruleId ? pill(h, labelOf(t, `rule.${tick.ruleId}`) || t(tick.action), tick.action === 'warn' || tick.action === 'intervene' ? 'warning' : 'neutral') : pill(h, t(tick.action), tick.action), index === 0))),
+            h('h3', { style: { ...title, fontSize: '13px' } }, t('sectionCost')),
+            h('p', { style: hint }, t('sectionCostHint')),
+            h('input', {
+              'data-harness-cost-cap': 'yes',
+              type: 'number',
+              min: 0,
+              max: 1,
+              step: 0.01,
+              value: draft.extraCostCap,
+              disabled: busy,
+              'aria-label': t('extraCostCap'),
+              onChange: (event) => edit({ ...draft, extraCostCap: event.target.value }),
+              style: { ...fieldStyle, maxWidth: '120px' },
+            })),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
             h('button', {
               type: 'button',
               'data-harness-save': 'yes',
-              disabled: saveState === 'saving',
+              disabled: busy,
               onClick: save,
-              style: buttonStyle(true, saveState === 'saving'),
-            }, saveState === 'saving' ? t('saving') : t('save')),
+              style: buttonStyle(true, busy),
+            }, busy ? t('saving') : t('save')),
             h('button', {
               type: 'button',
-              disabled: checkState === 'checking',
-              onClick: runCheck,
-              style: buttonStyle(false, checkState === 'checking'),
-            }, checkState === 'checking' ? t('checking') : t('check')),
+              'data-harness-export': 'yes',
+              onClick: exportHistory,
+              style: buttonStyle(false, false),
+            }, t('exportHistory')),
             saveState === 'saved' ? h('span', { role: 'status', 'data-harness-toast': 'saved', style: { color: 'var(--dsw-alias-state-success-primary)', fontSize: '13px' } }, t('saved')) : null,
-            saveState === 'failed' ? h('span', { role: 'status', 'data-harness-toast': 'failed', style: { color: 'var(--dsw-alias-state-error-primary)', fontSize: '13px' } }, t('saveFailed')) : null,
-            checkState === 'failed' ? h('span', { role: 'status', style: hint }, t('checkFailed')) : null),
+            saveState === 'failed' ? h('span', { role: 'status', 'data-harness-toast': 'failed', style: { color: 'var(--dsw-alias-state-error-primary)', fontSize: '13px' } }, t('saveFailed')) : null),
           error ? h('p', { role: 'status', style: hint }, t('unavailable')) : null)
+
         })))
       },
     }

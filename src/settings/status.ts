@@ -62,6 +62,19 @@ export interface StatusSettings {
   smartModel?: string
   /** `session-tab` mounts the shared panel beside Chat. `sidebar` mounts it in the right sidebar. */
   panelPlacement?: 'session-tab' | 'sidebar'
+  inspectorModel?: string
+  inspectorReasoningEffort?: string
+  tokenNodes?: string
+  detectCompaction?: boolean
+  detectManual?: boolean
+  smartNodes?: boolean
+  probeTemplate?: string
+  probeInstructions?: string
+  probeDifficulty?: string
+  probeCount?: number
+  smartStrategy?: boolean
+  reportPrompt?: string
+  extraCostCap?: number
 }
 
 export interface StatusSummary {

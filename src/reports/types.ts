@@ -1,0 +1,76 @@
+/** One context-detection report. Probe text comes from the inspector session, not a fixed question bank. */
+export interface DetectionQa {
+  question: string
+  branchAnswer: string
+  ruleBasis: string
+}
+
+export interface DetectionFinding {
+  title: string
+  detail: string
+}
+
+export interface DetectionMetrics {
+  /** Cache-read share of the branch calls. Null when those calls reported no usage. */
+  branchCacheHitRate: number | null
+  inputTokens: number
+  cacheReadTokens: number
+  outputTokens: number
+  extraTokens: number
+  /** List-price estimate. Not an invoice. */
+  estimatedCostUsd: number
+  latencyMs: number
+}
+
+export interface DetectionReport {
+  reportNumber: string
+  sessionId: string
+  createdAt: string
+  statusLabel: string
+  triggerNode: string
+  compactionCount: number
+  probeCount: number
+  qaPairs: DetectionQa[]
+  findings: DetectionFinding[]
+  summary: string
+  recommendation: string
+  metrics: DetectionMetrics
+}
+
+export type ProbeDifficulty = 'simple' | 'mixed' | 'strict'
+export type ProbeTemplateId = 'standard' | 'lightweight' | 'strict'
+
+export interface DetectionSettings {
+  enabled: boolean
+  inspectorModel: string
+  /** Empty follows the model's provider default and is omitted from the request. */
+  inspectorReasoningEffort: string
+  tokenNodes: string
+  detectCompaction: boolean
+  detectManual: boolean
+  smartNodes: boolean
+  probeTemplate: ProbeTemplateId
+  probeInstructions: string
+  probeDifficulty: ProbeDifficulty
+  probeCount: number
+  smartStrategy: boolean
+  reportPrompt: string
+  extraCostCap: number
+}
+
+export const DEFAULT_DETECTION: DetectionSettings = {
+  enabled: true,
+  inspectorModel: '',
+  inspectorReasoningEffort: '',
+  tokenNodes: '32K, 64K, 128K',
+  detectCompaction: true,
+  detectManual: true,
+  smartNodes: false,
+  probeTemplate: 'standard',
+  probeInstructions: '',
+  probeDifficulty: 'mixed',
+  probeCount: 3,
+  smartStrategy: false,
+  reportPrompt: '',
+  extraCostCap: 0.05,
+}

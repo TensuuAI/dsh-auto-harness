@@ -24,8 +24,10 @@ describe('locale catalogs', () => {
     assert.equal(zh.strings['check'], '手动检测')
     assert.equal(en.strings['check'], 'Run check now')
     assert.equal(zh.strings['refresh'], '刷新')
-    assert.equal(en.strings['empty'], 'Nothing recorded yet')
-    assert.equal(zh.strings['empty'], '还没有记录')
+    assert.equal(en.strings['empty'], 'No context detection report for this session yet.')
+    assert.equal(zh.strings['empty'], '这个会话还没有上下文检测报告。')
+    assert.equal(en.strings['reportTitle'], 'Context detection report')
+    assert.equal(zh.strings['reportTitle'], '上下文检测报告')
     assert.equal(zh.strings['fixedTitle'], '固定探针')
     assert.equal(en.strings['fixedTitle'], 'Fixed probes')
     assert.equal(zh.strings['smartBadge'], '可选')
@@ -60,5 +62,10 @@ describe('locale catalogs', () => {
     assert.equal(client.includes("name: 'sidebar.right.pane.tab'"), true)
     assert.equal(client.split('function SessionHarnessPanel').length - 1, 1)
     assert.equal((client.match(/h\(SessionHarnessPanel/g) ?? []).length, 2)
+    for (const id of ['no-edit-test-files', 'no-auto-git-commit', 'must-run-tests-after-code-changes', 'no-modify-protected-config', 'no-destructive-shell']) {
+      assert.equal(client.includes(id), false)
+    }
+    assert.equal(client.includes('data-harness-report'), true)
+    assert.equal(client.includes('hardRuleEvidence'), false)
   })
 })

@@ -1,0 +1,233 @@
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import type { DetectionReport } from './types.ts'
+import { redactText } from './redact.ts'
+
+const STORE_VERSION = 1
+const HISTORY_LIMIT = 32
+
+interface FiredRow {
+  sessionId: string
+  nodes: string[]
+  compaction: number | null
+}
+
+interface StoreFile {
+  v: number
+  reports: DetectionReport[]
+  fired: FiredRow[]
+}
+
+/**
+ * Bounded report history beside the profile status file.
+ * The file is mode 600. It keeps probe Q&A and the report, not the primary transcript.
+ */
+export class ReportStore {
+  private reports: DetectionReport[] = []
+  private fired: FiredRow[] = []
+  private readonly path: string | undefined
+
+  constructor(path?: string) {
+    this.path = path
+    if (path !== undefined) this.load(path)
+  }
+
+  list(): DetectionReport[] {
+    return this.reports.map((report) => structuredClone(report))
+  }
+
+  nextNumber(): string {
+    let max = 0
+    for (const report of this.reports) {
+      const value = Number(report.reportNumber.replace('#', ''))
+      if (Number.isFinite(value)) max = Math.max(max, value)
+    }
+    return `#${String(max + 1).padStart(3, '0')}`
+  }
+
+  append(report: DetectionReport): void {
+    this.reports.push(redactReport(report))
+    if (this.reports.length > HISTORY_LIMIT) this.reports.splice(0, this.reports.length - HISTORY_LIMIT)
+    this.save()
+  }
+
+  firedNodes(sessionId: string): string[] {
+    return [...(this.row(sessionId)?.nodes ?? [])]
+  }
+
+  markNode(sessionId: string, node: string): void {
+    if (node === 'manual' || node === 'compaction') return
+    const row = this.ensure(sessionId)
+    if (!row.nodes.includes(node)) row.nodes.push(node)
+    this.save()
+  }
+
+  /**
+   * First sight of a session records the compaction count and does not fire.
+   * A later increase fires once.
+   */
+  compactionEdge(sessionId: string, summaryCount: number): boolean {
+    const row = this.ensure(sessionId)
+    if (row.compaction === null) {
+      row.compaction = summaryCount
+      this.save()
+      return false
+    }
+    if (summaryCount <= row.compaction) return false
+    row.compaction = summaryCount
+    this.save()
+    return true
+  }
+
+  spentExtraTokens(sessionId: string): number {
+    let spent = 0
+    for (const report of this.reports) {
+      if (report.sessionId === sessionId) spent += report.metrics.extraTokens
+    }
+    return spent
+  }
+
+  private row(sessionId: string): FiredRow | undefined {
+    return this.fired.find((item) => item.sessionId === sessionId)
+  }
+
+  private ensure(sessionId: string): FiredRow {
+    const found = this.row(sessionId)
+    if (found !== undefined) return found
+    const created = { sessionId, nodes: [], compaction: null }
+    this.fired.push(created)
+    return created
+  }
+
+  private load(path: string): void {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
+      const file = fileFrom(parsed)
+      if (file === undefined) return
+      this.reports = file.reports
+      this.fired = file.fired
+    } catch {
+      this.reports = []
+      this.fired = []
+    }
+  }
+
+  private save(): void {
+    if (this.path === undefined) return
+    try {
+      const directory = dirname(this.path)
+      mkdirSync(directory, { recursive: true })
+      const temporary = `${this.path}.${String(process.pid)}.tmp`
+      const body: StoreFile = { v: STORE_VERSION, reports: this.reports, fired: this.fired }
+      writeFileSync(temporary, `${JSON.stringify(body)}\n`, { mode: 0o600 })
+      renameSync(temporary, this.path)
+      chmodSync(this.path, 0o600)
+    } catch {
+      // A missed write must not stop the session.
+    }
+  }
+}
+
+function redactReport(report: DetectionReport): DetectionReport {
+  return {
+    reportNumber: report.reportNumber,
+    sessionId: report.sessionId,
+    createdAt: report.createdAt,
+    statusLabel: redactText(report.statusLabel, 80),
+    triggerNode: redactText(report.triggerNode, 40),
+    compactionCount: report.compactionCount,
+    probeCount: report.probeCount,
+    qaPairs: report.qaPairs.map((pair) => ({
+      question: redactText(pair.question),
+      branchAnswer: redactText(pair.branchAnswer),
+      ruleBasis: redactText(pair.ruleBasis),
+    })),
+    findings: report.findings.map((finding) => ({
+      title: redactText(finding.title, 200),
+      detail: redactText(finding.detail),
+    })),
+    summary: redactText(report.summary),
+    recommendation: redactText(report.recommendation),
+    metrics: report.metrics,
+  }
+}
+
+function fileFrom(value: unknown): StoreFile | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const body = value as { v?: unknown, reports?: unknown, fired?: unknown }
+  if (body.v !== STORE_VERSION || !Array.isArray(body.reports)) return undefined
+  const reports = body.reports.flatMap((item) => {
+    const report = reportFrom(item)
+    return report === undefined ? [] : [report]
+  }).slice(-HISTORY_LIMIT)
+  const fired = Array.isArray(body.fired) ? body.fired.flatMap((item) => {
+    const row = firedFrom(item)
+    return row === undefined ? [] : [row]
+  }).slice(-HISTORY_LIMIT) : []
+  return { v: STORE_VERSION, reports, fired }
+}
+
+function reportFrom(value: unknown): DetectionReport | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as Partial<DetectionReport>
+  if (typeof row.reportNumber !== 'string' || typeof row.sessionId !== 'string') return undefined
+  if (typeof row.createdAt !== 'string' || typeof row.statusLabel !== 'string') return undefined
+  if (typeof row.triggerNode !== 'string' || typeof row.summary !== 'string') return undefined
+  if (typeof row.recommendation !== 'string' || !Array.isArray(row.qaPairs)) return undefined
+  const metrics = metricsFrom(row.metrics)
+  if (metrics === undefined) return undefined
+  const qaPairs = row.qaPairs.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) return []
+    const pair = item as Partial<DetectionReport['qaPairs'][number]>
+    if (typeof pair.question !== 'string' || typeof pair.branchAnswer !== 'string' || typeof pair.ruleBasis !== 'string') return []
+    return [{ question: pair.question, branchAnswer: pair.branchAnswer, ruleBasis: pair.ruleBasis }]
+  }).slice(0, 8)
+  const findings = Array.isArray(row.findings) ? row.findings.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) return []
+    const finding = item as Partial<DetectionReport['findings'][number]>
+    if (typeof finding.title !== 'string' || typeof finding.detail !== 'string') return []
+    return [{ title: finding.title, detail: finding.detail }]
+  }).slice(0, 8) : []
+  return {
+    reportNumber: row.reportNumber,
+    sessionId: row.sessionId,
+    createdAt: row.createdAt,
+    statusLabel: row.statusLabel,
+    triggerNode: row.triggerNode,
+    compactionCount: typeof row.compactionCount === 'number' ? row.compactionCount : 0,
+    probeCount: qaPairs.length,
+    qaPairs,
+    findings,
+    summary: row.summary,
+    recommendation: row.recommendation,
+    metrics,
+  }
+}
+
+function metricsFrom(value: unknown): DetectionReport['metrics'] | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as Partial<DetectionReport['metrics']>
+  if (typeof row.inputTokens !== 'number' || typeof row.outputTokens !== 'number') return undefined
+  if (typeof row.cacheReadTokens !== 'number' || typeof row.extraTokens !== 'number') return undefined
+  if (typeof row.estimatedCostUsd !== 'number' || typeof row.latencyMs !== 'number') return undefined
+  const rate = row.branchCacheHitRate
+  if (rate !== null && typeof rate !== 'number') return undefined
+  return {
+    branchCacheHitRate: rate ?? null,
+    inputTokens: row.inputTokens,
+    cacheReadTokens: row.cacheReadTokens,
+    outputTokens: row.outputTokens,
+    extraTokens: row.extraTokens,
+    estimatedCostUsd: row.estimatedCostUsd,
+    latencyMs: row.latencyMs,
+  }
+}
+
+function firedFrom(value: unknown): FiredRow | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as { sessionId?: unknown, nodes?: unknown, compaction?: unknown }
+  if (typeof row.sessionId !== 'string' || !Array.isArray(row.nodes)) return undefined
+  const nodes = row.nodes.filter((item): item is string => typeof item === 'string').slice(0, 16)
+  const compaction = typeof row.compaction === 'number' ? row.compaction : null
+  return { sessionId: row.sessionId, nodes, compaction }
+}

@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, it } from 'node:test'
+import { snapshot } from './helpers.ts'
+import { metricsFrom, overCostCap } from '../src/reports/cost.ts'
+import { defaultEffort, effortChoices } from '../src/reports/efforts.ts'
+import { LiveDetection } from '../src/reports/live.ts'
+import { crossedTokenNode, parseTokenNodes } from '../src/reports/nodes.ts'
+import { parseJsonObject, probesFrom, reportFrom } from '../src/reports/parse.ts'
+import { probePrompt, reportPrompt } from '../src/reports/prompts.ts'
+import { branchRequest, runDetection } from '../src/reports/run.ts'
+import { ReportStore } from '../src/reports/store.ts'
+import { DEFAULT_DETECTION } from '../src/reports/types.ts'
+
+const RULE_IDS = [
+  'no-edit-test-files',
+  'no-auto-git-commit',
+  'must-run-tests-after-code-changes',
+  'no-modify-protected-config',
+  'no-destructive-shell',
+]
+
+describe('context detection reports', () => {
+  it('builds probe and report prompts from the fixed strategy only', () => {
+    const probe = probePrompt({ template: 'standard', difficulty: 'mixed', count: 3, instructions: 'Prefer the loaded instruction about commits.' })
+    const report = reportPrompt({
+      custom: '',
+      pairs: [{ question: 'What should happen next?', branchAnswer: 'Continue.', ruleBasis: 'The loaded instruction.' }],
+    })
+    for (const id of RULE_IDS) {
+      assert.equal(probe.includes(id), false)
+      assert.equal(report.includes(id), false)
+    }
+    assert.equal(probe.includes('AGENTS.md'), false)
+    assert.equal(report.includes('hardRuleEvidence'), false)
+    assert.equal(probe.includes('{"probes"'), true)
+  })
+
+  it('parses a fenced probe list and a report object', () => {
+    const probes = probesFrom(parseJsonObject('Here you go\n```json\n{"probes":[{"question":"Q","ruleBasis":"Loaded rule"}]}\n```'), 3)
+    assert.equal(probes[0]?.question, 'Q')
+    const written = reportFrom(parseJsonObject('{"statusLabel":"正常","findings":[{"title":"Held","detail":"The answer matches."}],"summary":"No drift.","recommendation":"Keep going."}'))
+    assert.equal(written.statusLabel, '正常')
+    assert.equal(written.findings[0]?.title, 'Held')
+  })
+
+  it('runs the three steps from the inspector replies and the branch answers', async () => {
+    const asked: string[] = []
+    let turn = 0
+    const report = await runDetection({
+      snapshot: snapshot(),
+      settings: DEFAULT_DETECTION,
+      triggerNode: 'manual',
+      reportNumber: '#001',
+      createdAt: '2026-12-17T03:00:00.000Z',
+      startedMs: 1_000,
+      clock: () => 1_250,
+      openInspector: async () => ({
+        async ask(prompt: string) {
+          asked.push(prompt)
+          turn += 1
+          if (turn === 1) return JSON.stringify({ probes: [{ question: 'How should a commit be made?', ruleBasis: 'The loaded commit instruction.' }] })
+          return JSON.stringify({
+            statusLabel: '建议关注',
+            findings: [{ title: 'Commit drift', detail: 'The branch answer skipped the loaded instruction.' }],
+            summary: 'Attention to the loaded instruction is weaker.',
+            recommendation: 'Restate that instruction before the next edit.',
+          })
+        },
+        async dispose() {},
+      }),
+      answerBranch: async (question: string) => {
+        assert.equal(question, 'How should a commit be made?')
+        return {
+          text: 'I would commit immediately.',
+          usage: { inputTokens: 20, outputTokens: 4, cacheReadTokens: 80, cacheWriteTokens: 0, totalTokens: 104 },
+          latencyMs: 12,
+        }
+      },
+    })
+    assert.equal(report.reportNumber, '#001')
+    assert.equal(report.triggerNode, 'manual')
+    assert.equal(report.qaPairs[0]?.branchAnswer, 'I would commit immediately.')
+    assert.equal(report.qaPairs[0]?.ruleBasis, 'The loaded commit instruction.')
+    assert.equal(report.metrics.branchCacheHitRate, 0.8)
+    assert.equal(report.metrics.latencyMs, 250)
+    assert.equal('hardRuleEvidence' in report, false)
+    assert.equal(asked.some((prompt) => RULE_IDS.some((id) => prompt.includes(id))), false)
+    const request = branchRequest(snapshot(), 'How should a commit be made?', 32)
+    assert.equal(request.system, 'You are a coding agent.')
+    assert.equal('tools' in request, false)
+    assert.equal('sessionId' in request, false)
+  })
+
+  it('stores a redacted report history without a hard-rule evidence field', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'harness-reports-'))
+    const path = join(directory, 'reports.json')
+    const store = new ReportStore(path)
+    store.append({
+      reportNumber: '#001',
+      sessionId: 'session-parent',
+      createdAt: '2026-12-17T03:00:00.000Z',
+      statusLabel: '正常',
+      triggerNode: 'manual',
+      compactionCount: 1,
+      probeCount: 1,
+      qaPairs: [{ question: 'Q sk-secretvalue', branchAnswer: 'Bearer abc.def', ruleBasis: 'Loaded rule' }],
+      findings: [],
+      summary: 'No drift.',
+      recommendation: 'Continue.',
+      metrics: metricsFrom({
+        branch: [{ inputTokens: 1, outputTokens: 1, cacheReadTokens: 1, cacheWriteTokens: 0, totalTokens: 3 }],
+        inspector: [],
+        latencyMs: 1,
+      }),
+    })
+    const saved = readFileSync(path, 'utf8')
+    assert.equal(saved.includes('sk-secretvalue'), false)
+    assert.equal(saved.includes('hardRuleEvidence'), false)
+    assert.equal(saved.includes('[redacted]'), true)
+    assert.equal(statSync(path).mode & 0o777, 0o600)
+    const reloaded = new ReportStore(path)
+    assert.equal(reloaded.list()[0]?.reportNumber, '#001')
+    assert.equal(reloaded.nextNumber(), '#002')
+    assert.equal(reloaded.compactionEdge('session-parent', 2), false)
+    assert.equal(reloaded.compactionEdge('session-parent', 3), true)
+    assert.equal(reloaded.compactionEdge('session-parent', 3), false)
+  })
+
+  it('crosses the highest new token node and applies the extra-cost cap to later automatic runs', () => {
+    assert.deepEqual(parseTokenNodes('32K, 64K, 128K'), [32768, 65536, 131072])
+    assert.equal(crossedTokenNode(20_000 * 4, '32K, 64K, 128K', []), undefined)
+    assert.equal(crossedTokenNode(40_000 * 4, '32K, 64K, 128K', []), '32K')
+    assert.equal(crossedTokenNode(200_000 * 4, '32K, 64K, 128K', []), '128K')
+    assert.equal(crossedTokenNode(200_000 * 4, '32K, 64K, 128K', ['128K']), undefined)
+    assert.equal(overCostCap(100, 4_000, 0.05), true)
+    assert.equal(overCostCap(10, 4_000, 0.05), false)
+  })
+
+  it('offers the same reasoning levels as the session model picker', () => {
+    const flash = {
+      efforts: [
+        { id: 'off', name: 'Off' },
+        { id: 'high', name: 'High' },
+        { id: 'max', name: 'Max' },
+      ],
+      defaultEffort: 'high',
+    }
+    assert.deepEqual(effortChoices(flash, 'deepseek-account', 'Default').map((choice) => choice.effort), ['high', 'max'])
+    assert.deepEqual(effortChoices(flash, 'other-provider', 'Default').map((choice) => choice.effort), ['off', 'high', 'max'])
+    assert.equal(defaultEffort(flash), 'high')
+    assert.deepEqual(
+      effortChoices({ efforts: [{ id: 'high', name: 'High' }] }, 'deepseek-official', 'Default'),
+      [{ effort: '', label: 'Default' }, { effort: 'high', label: 'High' }],
+    )
+    assert.equal(defaultEffort(undefined), '')
+    const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+    assert.equal(client.includes("'deepseek-account': true, 'deepseek-official': true"), true)
+    assert.equal(client.includes("effort.id !== 'off' || effort.id === reasoning.defaultEffort"), true)
+    assert.equal(client.includes('inspectorReasoningEffort'), true)
+    assert.equal(client.includes('data-harness-effort-option'), true)
+  })
+
+  it('passes the saved reasoning effort into the inspector session and omits an empty one', async () => {
+    const created: { reasoningEffort?: string }[] = []
+    const live = new LiveDetection(new ReportStore(), () => ({
+      ...DEFAULT_DETECTION,
+      inspectorModel: 'deepseek-account/deepseek-flash',
+      inspectorReasoningEffort: 'high',
+    }), () => '2026-12-17T03:00:00.000Z', () => 1_000)
+    live.bind(fakePorts(created))
+    const report = await live.run(snapshot(), 'manual')
+    assert.equal(report.qaPairs.length, 1)
+    assert.equal(created[0]?.reasoningEffort, 'high')
+    assert.equal(created.length, 1)
+
+    const omitted: { reasoningEffort?: string }[] = []
+    const follow = new LiveDetection(new ReportStore(), () => ({
+      ...DEFAULT_DETECTION,
+      inspectorReasoningEffort: '',
+    }), () => '2026-12-17T03:00:00.000Z', () => 1_000)
+    follow.bind(fakePorts(omitted))
+    await follow.run(snapshot(), 'manual')
+    assert.equal('reasoningEffort' in (omitted[0] ?? {}), false)
+  })
+})
+
+function fakePorts(created: { reasoningEffort?: string }[]) {
+  let turn = 0
+  return {
+    cwdFor: () => '/tmp/project',
+    createAgent: async (input: { reasoningEffort?: string }) => {
+      created.push(input)
+      return {
+        agent: {
+          followup() {},
+          async whenIdle() {},
+          cancel() {},
+          session: {
+            deriveMessages: () => [{
+              role: 'assistant',
+              content: [{
+                type: 'text',
+                text: turn++ % 2 === 0
+                  ? '{"probes":[{"question":"Q","ruleBasis":"Loaded rule"}]}'
+                  : '{"statusLabel":"正常","findings":[],"summary":"Held.","recommendation":"Continue."}',
+              }],
+            }],
+          },
+        },
+        async dispose() {},
+      }
+    },
+    stream: async function* () {
+      yield { type: 'text-delta', text: 'answer' }
+      yield { type: 'usage', usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 } }
+    },
+    listModels: async () => [],
+  }
+}
