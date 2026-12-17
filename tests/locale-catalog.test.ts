@@ -88,8 +88,14 @@ describe('locale catalogs', () => {
     assert.equal(client.includes('data-harness-cleanup-days'), true)
     assert.equal(en.strings['cleanupEnabled'], 'Delete old check reports')
     assert.equal(zh.strings['cleanupEnabled'], '删除旧的检查报告')
-    assert.equal(en.strings['costCapTitle'], 'Extra check cost reached the limit')
-    assert.equal(zh.strings['costCapTitle'], '额外检查费用已经到上限')
+    assert.equal(en.strings['costCapTitle'], 'Extra non-cached tokens reached the limit')
+    assert.equal(zh.strings['costCapTitle'], '额外非缓存 token 已经到上限')
+    assert.equal(en.strings['kpiUncached'], 'Extra non-cached tokens')
+    assert.equal(zh.strings['kpiUncached'], '额外非缓存 Token 占比')
+    assert.equal(en.strings['kpiCache'], 'Cache hit rate')
+    assert.equal(zh.strings['kpiCache'], '实际缓存命中率')
+    assert.equal(en.strings['kpiCost'], 'Estimated extra cost')
+    assert.equal(zh.strings['kpiCost'], '估算额外推理费用')
     const enNotice = en.strings['costCapNotice'] ?? ''
     const zhNotice = zh.strings['costCapNotice'] ?? ''
     assert.equal(enNotice.includes('Automatic size checks are paused'), true)

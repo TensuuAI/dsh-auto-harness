@@ -8,7 +8,7 @@
 
 You stay in the same chat. The check leaves the transcript as it is, and the session keeps running. **Record only** leaves the next request unchanged. **Show advice** writes the advice in the report and still leaves the next request unchanged. **Remind next turn** places that report's recommendation before the next turn.
 
-A check starts in one of three ways. **Run check now** checks this session immediately, including when the extra-cost cap is already spent. After a turn, a higher compaction count writes one report, and that new count is stored only after the report is saved, so a failed check is tried again on a later turn. If the turn was not a new compaction and the cap is not spent, a conversation that reaches a size you configured writes one report for the largest new size. One session runs one check at a time. Another session's check still runs. The badge, the check history, and **Settings → Attention check** are where you read the result and change the model, the sizes, the cap, and how long the hidden conversations stay open.
+A check starts in one of three ways. **Run check now** checks this session immediately, including when the extra non-cached token cap is already spent. After a turn, a higher compaction count writes one report, and that new count is stored only after the report is saved, so a failed check is tried again on a later turn. If the turn was not a new compaction and the cap is not spent, a conversation that reaches a size you configured writes one report for the largest new size. One session runs one check at a time. Another session's check still runs. The badge, the check history, and **Settings → Attention check** are where you read the result and change the model, the sizes, the cap, and how long the hidden conversations stay open.
 
 Version 0.1.0. Apache-2.0. Node.js 22 or newer. DSH `>=0.3.0-rc.2 <0.4.0`.
 
@@ -34,11 +34,11 @@ You meet the result in three places:
 
 A finished turn can write a report for two automatic reasons. A button writes one for a third reason. One session runs one check at a time. A check already running in another session does not cancel this one. A hidden check conversation or answer conversation never starts another check.
 
-**By hand.** **Run check now**, on the composer card or on an empty history, checks this session immediately. It does not wait for a size, and a spent extra-cost cap does not stop it. It does stop when **Turn checks on** is off, when **When you check by hand** is off, when this session already has a check running, or when the session has no saved turn yet. If this Web process still has the turn, it uses that turn. Otherwise it reads the stored session log. When the check starts, that log is read once and the latest started point is frozen. Every answer in the round uses that same point, so the current turn stays in the comparison even if the conversation continues. A session with no project folder stops before any question is written.
+**By hand.** **Run check now**, on the composer card or on an empty history, checks this session immediately. It does not wait for a size, and a spent extra non-cached token cap does not stop it. It does stop when **Turn checks on** is off, when **When you check by hand** is off, when this session already has a check running, or when the session has no saved turn yet. If this Web process still has the turn, it uses that turn. Otherwise it reads the stored session log. When the check starts, that log is read once and the latest started point is frozen. Every answer in the round uses that same point, so the current turn stays in the comparison even if the conversation continues. A session with no project folder stops before any question is written.
 
-**After compaction.** After a completed turn, with **After the context is compacted** on, a higher compaction count than the one stored for this session writes one report. That new count is stored only after the report is saved. A check that fails leaves the old count, so a later turn tries the same compaction again. The first time the plugin sees a session, it stores the current count and does not write that report. A compaction report still runs when the extra-cost cap is already spent. That same turn does not also write a size report.
+**After compaction.** After a completed turn, with **After the context is compacted** on, a higher compaction count than the one stored for this session writes one report. That new count is stored only after the report is saved. A check that fails leaves the old count, so a later turn tries the same compaction again. The first time the plugin sees a session, it stores the current count and does not write that report. A compaction report still runs when the extra non-cached token cap is already spent. That same turn does not also write a size report.
 
-**At a size.** If that turn was not a new compaction, and the extra-cost cap is not spent, the plugin looks at the size box. The conversation length is the bytes already sent, divided by 4. The first time that length reaches a configured size this session has not already reported, one report is written for the largest such size. A later, larger size can write another report. A size that was already reported is not reported again, and reaching a larger size also covers the smaller ones.
+**At a size.** If that turn was not a new compaction, and the extra non-cached token cap is not spent, the plugin looks at the size box. The conversation length is the bytes already sent, divided by 4. The first time that length reaches a configured size this session has not already reported, one report is written for the largest such size. A later, larger size can write another report. A size that was already reported is not reported again, and reaching a larger size also covers the smaller ones.
 
 `128K` is 128,000 tokens and `1M` is 1,000,000. Letter case does not matter. A percent is that share of the active model's context limit. If the limit cannot be read, the percent uses 1,000,000 tokens, so 80% is 800,000. A fixed size and a percent that land on the same token count are one size. A new install starts from `128K, 192K, 256K, 512K, 768K, 80%`.
 
@@ -76,11 +76,11 @@ Before any report, the composer badge says **No check yet**. While a hand check 
 
 *The latest report, collapsed to a badge on the composer.*
 
-Select the badge to open the card. The card has the status and the report number, the extra-cost notice when this session has reached the cap, a short summary, up to two finding titles, why the check ran, the question count, how much of the comparison answer was reused from earlier text, and the estimated extra cost. **Run check now** starts a hand check. **View all check records** opens the history. Escape, or a click outside the card, closes it.
+Select the badge to open the card. The card has the status and the report number, the token-cap notice when this session has reached the cap, a short summary, up to two finding titles, why the check ran, the question count, the extra non-cached token share, the cache hit rate, and the estimated extra cost. **Run check now** starts a hand check. **View all check records** opens the history. Escape, or a click outside the card, closes it.
 
 ![The expanded composer card for report 020.](docs/images/dock-card.png)
 
-*The same badge opened. This profile had already reached the extra-cost cap, so the card says automatic size checks are paused. A hand check and a compaction report still run.*
+*The same badge opened. This profile had already reached the extra non-cached token cap, so the card says automatic size checks are paused. A hand check and a compaction report still run.*
 
 The history lists every report for this session, newest first. A row shows the report number and why it ran. Open a row for the questions, the answers, the findings, and, when retention kept the agents, the buttons that open those conversations. The history sits in a tab beside Chat and Trajectory. Settings can move that same panel to the right sidebar.
 
@@ -92,9 +92,9 @@ Open **Settings**, then **Attention check**. The page is the profile-wide setup.
 
 *Model, size box, compaction, and the hand-check switch. The sizes in the box are whatever this profile last saved. A new install starts from `128K, 192K, 256K, 512K, 768K, 80%`.*
 
-![Retention, report cleanup, and the extra-cost cap.](docs/images/settings-lower.png)
+![Retention, report cleanup, and the extra non-cached token cap.](docs/images/settings-lower.png)
 
-*Where the history sits, how long the hidden conversations and the saved reports last, and the extra-cost cap.*
+*Where the history sits, how long the hidden conversations and the saved reports last, and the extra non-cached token cap.*
 
 | Setting | Starting value | What a check uses it for |
 |---|---|---|
@@ -112,7 +112,7 @@ Open **Settings**, then **Attention check**. The page is the profile-wide setup.
 | Where the check results appear | Top session tab | Top session tab, or the right sidebar. |
 | How long the check conversations are kept | Close after use | See [Hidden conversations](#hidden-conversations). |
 | Delete old check reports | On, 7 days | See [How long reports are kept](#how-long-reports-are-kept). |
-| Limit on extra use by automatic checks | 0.05 | See [Extra-cost cap](#extra-cost-cap). |
+| Extra non-cached token share | 0.05 | See [Extra non-cached token limit](#extra-cost-cap). |
 
 The settings page also shows the prompt that will be sent for the questions and the prompt that will be sent for the report. Both say that the writing follows the current interface language, and that the status stays one of the three fixed labels.
 
@@ -128,7 +128,7 @@ The body has, for each question:
 - the answer from the conversation at that point
 - the project instruction it was checked against
 
-Then the findings (a title and a detail for each), the conclusion, and what to do. It also records the session model, the question count, the share of the comparison answer reused from earlier text, the extra tokens, and an estimated extra cost. The dollar figure is a list-price estimate, not a bill. A missing usage count is shown as **Not measured yet**.
+Then the findings (a title and a detail for each), the conclusion, and what to do. It also records the session model, the question count, the extra non-cached token share, the cache hit rate, and an estimated extra cost. The dollar figure is a list-price estimate, not a bill. When the model catalog has no price, and the model is not DeepSeek Flash, the estimate says the price is unknown instead of using the Flash list. A missing usage count is shown as **Not measured yet**.
 
 Reports are stored in the profile at `dsh-auto-harness/reports.json`, next to `status.json`. The files are written so only the owner can read them. If that file cannot be read, it is left in place and the session says the saved reports could not be read. The plugin does not replace it with an empty history. **Export this round** downloads one report. **Export the check records** is on the settings page.
 
@@ -150,13 +150,16 @@ The hint reads: internal conversations kept in debug mode; the check conversatio
 
 **Open check conversation** and **Open answer conversation** prepare that hidden session, then show it in the main conversation. If that fails, the history says **Could not open this conversation** and adds a short reason. The browser console records the same failure under `[dsh-auto-harness]`.
 
-## Extra-cost cap
+<a id="extra-cost-cap"></a>
+## Extra non-cached token limit
 
-Automatic size checks spend extra tokens on the check conversation and the answer conversations. The cap compares the extra tokens already spent on this session with the length of the current conversation. That spent total stays after a report leaves the last 32, and after old reports are deleted. The length is the bytes already sent, divided by 4 and rounded, and at least 1. When that ratio reaches the cap, later size checks are skipped.
+Automatic size checks spend extra tokens on the check conversation and the answer conversations. The cap compares extra non-cached tokens already spent on this session with the length of the current conversation. Cache reads are not part of that total. It is not a dollar budget. The spent total stays after a report leaves the last 32, and after old reports are deleted. The length is the bytes already sent, divided by 4 and rounded, and at least 1. When that ratio reaches the cap, later size checks are skipped.
 
 The starting cap is `0.05`, five percent. `0` does not limit automatic checks. The field accepts `0` through `1`.
 
 A compaction report still runs after the cap is spent. **Run check now** still runs. The composer card and the history say so: automatic size checks are paused, and compaction checks and hand checks still run. Raise the limit in settings when you want size checks again.
+
+The report and the status API also show three separate figures. The extra non-cached token share is the cap ratio. The cache hit rate is the share of the comparison answer read from cache. The estimated extra cost is a list price, including cache reads, and it says whether that price came from the model, from the published Flash list, or is unknown. A custom model is not priced as Flash.
 
 ## How long reports are kept
 
@@ -198,7 +201,7 @@ node --import tsx --test tests/**/*.test.ts
 
 你还留在同一个聊天里。检查不改对话记录，会话也继续跑。**只记录**不改下一轮请求。**给出建议**把建议写进报告，下一轮请求仍然不变。**下一轮提醒**会在下一轮之前放上这份报告里的建议。
 
-检查有三种开头。**手动检测**立刻检查这个会话，额外费用已经到顶也照样做。一轮结束之后，压缩次数变高就写一份报告；新的次数要等报告保存成功才记下，所以失败的那次会在后面的一轮再试。这一轮不是新的压缩，而且费用还没到顶时，对话到达你设过的某个大小，就按其中最大的新大小写一份报告。一个会话同一时间只跑一次检查。另一个会话的检查仍会跑。徽章、检查历史，以及**设置 → 注意力检测**，用来看结果，也用来改模型、长度、上限，和内部对话留多久。
+检查有三种开头。**手动检测**立刻检查这个会话，额外非缓存 token 已经到顶也照样做。一轮结束之后，压缩次数变高就写一份报告；新的次数要等报告保存成功才记下，所以失败的那次会在后面的一轮再试。这一轮不是新的压缩，而且这个占比还没到顶时，对话到达你设过的某个大小，就按其中最大的新大小写一份报告。一个会话同一时间只跑一次检查。另一个会话的检查仍会跑。徽章、检查历史，以及**设置 → 注意力检测**，用来看结果，也用来改模型、长度、上限，和内部对话留多久。
 
 版本 0.1.0。Apache-2.0。需要 Node.js 22 或更新版本，以及 DSH `>=0.3.0-rc.2 <0.4.0`。
 
@@ -226,11 +229,11 @@ node --import tsx --test tests/**/*.test.ts
 
 一轮已经完成的对话，可以因为两个自动原因写报告。按钮是第三个原因。一个会话同一时间只跑一次检查。另一个会话正在检查，不会取消这一次。隐藏的检查对话和回答对话不会再引出下一次检查。
 
-**手动。** 输入栏卡片上的**手动检测**，或空白历史里的同一个按钮，立刻检查这个会话。它不等到某个长度，额外费用已经到顶也不会拦住它。检查被关掉、**手动检测时**关掉、这个会话已经有一次检查在跑，或者这个会话还没有保存过一轮对话时，它会停。这个 Web 进程还留着这一轮时，就用这一轮。否则就读已经存下的会话日志。检查一开始就把日志读一次，并冻结最近一个已经开始的位置。这一轮的每个回答都用这同一个位置，所以对话继续往下写时，当前这一轮仍然留在对照里。没有项目文件夹的会话，在写出问题之前就会停。
+**手动。** 输入栏卡片上的**手动检测**，或空白历史里的同一个按钮，立刻检查这个会话。它不等到某个长度，额外非缓存 token 已经到顶也不会拦住它。检查被关掉、**手动检测时**关掉、这个会话已经有一次检查在跑，或者这个会话还没有保存过一轮对话时，它会停。这个 Web 进程还留着这一轮时，就用这一轮。否则就读已经存下的会话日志。检查一开始就把日志读一次，并冻结最近一个已经开始的位置。这一轮的每个回答都用这同一个位置，所以对话继续往下写时，当前这一轮仍然留在对照里。没有项目文件夹的会话，在写出问题之前就会停。
 
-**上下文压缩之后。** **上下文压缩之后**开着时，压缩次数比这个会话记下的次数更高，就写一份报告。新的次数要等这份报告保存之后才记下。检查失败时，旧次数还在，后面的一轮会再试同一次压缩。插件第一次见到一个会话时，只记下当前次数，不写这份报告。额外费用已经到顶时，压缩报告仍然会写。同一轮不再另写一份按长度触发的报告。
+**上下文压缩之后。** **上下文压缩之后**开着时，压缩次数比这个会话记下的次数更高，就写一份报告。新的次数要等这份报告保存之后才记下。检查失败时，旧次数还在，后面的一轮会再试同一次压缩。插件第一次见到一个会话时，只记下当前次数，不写这份报告。额外非缓存 token 已经到顶时，压缩报告仍然会写。同一轮不再另写一份按长度触发的报告。
 
-**到达某个长度。** 这一轮不是新的压缩，而且额外费用还没到顶时，插件看长度框。对话长度是已经发送的字节数除以 4。这个长度第一次到达本会话还没报告过的某个大小时，按其中最大的那个大小写一份报告。以后到达更大的大小，可以再写一份。已经报告过的大小不会再报，到达更大的大小时，较小的那些也算覆盖过了。
+**到达某个长度。** 这一轮不是新的压缩，而且额外非缓存 token 还没到顶时，插件看长度框。对话长度是已经发送的字节数除以 4。这个长度第一次到达本会话还没报告过的某个大小时，按其中最大的那个大小写一份报告。以后到达更大的大小，可以再写一份。已经报告过的大小不会再报，到达更大的大小时，较小的那些也算覆盖过了。
 
 `128K` 是 128,000 个 token，`1M` 是 1,000,000。大小写都可以。百分比是当前模型上下文上限的这个比例。读不到上限时，百分比按 1,000,000 个 token 算，所以 80% 是 800,000。固定大小和百分比算出同一个 token 数时，只算一个大小。新安装的起始值是 `128K, 192K, 256K, 512K, 768K, 80%`。
 
@@ -270,11 +273,11 @@ flowchart TD
 
 *最近一份报告收成输入栏上的一枚徽章。*
 
-点徽章打开卡片。卡片上有状态和报告编号；这个会话的额外费用已经到顶时，还有那条提示；然后是短摘要、最多两条发现标题、这次为什么检查、问题数量、对照回答里有多少是复用的已有文本，以及估算的额外费用。**手动检测**开始一次手动检查。**查看全部检查记录**打开历史。按 Escape，或点卡片外面，卡片会关上。
+点徽章打开卡片。卡片上有状态和报告编号；这个会话的额外非缓存 token 已经到顶时，还有那条提示；然后是短摘要、最多两条发现标题、这次为什么检查、问题数量、额外非缓存 token 占比、实际缓存命中率，以及估算的额外推理费用。**手动检测**开始一次手动检查。**查看全部检查记录**打开历史。按 Escape，或点卡片外面，卡片会关上。
 
 ![报告展开后的卡片。](docs/images/zh/dock-card.png)
 
-*同一枚徽章点开之后。这个配置档的额外费用已经到顶，所以卡片写明按长度触发的自动检查先停着。手动检测和压缩报告仍然会跑。*
+*同一枚徽章点开之后。这个配置档的额外非缓存 token 已经到顶，所以卡片写明按长度触发的自动检查先停着。手动检测和压缩报告仍然会跑。*
 
 历史列出这个会话的每一份报告，新的在前。一行是报告编号和触发原因。点开一行可以看到问题、回答、发现；保留方式留下了代理时，还有打开那些对话的按钮。历史默认在「聊天」和「轨迹」旁边的标签里。设置里可以把同一块面板改到右侧边栏。
 
@@ -287,9 +290,9 @@ flowchart TD
 
 *模型、长度框、压缩后检查，以及手动检测开关。框里的数字是这个配置档上次保存的值。新安装的起始值是 `128K, 192K, 256K, 512K, 768K, 80%`。*
 
-![对话保留、报告清理和额外费用上限。](docs/images/zh/settings-lower.png)
+![对话保留、报告清理和额外非缓存 token 上限。](docs/images/zh/settings-lower.png)
 
-*历史放在哪里、内部对话和已保存的报告留多久，以及额外费用上限。*
+*历史放在哪里、内部对话和已保存的报告留多久，以及额外非缓存 token 上限。*
 
 | 设置 | 起始值 | 检查时怎么用 |
 |---|---|---|
@@ -307,7 +310,7 @@ flowchart TD
 | 检查结果显示在哪里 | 顶部会话标签 | 顶部会话标签，或右侧边栏。 |
 | 检查对话保留多久 | 用完即关 | 见[内部对话](#hidden-zh)。 |
 | 删除旧的检查报告 | 开，7 天 | 见[报告保留多久](#keep-zh)。 |
-| 自动检查的额外用量上限 | 0.05 | 见[额外费用上限](#cap-zh)。 |
+| 自动检查的额外非缓存 token 占比 | 0.05 | 见[额外非缓存 token 上限](#cap-zh)。 |
 
 设置页还会显示写问题用的提示，以及写报告用的提示。两处都写明：文字跟随当前界面语言，状态仍然是那三个固定标签之一。
 
@@ -324,7 +327,7 @@ flowchart TD
 - 当时对话给出的回答
 - 对照的项目说明
 
-然后是发现（每条有标题和说明）、结论，以及下一步。报告还记下会话模型、问题数量、对照回答里复用已有文本的比例、额外 token，以及估算的额外费用。美元数字是按标价估算的，不是账单。没有用量数字时，显示**还没测到**。
+然后是发现（每条有标题和说明）、结论，以及下一步。报告还记下会话模型、问题数量、额外非缓存 token 占比、实际缓存命中率，以及估算的额外推理费用。美元数字是按标价估算的，不是账单。模型信息里没有价格，而且这个模型不是 DeepSeek Flash 时，估算会标明价格未知，而不是套用 Flash 标价。没有用量数字时，显示**还没测到**。
 
 报告存在配置档的 `dsh-auto-harness/reports.json`，旁边是 `status.json`。文件写成只有所有者可以读。这个文件读不出来时，它会留在原地，会话里会说已保存的报告读不出来。插件不会用一份空记录把它换掉。**导出这一轮**下载一份报告。**导出检查记录**在设置页。
 
@@ -348,13 +351,15 @@ flowchart TD
 **打开检查对话**和**打开回答对话**会先准备那个内部会话，再把它显示到主对话里。打不开时，历史里写**打不开这个对话**，并带一句短原因。浏览器控制台会在 `[dsh-auto-harness]` 下面记下同一次失败。
 
 <a id="cap-zh"></a>
-## 额外费用上限
+## 额外非缓存 token 上限
 
-按长度触发的自动检查，会在检查对话和回答对话上多花 token。上限拿这个会话已经多花的 token，去除以当前对话的长度。报告超出最近 32 份，或者旧报告被删掉之后，这笔已花的用量仍然算在里面。长度是已经发送的字节数除以 4，再四舍五入，并且至少为 1。比例达到上限后，后面的长度检查会跳过。
+按长度触发的自动检查，会在检查对话和回答对话上多花 token。上限拿这个会话已经花掉的额外非缓存 token，去除以当前对话的长度。缓存读取不计入这笔用量。它不是美元预算。报告超出最近 32 份，或者旧报告被删掉之后，这笔已花的用量仍然算在里面。长度是已经发送的字节数除以 4，再四舍五入，并且至少为 1。比例达到上限后，后面的长度检查会跳过。
 
 起始上限是 `0.05`，也就是百分之五。`0` 表示不限制自动检查。这个字段可以填 `0` 到 `1`。
 
 上限用完之后，压缩报告仍然会跑。**手动检测**也仍然会跑。输入栏的卡片和历史会写明：按长度触发的自动检查先停着，压缩检查和手动检查仍会跑。还想按长度检查时，到设置里把上限调高。
+
+报告和状态接口另外分开展示三项。额外非缓存 token 占比就是这个上限用的比例。实际缓存命中率是对照回答里从缓存读到的比例。估算额外推理费用按标价计算，并且包含缓存读取；它会标明价格来自模型信息、已公布的 Flash 标价，还是未知。自定义模型不会被当成 Flash 来计价。
 
 <a id="keep-zh"></a>
 ## 报告保留多久

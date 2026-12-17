@@ -25,15 +25,38 @@ export interface DetectionFinding {
   detail: string
 }
 
+/** Where an estimated dollar figure came from. `unknown` means no price was applied. */
+export type PricingSource = 'model-info' | 'published-fallback' | 'mixed' | 'unknown'
+
 export interface DetectionMetrics {
   /** Cache-read share of the branch calls. Null when those calls reported no usage. */
   branchCacheHitRate: number | null
   inputTokens: number
   cacheReadTokens: number
   outputTokens: number
+  /**
+   * Non-cached input, cache writes, and output. Cache reads are not included.
+   * The extra-usage cap compares the sum of this field with the conversation length.
+   */
   extraTokens: number
-  /** List-price estimate. Not an invoice. */
-  estimatedCostUsd: number
+  /**
+   * This check's `extraTokens` divided by `prefixBytes / 4`.
+   * Null when the conversation length was not passed in. This is not a dollar share.
+   */
+  extraUncachedTokenRatio?: number | null
+  /** List-price estimate of this check, including cache reads. Null when the price is unknown. */
+  estimatedCostUsd: number | null
+  /**
+   * Estimated dollar cost of this check divided by the input price of the current conversation length.
+   * Null when the price or the length is unknown.
+   */
+  estimatedCostRatio?: number | null
+  /** `unknown` when model info had no price and the route is not the published Flash list. */
+  pricingSource?: PricingSource
+  /** `provider/model` the estimate was priced against, when one route was used. */
+  pricingRoute?: string
+  /** Input USD per token used for `estimatedCostRatio`. Absent when the price is unknown. */
+  pricingInputUsdPerToken?: number
   latencyMs: number
 }
 

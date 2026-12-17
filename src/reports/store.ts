@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { DetectionExperiment, DetectionQa, DetectionReport } from './types.ts'
+import type { DetectionExperiment, DetectionQa, DetectionReport, PricingSource } from './types.ts'
 import { redactText } from './redact.ts'
 
 const STORE_VERSION = 1
@@ -350,18 +350,41 @@ function metricsFrom(value: unknown): DetectionReport['metrics'] | undefined {
   const row = value as Partial<DetectionReport['metrics']>
   if (typeof row.inputTokens !== 'number' || typeof row.outputTokens !== 'number') return undefined
   if (typeof row.cacheReadTokens !== 'number' || typeof row.extraTokens !== 'number') return undefined
-  if (typeof row.estimatedCostUsd !== 'number' || typeof row.latencyMs !== 'number') return undefined
+  if (row.estimatedCostUsd !== undefined && row.estimatedCostUsd !== null && typeof row.estimatedCostUsd !== 'number') return undefined
+  if (typeof row.latencyMs !== 'number') return undefined
   const rate = row.branchCacheHitRate
   if (rate !== null && typeof rate !== 'number') return undefined
-  return {
+  const metrics: DetectionReport['metrics'] = {
     branchCacheHitRate: rate ?? null,
     inputTokens: row.inputTokens,
     cacheReadTokens: row.cacheReadTokens,
     outputTokens: row.outputTokens,
     extraTokens: row.extraTokens,
-    estimatedCostUsd: row.estimatedCostUsd,
+    estimatedCostUsd: typeof row.estimatedCostUsd === 'number' ? row.estimatedCostUsd : null,
     latencyMs: row.latencyMs,
   }
+  const uncached = optionalMetric(row.extraUncachedTokenRatio)
+  if (uncached !== undefined) metrics.extraUncachedTokenRatio = uncached
+  const costRatio = optionalMetric(row.estimatedCostRatio)
+  if (costRatio !== undefined) metrics.estimatedCostRatio = costRatio
+  const source = pricingSourceFrom(row.pricingSource)
+  if (source !== undefined) metrics.pricingSource = source
+  if (typeof row.pricingRoute === 'string' && row.pricingRoute.length > 0) metrics.pricingRoute = redactText(row.pricingRoute, 160)
+  if (typeof row.pricingInputUsdPerToken === 'number' && Number.isFinite(row.pricingInputUsdPerToken) && row.pricingInputUsdPerToken >= 0) {
+    metrics.pricingInputUsdPerToken = row.pricingInputUsdPerToken
+  }
+  return metrics
+}
+
+function optionalMetric(value: unknown): number | null | undefined {
+  if (value === null) return null
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  return undefined
+}
+
+function pricingSourceFrom(value: unknown): PricingSource | undefined {
+  if (value === 'model-info' || value === 'published-fallback' || value === 'mixed' || value === 'unknown') return value
+  return undefined
 }
 
 function spentFrom(body: { spent?: unknown }, reports: readonly DetectionReport[]): SpendRow[] {

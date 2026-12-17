@@ -3,7 +3,7 @@ import type { ProbeRequest } from '../contracts/probe.ts'
 import type { ProbeResult } from '../contracts/runner.ts'
 import type { ProbeRunner } from '../probeRunner/runner.ts'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfig } from '../config.ts'
-import { sessionCostStatuses } from '../reports/cost.ts'
+import { priceFromModelInfo, sessionCostStatuses } from '../reports/cost.ts'
 import { DetectionError } from '../reports/run.ts'
 import { detectionFrom } from '../reports/settings.ts'
 import { snapshotFromStoredContext, storedContextTokens, type StoredEvent, type StoredModel } from '../reports/storedContext.ts'
@@ -471,6 +471,14 @@ function mountDetection(
         },
         loadStored: (sessionId) => loadStoredSession(services.sessions?.get?.(sessionId), services.agents?.get?.(sessionId), sessionId),
         contextWindow: (provider, model) => readContextWindow(llm, provider, model),
+        modelPrice: async (provider, model) => {
+          if (typeof llm.resolveModelInfo !== 'function') return priceFromModelInfo(undefined, { provider, model })
+          try {
+            return priceFromModelInfo(await llm.resolveModelInfo(provider, model), { provider, model })
+          } catch {
+            return priceFromModelInfo(undefined, { provider, model })
+          }
+        },
         ...createFromData === undefined ? {} : {
           readParentEvents: (parentSessionId) => parentEvents(services, parentSessionId),
           forkSession: (request) => openProbeFork({

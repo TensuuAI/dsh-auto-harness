@@ -7,7 +7,7 @@ import type { ProbeForkRequest, ProbeSession } from '../session/probe.ts'
 import { OwnedSessionLedger, isHarnessSessionId } from '../session/owned.ts'
 import { SessionRegistry } from '../session/registry.ts'
 import type { TurnUsage } from '../usage/turnUsage.ts'
-import { metricsFrom, overCostCap } from './cost.ts'
+import { metricsFrom, overCostCap, priceFromModelInfo, type ModelPrice } from './cost.ts'
 import { crossedSizeNode } from './nodes.ts'
 import { branchRequest, DetectionError, readModelText, runDetection } from './run.ts'
 import { splitRoute } from './settings.ts'
@@ -53,6 +53,11 @@ export interface LivePorts {
    * Undefined means the limit could not be read.
    */
   contextWindow?(provider: string, model: string): Promise<number | undefined>
+  /**
+   * List price for one route from `llm.resolveModelInfo`.
+   * Missing means the caller has no model catalog; Flash still uses its published list, and other models stay unknown.
+   */
+  modelPrice?(provider: string, model: string): Promise<ModelPrice>
   stream(request: object): AsyncIterable<{ type?: unknown, text?: unknown, usage?: unknown }>
   listModels(): Promise<string[]>
 }
@@ -215,6 +220,16 @@ export class LiveDetection {
     if (token !== undefined) await this.run(snapshot, token)
   }
 
+  /** List price for a route. A missing catalog still labels Flash, and leaves every other model unknown. */
+  private async lookupPrice(provider: string, model: string): Promise<ModelPrice> {
+    if (this.ports?.modelPrice === undefined) return priceFromModelInfo(undefined, { provider, model })
+    try {
+      return await this.ports.modelPrice(provider, model)
+    } catch {
+      return priceFromModelInfo(undefined, { provider, model })
+    }
+  }
+
   /** The active model's context limit. A failure leaves the 1M fallback in charge. */
   private async contextLimit(provider: string, model: string): Promise<number | undefined> {
     if (this.ports?.contextWindow === undefined) return undefined
@@ -267,10 +282,18 @@ export class LiveDetection {
       report.checkpointSeq = checkpointSeq
       report.snapshotTimingNote = SNAPSHOT_TIMING_NOTE
     }
+    const branchPrice = await this.lookupPrice(snapshot.model.provider, snapshot.model.model)
+    const inspectorRoute = splitRoute(settings.inspectorModel, { provider: snapshot.model.provider, model: snapshot.model.model })
+    const inspectorPrice = inspectorRoute.provider === snapshot.model.provider && inspectorRoute.model === snapshot.model.model
+      ? branchPrice
+      : await this.lookupPrice(inspectorRoute.provider, inspectorRoute.model)
     report.metrics = metricsFrom({
       branch: attempt.branchUsage,
       inspector: attempt.inspectorId.length === 0 ? [] : this.usageBySession.get(attempt.inspectorId) ?? [],
       latencyMs: this.clock() - started,
+      prefixBytes: snapshot.prefixBytes,
+      branchPrice,
+      inspectorPrice,
     })
     const released = retention !== 'debug'
     report.retention = retention
