@@ -37,6 +37,20 @@ describe('context detection reports', () => {
     assert.equal(probe.includes('AGENTS.md'), false)
     assert.equal(report.includes('hardRuleEvidence'), false)
     assert.equal(probe.includes('{"probes"'), true)
+    assert.equal(probe.includes('Write each question and each ruleBasis in English.'), true)
+    assert.equal(report.includes('Write each finding title, each finding detail, the summary, and the recommendation in English.'), true)
+    assert.equal(report.includes('正常, 建议关注, 存在偏离'), true)
+    const zhProbe = probePrompt({ template: 'standard', difficulty: 'mixed', count: 3, instructions: 'Prefer the loaded instruction about commits.', locale: 'zh' })
+    const zhReport = reportPrompt({
+      custom: '',
+      locale: 'zh',
+      pairs: [{ question: '下一步做什么？', branchAnswer: '继续。', ruleBasis: '已加载的说明。' }],
+    })
+    assert.equal(zhProbe.includes('Simplified Chinese'), true)
+    assert.equal(zhProbe.includes('{"probes"'), true)
+    assert.equal(zhReport.includes('Simplified Chinese'), true)
+    assert.equal(zhReport.includes('正常, 建议关注, 存在偏离'), true)
+    assert.equal(zhReport.includes('"statusLabel"'), true)
     assert.equal(
       reportPromptPreview('Prefer the loaded instruction.'),
       reportPrompt({ custom: 'Prefer the loaded instruction.', pairs: [] }).replace(
@@ -53,6 +67,7 @@ describe('context detection reports', () => {
       count: number
       instructions: string
       report: string
+      locale?: string
     }) => { probe: string, report: string }
     const shown = usedPrompts({
       template: 'standard',
@@ -63,6 +78,16 @@ describe('context detection reports', () => {
     })
     assert.equal(shown.probe, probe)
     assert.equal(shown.report, reportPromptPreview(''))
+    const shownZh = usedPrompts({
+      template: 'standard',
+      difficulty: 'mixed',
+      count: 3,
+      instructions: 'Prefer the loaded instruction about commits.',
+      report: '',
+      locale: 'zh',
+    })
+    assert.equal(shownZh.probe, zhProbe)
+    assert.equal(shownZh.report, reportPromptPreview('', 'zh'))
     assert.equal(client.includes('data-harness-prompt-preview'), true)
     assert.equal(client.includes('data-conversation-composer-overlay'), true)
     assert.equal(client.includes('var(--dsh-chat-content-width, 880px)'), true)
@@ -118,6 +143,8 @@ describe('context detection reports', () => {
     assert.equal(report.metrics.latencyMs, 250)
     assert.equal('hardRuleEvidence' in report, false)
     assert.equal(asked.some((prompt) => RULE_IDS.some((id) => prompt.includes(id))), false)
+    assert.equal(asked[0]?.includes('in English.'), true)
+    assert.equal(asked[1]?.includes('正常, 建议关注, 存在偏离'), true)
     const request = branchRequest(snapshot(), 'How should a commit be made?', 32)
     assert.equal(request.system, 'You are a coding agent.')
     assert.equal(request.reasoningEffort, 'high')

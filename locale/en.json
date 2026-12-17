@@ -149,7 +149,7 @@
     "sectionReportHint": "The report is written from the answers to the check questions. You can change the instructions used to write it. Leave this empty to use the built-in instructions.",
     "promptProbeTitle": "Prompt used to write the check questions",
     "promptReportTitle": "Prompt used to write the report",
-    "promptPreviewHint": "This is the text a check sends to the model. The questions themselves are still written from the project instructions already loaded in this session.",
+    "promptPreviewHint": "This is the text a check sends to the model. Questions and the report are written in the current interface language. The status stays one of the three fixed labels. The questions themselves still come from the project instructions already loaded in this session.",
     "reportPrompt": "Instructions for writing the report",
     "sectionMode": "05 What to do when a problem shows up",
     "sectionCost": "06 What automatic checks may cost",

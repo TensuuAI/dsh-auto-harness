@@ -79,6 +79,7 @@ export class LiveDetection {
     private readonly now: () => string,
     private readonly clock: () => number,
     private readonly ledger: OwnedSessionLedger = new OwnedSessionLedger(undefined),
+    private readonly language: () => string = () => 'en',
   ) {}
 
   bind(ports: LivePorts): void {
@@ -251,6 +252,7 @@ export class LiveDetection {
       startedMs: started,
       clock: this.clock,
       keepInspector: retention === 'debug',
+      language: this.language(),
       openInspector: () => this.openInspector(ports, snapshot.sessionId, cwd, route.provider, route.model, settings.inspectorReasoningEffort),
       answerBranch: (question) => this.answerBranch(
         ports,

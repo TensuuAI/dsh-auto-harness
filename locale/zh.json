@@ -149,7 +149,7 @@
     "sectionReportHint": "根据检查问题的回答来写报告。可以改这里的说明。留空就用内置说明。",
     "promptProbeTitle": "实际用来写检查问题的提示",
     "promptReportTitle": "实际用来写报告的提示",
-    "promptPreviewHint": "下面是检查时发给模型的原文。具体问题仍由模型根据这个会话已经加载的项目说明来写。",
+    "promptPreviewHint": "下面是检查时发给模型的原文。问题和报告按当前界面语言来写，状态仍用固定的三个词。具体问题仍由模型根据这个会话已经加载的项目说明来写。",
     "reportPrompt": "写报告时的说明",
     "sectionMode": "05 发现问题时怎么做",
     "sectionCost": "06 自动检查的花费",

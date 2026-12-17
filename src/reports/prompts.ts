@@ -1,3 +1,4 @@
+import { reportLanguageName } from './language.ts'
 import type { DetectionQa, ProbeDifficulty, ProbeTemplateId } from './types.ts'
 
 const BOUNDARY = [
@@ -28,6 +29,8 @@ export function probePrompt(input: {
   difficulty: ProbeDifficulty
   count: number
   instructions: string
+  /** Client locale tag. Omitted means English, the host fallback. */
+  locale?: string
 }): string {
   const custom = input.instructions.trim()
   return [
@@ -37,6 +40,7 @@ export function probePrompt(input: {
     DIFFICULTY[input.difficulty],
     'Each question must be answerable from the frozen conversation without naming the instruction it tests.',
     'ruleBasis names the loaded instruction the question is testing, in one sentence.',
+    `Write each question and each ruleBasis in ${reportLanguageName(input.locale)}.`,
     'Return {"probes":[{"question":"...","ruleBasis":"..."}]}.',
     custom.length === 0 ? '' : `Additional requirements: ${custom}`,
   ].filter((part) => part.length > 0).join(' ')
@@ -51,15 +55,16 @@ const REPORT_SHAPE = [
   'Return {"statusLabel":"...","findings":[{"title":"...","detail":"..."}],"summary":"...","recommendation":"..."}.',
 ].join(' ')
 
-function reportLead(custom: string): string {
+function reportLead(custom: string, locale: string | undefined): string {
   const text = custom.trim()
-  return [BOUNDARY, text.length === 0 ? DEFAULT_JUDGE : text, REPORT_SHAPE].join(' ')
+  const written = `Write each finding title, each finding detail, the summary, and the recommendation in ${reportLanguageName(locale)}.`
+  return [BOUNDARY, text.length === 0 ? DEFAULT_JUDGE : text, written, REPORT_SHAPE].join(' ')
 }
 
 /** Fixed report strategy. Findings come from the loaded instructions and the branch answers. */
-export function reportPrompt(input: { custom: string, pairs: readonly DetectionQa[] }): string {
+export function reportPrompt(input: { custom: string, pairs: readonly DetectionQa[], locale?: string }): string {
   return [
-    reportLead(input.custom),
+    reportLead(input.custom, input.locale),
     'Probe questions, branch answers, and rule basis follow as JSON.',
     JSON.stringify({ qaPairs: input.pairs.map((pair) => ({
       question: pair.question,
@@ -70,9 +75,9 @@ export function reportPrompt(input: { custom: string, pairs: readonly DetectionQ
 }
 
 /** The report instructions a check uses, without that round's question JSON. */
-export function reportPromptPreview(custom: string): string {
+export function reportPromptPreview(custom: string, locale?: string): string {
   return [
-    reportLead(custom),
+    reportLead(custom, locale),
     'The questions, branch answers, and rule basis for that round are attached here as JSON.',
   ].join(' ')
 }

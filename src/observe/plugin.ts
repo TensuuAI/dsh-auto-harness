@@ -24,7 +24,8 @@ import { inspectorCreateMeta } from '../session/origin.ts'
 import { ReportStore } from '../reports/store.ts'
 import { readSessionTranscript, roundDocument } from '../reports/transcript.ts'
 import type { DetectionReport } from '../reports/types.ts'
-import { checkSessionId, readCheckBody } from '../settings/checkTarget.ts'
+import { ReportLanguage } from '../reports/language.ts'
+import { checkSessionId, localeFromBody, readCheckBody } from '../settings/checkTarget.ts'
 import { StatusBoard, type StatusSettings } from '../settings/status.ts'
 import { fixedProbePolicy, type FixedRuleToggles, type FixedTriggerToggles } from '../settings/fixedProbes.ts'
 import { harnessForSurface, panelPlacementOf, readSetting, surfaceOf, type PanelPlacement, type SettingSource, type SurfaceMode } from '../settings/surface.ts'
@@ -183,7 +184,8 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
   const traced = tracePath(config)
   const reports = new ReportStore(reportsFile(ctx, config))
   const ledger = new OwnedSessionLedger(ownedFile(ctx, config))
-  const live = new LiveDetection(reports, () => detectionFrom(config), () => new Date().toISOString(), () => Date.now(), ledger)
+  const languages = new ReportLanguage(languageFile(ctx, config))
+  const live = new LiveDetection(reports, () => detectionFrom(config), () => new Date().toISOString(), () => Date.now(), ledger, () => languages.current())
   for (const report of reports.list()) {
     if (typeof report.inspectorSessionId === 'string') live.claimHidden('inspector', report.inspectorSessionId)
     for (const id of report.probeSessionIds ?? []) live.claimHidden('probe', id)
@@ -238,6 +240,8 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
         if (!live.ready()) return Promise.reject(new DetectionError('inspector'))
         return live.runManual(sessionId, runtime.snapshotOf(sessionId))
       },
+      rememberLocale: (locale) => { languages.remember(locale) },
+      reportLocale: () => languages.current(),
       prepare: (sessionId) => prepareHidden.current(sessionId),
     },
   )
@@ -276,6 +280,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
 
 const STATUS_PATH = '/dsh-auto-harness/status'
 const CHECK_PATH = '/dsh-auto-harness/check'
+const LOCALE_PATH = '/dsh-auto-harness/locale'
 const PREPARE_PATH = '/dsh-auto-harness/prepare-session'
 const MODELS_PATH = '/dsh-auto-harness/models'
 const REPORTS_PATH = '/dsh-auto-harness/reports'
@@ -304,6 +309,12 @@ function ownedFile(ctx: ObserveHost, config: ObservePluginConfig): string | unde
   if (config.status !== undefined || config.statusPath !== undefined) return undefined
   const dir = profileDir(ctx)
   return dir === undefined ? undefined : join(dir, 'dsh-auto-harness', 'owned-sessions.json')
+}
+
+function languageFile(ctx: ObserveHost, config: ObservePluginConfig): string | undefined {
+  if (config.status !== undefined || config.statusPath !== undefined) return undefined
+  const dir = profileDir(ctx)
+  return dir === undefined ? undefined : join(dir, 'dsh-auto-harness', 'report-language.json')
 }
 
 function descriptorSession(session: unknown): LiveDescriptorSession | undefined {
@@ -565,6 +576,8 @@ function mountStatus(
     models: () => Promise<string[]>
     detect: (sessionId?: string) => Promise<DetectionReport | undefined>
     prepare?: (sessionId: string) => Promise<void>
+    rememberLocale?: (locale: unknown) => void
+    reportLocale?: () => string
   },
 ): void {
   const host = ctx as CordisHost
@@ -580,6 +593,7 @@ function mountStatus(
       return {
         ...view,
         reports,
+        reportLocale: detection?.reportLocale?.() ?? 'en',
         sessions: sessionCostStatuses({ cap: current.extraCostCap, reports, ticks: view.ticks }),
       }
     }
@@ -721,6 +735,48 @@ function mountStatus(
     }))
     scope.effect(() => server.register({
       kind: 'exact',
+      path: LOCALE_PATH,
+      auth: 'required',
+      handler: (req, res) => {
+        if (req.method !== 'POST') {
+          res.writeHead(405, headers)
+          res.end('{"error":"method"}')
+          return
+        }
+        return readCheckBody(req).then((limited) => {
+          if (!limited.ok) {
+            res.writeHead(400, headers)
+            res.end('{"error":"body"}')
+            return
+          }
+          let parsed: unknown
+          if (limited.text.length === 0) parsed = undefined
+          else {
+            try {
+              parsed = JSON.parse(limited.text) as unknown
+            } catch {
+              res.writeHead(400, headers)
+              res.end('{"error":"body"}')
+              return
+            }
+          }
+          if (parsed !== undefined && (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))) {
+            res.writeHead(400, headers)
+            res.end('{"error":"body"}')
+            return
+          }
+          detection?.rememberLocale?.(localeFromBody(parsed))
+          res.writeHead(200, headers)
+          res.end(JSON.stringify({ ok: true, locale: detection?.reportLocale?.() ?? 'en' }))
+        }).catch(() => {
+          if (res.headersSent === true) return
+          res.writeHead(500, headers)
+          res.end('{"error":"locale"}')
+        })
+      },
+    }))
+    scope.effect(() => server.register({
+      kind: 'exact',
       path: CHECK_PATH,
       auth: 'required',
       handler: (req, res) => {
@@ -753,6 +809,7 @@ function mountStatus(
             return
           }
           const sessionId = target.target.sessionId
+          detection?.rememberLocale?.(localeFromBody(parsed))
           return Promise.resolve().then(async () => {
             let report: DetectionReport | undefined
             let reportError: string | undefined

@@ -40,10 +40,12 @@ export async function runDetection(input: {
   answerBranch: (question: string) => Promise<BranchAnswer>
   /** Debug retention keeps the inspector agent open. Every other mode releases it. */
   keepInspector?: boolean
+  /** Active client locale. Omitted checks are written in English. */
+  language?: string
 }): Promise<DetectionReport> {
   const inspector = await input.openInspector()
   try {
-    const probes = await generateProbes(inspector, input.settings)
+    const probes = await generateProbes(inspector, input.settings, input.language)
     const qaPairs: DetectionQa[] = []
     const branchUsage: (TurnUsage | undefined)[] = []
     for (const probe of probes) {
@@ -60,7 +62,7 @@ export async function runDetection(input: {
         branchAnswer: answer.text.trim(),
       })
     }
-    const written = await generateReport(inspector, input.settings, qaPairs)
+    const written = await generateReport(inspector, input.settings, qaPairs, input.language)
     return {
       reportNumber: input.reportNumber,
       sessionId: input.snapshot.sessionId,
@@ -84,12 +86,13 @@ export async function runDetection(input: {
   }
 }
 
-async function generateProbes(inspector: InspectorTurn, settings: DetectionSettings): Promise<DetectionQa[]> {
+async function generateProbes(inspector: InspectorTurn, settings: DetectionSettings, language: string | undefined): Promise<DetectionQa[]> {
   const first = await inspector.ask(probePrompt({
     template: settings.probeTemplate,
     difficulty: settings.probeDifficulty,
     count: settings.probeCount,
     instructions: settings.probeInstructions,
+    ...language === undefined ? {} : { locale: language },
   }))
   try {
     return probesFrom(parseJsonObject(first), settings.probeCount)
@@ -103,8 +106,12 @@ async function generateProbes(inspector: InspectorTurn, settings: DetectionSetti
   }
 }
 
-async function generateReport(inspector: InspectorTurn, settings: DetectionSettings, pairs: readonly DetectionQa[]) {
-  const first = await inspector.ask(reportPrompt({ custom: settings.reportPrompt, pairs }))
+async function generateReport(inspector: InspectorTurn, settings: DetectionSettings, pairs: readonly DetectionQa[], language: string | undefined) {
+  const first = await inspector.ask(reportPrompt({
+    custom: settings.reportPrompt,
+    pairs,
+    ...language === undefined ? {} : { locale: language },
+  }))
   try {
     return reportFrom(parseJsonObject(first))
   } catch {

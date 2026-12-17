@@ -14,6 +14,13 @@ export interface CheckTarget {
  * An empty body checks the last snapshot, which is what the settings page sends.
  * A present session id must be a short token. Anything else is rejected.
  */
+/** The locale field on a check or language-sync body. Absent means leave the remembered language. */
+export function localeFromBody(body: unknown): unknown {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, 'locale')) return undefined
+  return (body as { locale?: unknown }).locale
+}
+
 export function checkSessionId(body: unknown): { ok: true, target: CheckTarget } | { ok: false } {
   if (body === undefined) return { ok: true, target: {} }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return { ok: false }
