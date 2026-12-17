@@ -921,8 +921,12 @@ window.__ModuleLoader__.load({
             const node = rootRef.current
             if (!node) return
             const rect = node.getBoundingClientRect()
-            const width = Math.min(360, window.innerWidth - 24)
-            const left = Math.max(12, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 12))
+            const dock = node.closest('[data-composer-dock]')
+            const bounds = dock ? dock.getBoundingClientRect() : { left: 12, right: window.innerWidth - 12 }
+            const width = Math.min(360, window.innerWidth - 24, Math.max(240, bounds.right - bounds.left))
+            const minLeft = Math.max(12, bounds.left)
+            const maxLeft = Math.max(minLeft, Math.min(window.innerWidth - width - 12, bounds.right - width))
+            const left = Math.max(minLeft, Math.min(rect.right - width, maxLeft))
             setPlace({ left, bottom: Math.max(12, window.innerHeight - rect.top + 8), width })
           }, [])
           React.useEffect(() => {
