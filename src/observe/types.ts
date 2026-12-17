@@ -51,6 +51,8 @@ export interface StreamChunkLike {
   argumentsDelta?: string
   block?: ContentBlockLike
   reason?: { kind: string }
+  /** Provider token counts. Only numeric fields are kept. */
+  usage?: { [key: string]: unknown }
 }
 
 export interface SessionEventLike {

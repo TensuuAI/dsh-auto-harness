@@ -1,5 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { aggregateUsage, readTurnUsage, type TurnUsage } from '../usage/turnUsage.ts'
 
 const HISTORY_LIMIT = 32
 const STATUS_VERSION = 1
@@ -33,6 +34,8 @@ export interface StatusTick {
   reactivate: boolean
   /** Prefix bytes of the checked snapshot. Older notes omit it. */
   prefixBytes?: number
+  /** Provider counts from that turn's usage chunk. A replay without a stream omits it. */
+  usage?: TurnUsage
   /**
    * Rule matrix copied from the note for this check. The stored tick stays
    * without it; the settings response adds it so a session view can filter.
@@ -63,12 +66,20 @@ export interface StatusSummary {
   reactivate: number
   probes: number
   hardRuleFails: number
-  /** Sum of recorded prefix bytes. This is the live cost counter. */
+  /** Sum of recorded prefix bytes. */
   prefixBytes: number
-  /** Provider cache is not on this surface. The field stays null rather than inventing a hit rate. */
-  cacheHitRate: null
-  /** Fork/parent token ratio is not on this surface. The field stays null. */
-  extraCostRatio: null
+  /** Sum of provider input tokens. Null until a usage chunk is recorded. */
+  inputTokens: number | null
+  /** Sum of provider output tokens. Null until a usage chunk is recorded. */
+  outputTokens: number | null
+  /** Sum of provider cache-read tokens. Null until a usage chunk is recorded. */
+  cacheReadTokens: number | null
+  /** Sum of provider cache-write tokens. Null until a usage chunk is recorded. */
+  cacheWriteTokens: number | null
+  /** Cache-read share of the prompt. Null when no usage chunk has been recorded. */
+  cacheHitRate: number | null
+  /** Uncached share of the prompt. Null when no usage chunk has been recorded. Not a fork/parent ratio. */
+  extraCostRatio: number | null
 }
 
 export interface HarnessStatus {
@@ -213,6 +224,7 @@ function tickFrom(value: unknown): StatusTick | undefined {
     injected: row.injected === true,
     reactivate: row.reactivate === true,
     ...prefixBytesOf(row.prefixBytes),
+    ...usageOf(row.usage),
   }
 }
 
@@ -224,6 +236,11 @@ function tickView(note: StatusNote): StatusTick {
 function prefixBytesOf(value: unknown): { prefixBytes: number } | Record<string, never> {
   if (typeof value !== 'number' || !Number.isFinite(value)) return {}
   return { prefixBytes: Math.max(0, Math.floor(value)) }
+}
+
+function usageOf(value: unknown): { usage: TurnUsage } | Record<string, never> {
+  const usage = readTurnUsage({ type: 'usage', usage: value })
+  return usage === undefined ? {} : { usage }
 }
 
 export function summaryOf(notes: readonly StatusNote[]): StatusSummary {
@@ -248,6 +265,7 @@ export function summaryOf(notes: readonly StatusNote[]): StatusSummary {
       hardRuleFails += probe.verdicts.filter((verdict) => verdict.pass === false).length
     }
   }
+  const usage = aggregateUsage(notes.map((note) => note.tick.usage))
   return {
     checks: notes.length,
     fired,
@@ -258,8 +276,12 @@ export function summaryOf(notes: readonly StatusNote[]): StatusSummary {
     probes,
     hardRuleFails,
     prefixBytes,
-    cacheHitRate: null,
-    extraCostRatio: null,
+    inputTokens: usage?.inputTokens ?? null,
+    outputTokens: usage?.outputTokens ?? null,
+    cacheReadTokens: usage?.cacheReadTokens ?? null,
+    cacheWriteTokens: usage?.cacheWriteTokens ?? null,
+    cacheHitRate: usage?.cacheHitRate ?? null,
+    extraCostRatio: usage?.extraCostRatio ?? null,
   }
 }
 

@@ -7,6 +7,7 @@ import { resolveHarnessConfig } from '../src/config.ts'
 import { apply } from '../src/observe/plugin.ts'
 import type { GenerateOptionsLike, LlmStreamListener, ObserveHost, SessionEventListener, StreamChunkLike } from '../src/observe/types.ts'
 import { Config } from '../src/settings/schema.ts'
+import { checkSessionId } from '../src/settings/checkTarget.ts'
 import { StatusBoard, publicReason } from '../src/settings/status.ts'
 import { harnessForSurface, readSetting, surfaceOf } from '../src/settings/surface.ts'
 
@@ -303,5 +304,85 @@ describe('settings surface', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  it('keeps provider cache counters from a usage chunk and drops extra fields', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'harness-status-usage-'))
+    const path = join(dir, 'status.json')
+    try {
+      const plugin = host()
+      apply(plugin, {
+        runId: 'status-usage',
+        now: () => '2026-12-16T09:00:00.000Z',
+        clock: () => 9_000,
+        statusPath: path,
+        mode: 'observe',
+        contextTokenInterval: 1_000_000,
+      })
+      await drain(plugin, [
+        {
+          type: 'usage',
+          usage: {
+            inputTokens: 100,
+            outputTokens: 20,
+            cacheReadTokens: 400,
+            cacheWriteTokens: 0,
+            totalTokens: 520,
+            secret: 'sk-abcdefghijklmnopqrstuvwxyz',
+          },
+        },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ])
+      const view = new StatusBoard({ path }).snapshot({ enabled: true, mode: 'observe', contextTokenInterval: 1_000_000 })
+      assert.equal(view.summary.prefixBytes > 0, true)
+      assert.equal(view.summary.inputTokens, 100)
+      assert.equal(view.summary.outputTokens, 20)
+      assert.equal(view.summary.cacheReadTokens, 400)
+      assert.equal(view.summary.cacheWriteTokens, 0)
+      assert.equal(view.summary.cacheHitRate, 400 / 500)
+      assert.equal(view.summary.extraCostRatio, 100 / 500)
+      assert.equal(view.ticks[0]?.usage?.cacheReadTokens, 400)
+      const stored = readFileSync(path, 'utf8')
+      assert.equal(stored.includes('Fix the parser'), false)
+      assert.equal(stored.includes('sk-abcdefghijklmnopqrstuvwxyz'), false)
+      assert.equal(stored.includes('"cacheReadTokens":400'), true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('treats an omitted cache field as a measured zero', async () => {
+    const plugin = host()
+    const status = new StatusBoard()
+    apply(plugin, {
+      runId: 'status-usage-zero',
+      now: () => '2026-12-16T09:00:00.000Z',
+      clock: () => 9_000,
+      status,
+      mode: 'observe',
+      contextTokenInterval: 1_000_000,
+    })
+    await drain(plugin, [
+      { type: 'usage', usage: { inputTokens: 10, outputTokens: 2 } },
+      { type: 'finish', reason: { kind: 'stop' } },
+    ])
+    const view = status.snapshot({ enabled: true, mode: 'observe', contextTokenInterval: 1_000_000 })
+    assert.equal(view.summary.cacheReadTokens, 0)
+    assert.equal(view.summary.cacheHitRate, 0)
+    assert.equal(view.summary.extraCostRatio, 1)
+  })
+
+  it('accepts a session id on a check body and rejects a bad one', () => {
+    assert.deepEqual(checkSessionId(undefined), { ok: true, target: {} })
+    assert.deepEqual(checkSessionId({}), { ok: true, target: {} })
+    assert.deepEqual(checkSessionId({ sessionId: 'session-a' }), { ok: true, target: { sessionId: 'session-a' } })
+    assert.deepEqual(checkSessionId({ sessionId: 'session-4a0ff9cc-58e6-4a29-b44a-d3ad1a895268' }), {
+      ok: true,
+      target: { sessionId: 'session-4a0ff9cc-58e6-4a29-b44a-d3ad1a895268' },
+    })
+    assert.deepEqual(checkSessionId({ sessionId: '' }), { ok: false })
+    assert.deepEqual(checkSessionId({ sessionId: 'has space' }), { ok: false })
+    assert.deepEqual(checkSessionId({ sessionId: 4 }), { ok: false })
+    assert.deepEqual(checkSessionId('session-a'), { ok: false })
   })
 })

@@ -165,4 +165,41 @@ describe('semantic probe and next-turn reminder', () => {
     assert.equal(behavioral?.verdicts[0]?.pass, true)
     assert.equal(behavioral?.verdicts[0]?.reason.includes('Fix the parser'), false)
   })
+
+  it('replays one session and arms only that session when it has no snapshot', async () => {
+    const capture = new ObserveCapture({ runId: 'manual-session', now: () => '2026-12-16T09:00:00.000Z' })
+    const status = new StatusBoard()
+    const config = harnessForSurface({ enabled: true, mode: 'observe', contextTokenInterval: 1_000_000 })
+    const runtime = new HarnessRuntime({
+      capture,
+      config,
+      cooldownMs: 60_000,
+      sample: () => 0.99,
+      clock: () => 4_000,
+      maxReminders: 3,
+      reminderWindowMs: 600_000,
+      status,
+    })
+    const saved = (sessionId: string) => capture.recordRequest({ ...request(), sessionId })
+    await runtime.tick(saved('session-a'), 0)
+    await runtime.tick(saved('session-b'), 0)
+    const ran = await runtime.replayManual('session-b')
+    assert.equal(ran, true)
+    const replayed = status.snapshot(surfaceOf(config)).ticks.at(-1)
+    assert.equal(replayed?.sessionId, 'session-b')
+    assert.equal(replayed?.kind, 'manual')
+    assert.equal(replayed?.fire, true)
+    assert.equal(replayed?.mutatedPrimary, false)
+    assert.equal(typeof replayed?.prefixBytes === 'number' && replayed.prefixBytes > 0, true)
+    assert.equal(await runtime.replayManual('session-missing'), false)
+    await runtime.tick(saved('session-a'), capture.telemetry().length)
+    const other = status.snapshot(surfaceOf(config)).ticks.at(-1)
+    assert.equal(other?.sessionId, 'session-a')
+    assert.equal(other?.kind, null)
+    await runtime.tick(saved('session-missing'), capture.telemetry().length)
+    const armed = status.snapshot(surfaceOf(config)).ticks.at(-1)
+    assert.equal(armed?.sessionId, 'session-missing')
+    assert.equal(armed?.kind, 'manual')
+    assert.equal(armed?.usage, undefined)
+  })
 })

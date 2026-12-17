@@ -3,6 +3,7 @@ import type { ProbeRequest } from '../contracts/probe.ts'
 import type { ProbeResult } from '../contracts/runner.ts'
 import type { ProbeRunner } from '../probeRunner/runner.ts'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfig } from '../config.ts'
+import { checkSessionId } from '../settings/checkTarget.ts'
 import { StatusBoard } from '../settings/status.ts'
 import { harnessForSurface, readSetting, surfaceOf, type SettingSource, type SurfaceMode } from '../settings/surface.ts'
 import { ObserveCapture, type ObserveCaptureOptions } from './capture.ts'
@@ -10,6 +11,11 @@ import { HarnessRuntime, type HarnessNotice } from './runtime.ts'
 import type { ObserveHost } from './types.ts'
 
 export const name = 'dsh-auto-harness-observe'
+
+interface StatusRequest {
+  method?: string
+  on?(event: 'data' | 'end' | 'error', listener: (chunk?: Buffer | string) => void): void
+}
 
 interface StatusResponse {
   writeHead(code: number, headers?: Record<string, string>): void
@@ -21,7 +27,7 @@ interface WebServerLike {
     kind: 'exact'
     path: string
     auth: 'required'
-    handler: (req: { method?: string }, res: StatusResponse) => void
+    handler: (req: StatusRequest, res: StatusResponse) => void
   }): () => void
 }
 
@@ -108,7 +114,13 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
   const traced = tracePath(config)
   const runtime = new HarnessRuntime(traced === undefined ? runtimeOptions : { ...runtimeOptions, tracePath: traced })
   mountReminder(ctx, () => runtime.reminderText())
-  mountStatus(ctx, status, () => surfaceOf(currentHarness(config)), () => runtime.replayManual(), () => { runtime.armManual() })
+  mountStatus(
+    ctx,
+    status,
+    () => surfaceOf(currentHarness(config)),
+    (sessionId) => runtime.replayManual(sessionId),
+    (sessionId) => { runtime.armManual(sessionId) },
+  )
   ctx.on('llm/stream', (request, next) => {
     const start = capture.telemetry().length
     const snapshot = capture.recordRequest(request)
@@ -156,12 +168,41 @@ function statusFile(ctx: ObserveHost, config: ObservePluginConfig): string | und
   return typeof dir === 'string' && dir.length > 0 ? join(dir, STATUS_FILE) : undefined
 }
 
+function readLimited(req: StatusRequest): Promise<{ ok: true, text: string } | { ok: false }> {
+  const listen = req.on
+  if (typeof listen !== 'function') return Promise.resolve({ ok: true, text: '' })
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    let overflow = false
+    let settled = false
+    const finish = (result: { ok: true, text: string } | { ok: false }): void => {
+      if (settled) return
+      settled = true
+      resolve(result)
+    }
+    listen('data', (chunk) => {
+      const buffer = typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk ?? '')
+      size += buffer.length
+      if (size > 1024) {
+        overflow = true
+        return
+      }
+      chunks.push(buffer)
+    })
+    listen('end', () => {
+      finish(overflow ? { ok: false } : { ok: true, text: Buffer.concat(chunks).toString('utf8') })
+    })
+    listen('error', () => { finish({ ok: false }) })
+  })
+}
+
 function mountStatus(
   ctx: ObserveHost,
   status: StatusBoard,
   settings: () => { enabled: boolean, mode: string, contextTokenInterval: number },
-  replay: () => Promise<boolean>,
-  arm: () => void,
+  replay: (sessionId?: string) => Promise<boolean>,
+  arm: (sessionId?: string) => void,
 ): void {
   const host = ctx as CordisHost
   if (typeof host.inject !== 'function') return
@@ -194,14 +235,43 @@ function mountStatus(
           res.end('{"error":"method"}')
           return
         }
-        return replay().then((ran) => {
-          if (!ran) arm()
-          const body = JSON.stringify({ ...status.snapshot(settings()), armed: !ran })
-          res.writeHead(200, headers)
-          res.end(body)
-        }).catch(() => {
-          res.writeHead(500, headers)
-          res.end('{"error":"check"}')
+        return readLimited(req).then((limited) => {
+          if (!limited.ok) {
+            res.writeHead(400, headers)
+            res.end('{"error":"body"}')
+            return
+          }
+          let parsed: unknown
+          if (limited.text.length === 0) parsed = undefined
+          else {
+            try {
+              parsed = JSON.parse(limited.text) as unknown
+            } catch {
+              res.writeHead(400, headers)
+              res.end('{"error":"body"}')
+              return
+            }
+          }
+          const target = checkSessionId(parsed)
+          if (!target.ok) {
+            res.writeHead(400, headers)
+            res.end('{"error":"session"}')
+            return
+          }
+          const sessionId = target.target.sessionId
+          return replay(sessionId).then((ran) => {
+            if (!ran) arm(sessionId)
+            const payload = JSON.stringify({
+              ...status.snapshot(settings()),
+              armed: !ran,
+              sessionId: sessionId ?? null,
+            })
+            res.writeHead(200, headers)
+            res.end(payload)
+          }).catch(() => {
+            res.writeHead(500, headers)
+            res.end('{"error":"check"}')
+          })
         })
       },
     }))

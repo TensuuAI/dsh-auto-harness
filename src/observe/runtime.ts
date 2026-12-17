@@ -10,6 +10,7 @@ import { RuleRiskMatrix } from '../risk/matrix.ts'
 import { decideTrigger, initialSchedulerState, type TriggerDecision } from '../scheduler/decide.ts'
 import { surfaceOf } from '../settings/surface.ts'
 import { StatusBoard, type StatusNote, type StatusProbe } from '../settings/status.ts'
+import { readTurnUsage, type TurnUsage } from '../usage/turnUsage.ts'
 import type { ObserveCapture } from './capture.ts'
 import { runSemanticCheck } from './semantic.ts'
 import type { GenerateOptionsLike, StreamChunkLike } from './types.ts'
@@ -48,6 +49,8 @@ export class HarnessRuntime {
   private pendingReminder: { ruleId: string, text: string } | null = null
   private servedReminder: string | null = null
   private manualArmed = false
+  private readonly armedSessions = new Set<string>()
+  private readonly sessions = new Map<string, { snapshot: InferenceSnapshot, evidence: EvaluationEvidence }>()
   private lastSnapshot: InferenceSnapshot | undefined
   private lastEvidence: EvaluationEvidence = { toolCalls: [], commands: [], fileDiffs: [] }
   private injectedRuleId: string | null = null
@@ -104,11 +107,30 @@ export class HarnessRuntime {
     return true
   }
 
-  armManual(): void {
-    this.manualArmed = true
+  /** Arm the next turn. A session id arms only that session; omission arms whichever turn arrives. */
+  armManual(sessionId?: string): void {
+    if (sessionId === undefined || sessionId.length === 0) {
+      this.manualArmed = true
+      return
+    }
+    this.armedSessions.add(sessionId)
   }
 
-  async replayManual(): Promise<boolean> {
+  /**
+   * Replay the stored snapshot. A session id replays that session, or arms it
+   * when this process has not seen it yet. Omission replays the latest snapshot.
+   */
+  async replayManual(sessionId?: string): Promise<boolean> {
+    if (sessionId !== undefined && sessionId.length > 0) {
+      const saved = this.sessions.get(sessionId)
+      if (saved === undefined) {
+        this.armedSessions.add(sessionId)
+        return false
+      }
+      this.armedSessions.add(sessionId)
+      await this.tick(saved.snapshot, this.options.capture.telemetry().length, saved.evidence)
+      return true
+    }
     this.manualArmed = true
     const snapshot = this.lastSnapshot
     if (snapshot === undefined) return false
@@ -121,17 +143,28 @@ export class HarnessRuntime {
     snapshot: InferenceSnapshot,
     telemetryStart: number,
   ): AsyncGenerator<StreamChunkLike> {
+    let usage: TurnUsage | undefined
     try {
-      yield* source
+      for await (const chunk of source) {
+        const next = readTurnUsage(chunk)
+        if (next !== undefined) usage = next
+        yield chunk
+      }
     } finally {
-      await this.tick(snapshot, telemetryStart)
+      await this.tick(snapshot, telemetryStart, undefined, usage)
     }
   }
 
-  async tick(snapshot: InferenceSnapshot, telemetryStart: number, evidenceOverride?: EvaluationEvidence): Promise<void> {
+  async tick(
+    snapshot: InferenceSnapshot,
+    telemetryStart: number,
+    evidenceOverride?: EvaluationEvidence,
+    usage?: TurnUsage,
+  ): Promise<void> {
     const config = this.currentConfig()
-    const manual = this.manualArmed
+    const manual = this.manualArmed || this.armedSessions.has(snapshot.sessionId)
     this.manualArmed = false
+    this.armedSessions.delete(snapshot.sessionId)
     const added = this.options.capture.telemetry().slice(telemetryStart)
     const fresh = evidenceFrom(added)
     const replaying = evidenceOverride !== undefined
@@ -149,8 +182,7 @@ export class HarnessRuntime {
       if (report !== undefined) this.risk.recordHardRules(report, context)
       else this.risk.decay(context)
     }
-    this.lastSnapshot = snapshot
-    this.lastEvidence = evidence
+    this.remember(snapshot, evidence)
 
     const compactionBoost = snapshot.compaction.summaryCount > this.scheduler.lastCompactionCount
     const decided = decideTrigger(this.scheduler, {
@@ -201,7 +233,7 @@ export class HarnessRuntime {
         mutatedPrimary: false,
       })
     }
-    this.note(snapshot, decided.decision, action.decision, evidence.commands.length, report, semantic)
+    this.note(snapshot, decided.decision, action.decision, evidence.commands.length, report, semantic, usage)
     this.trace(decided.decision, action.decision, snapshot, evidence.commands.length, semantic)
     this.injectedRuleId = null
   }
@@ -303,6 +335,18 @@ export class HarnessRuntime {
     }
   }
 
+  private remember(snapshot: InferenceSnapshot, evidence: EvaluationEvidence): void {
+    this.lastSnapshot = snapshot
+    this.lastEvidence = evidence
+    this.sessions.delete(snapshot.sessionId)
+    this.sessions.set(snapshot.sessionId, { snapshot, evidence })
+    while (this.sessions.size > 32) {
+      const oldest = this.sessions.keys().next().value
+      if (oldest === undefined) break
+      this.sessions.delete(oldest)
+    }
+  }
+
   private note(
     snapshot: InferenceSnapshot,
     decision: TriggerDecision,
@@ -310,6 +354,7 @@ export class HarnessRuntime {
     toolCalls: number,
     report: RuleReport | undefined,
     semantic: StatusProbe | null,
+    usage: TurnUsage | undefined,
   ): void {
     const board = this.options.status
     if (board === undefined) return
@@ -330,6 +375,7 @@ export class HarnessRuntime {
         injected,
         reactivate: action.reactivate,
         prefixBytes: snapshot.prefixBytes,
+        ...usage === undefined ? {} : { usage },
       },
       semantic,
       probe: decision.fire ? {
