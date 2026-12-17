@@ -1,7 +1,10 @@
 {
-  "name": "dsh-auto-harness",
+  "name": "@tensuuai/dsh-auto-harness",
   "version": "0.1.0",
-  "private": true,
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "description": "Adaptive agent runtime supervision. Session-branch probes detect instruction-following drift, the detection policy adapts, and risk draws an active intervention. Automatic brakes on the harness, so Harness can move toward autopilot. From Harness to Autopilot.",
   "license": "Apache-2.0",
   "type": "module",
@@ -29,7 +32,9 @@
     },
     "client": {
       "platform": "web",
-      "inject": ["@deepseek-ai/dsh-client-ui-settings"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   },
   "scripts": {
@@ -48,7 +53,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@deepseek-ai/cosmokit": "file:../dsh/vendor/cosmokit",
-    "@deepseek-ai/schemastery": "file:../dsh/vendor/schemastery"
+    "@deepseek-ai/cosmokit": "1.10.0",
+    "@deepseek-ai/schemastery": "3.20.0"
   }
 }

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { tmpdir, homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
@@ -19,16 +19,34 @@ const KEY_NAMES = [
 function node24(): string {
   const fromEnv = process.env.DSH_NODE
   if (fromEnv !== undefined && existsSync(fromEnv)) return fromEnv
-  const fallback = join(homedir(), 'node24', 'bin', 'node')
-  if (existsSync(fallback)) return fallback
-  throw new Error('Node 24 is required to boot DSH. Set DSH_NODE or install it at ~/node24.')
+  throw new Error('Node 24 is required to boot DSH. Set DSH_NODE to its executable path.')
 }
 
 test('real DSH runtime mounts dsh-auto-harness', { timeout: 240_000 }, async () => {
-  const addon = '/agent/dsh/native/system/packages/linux-x64/bin/glibc/system.node'
+  const dshRootEnv = process.env.DSH_ROOT
+  assert.ok(dshRootEnv, 'Set DSH_ROOT to the DSH repository directory.')
+  const dshRoot = resolve(dshRootEnv)
+  assert.ok(existsSync(dshRoot), `DSH_ROOT does not exist: ${dshRoot}`)
+
+  const node = node24()
+  const addon = join(
+    dshRoot,
+    'native',
+    'system',
+    'packages',
+    `${process.platform}-${process.arch}`,
+    'bin',
+    ...(process.platform === 'linux' ? ['glibc'] : []),
+    'system.node',
+  )
   if (!existsSync(addon)) {
-    const built = spawnSync(node24(), ['--import', '/agent/dsh/node_modules/tsx/dist/esm/index.mjs', '/agent/dsh/native/system/scripts/build.ts', '--host-addon-only'], {
-      cwd: '/agent/dsh',
+    const built = spawnSync(node, [
+      '--import',
+      join(dshRoot, 'node_modules', 'tsx', 'dist', 'esm', 'index.mjs'),
+      join(dshRoot, 'native', 'system', 'scripts', 'build.ts'),
+      '--host-addon-only',
+    ], {
+      cwd: dshRoot,
       stdio: 'inherit',
     })
     assert.equal(built.status, 0)
@@ -54,17 +72,16 @@ test('real DSH runtime mounts dsh-auto-harness', { timeout: 240_000 }, async () 
     '',
   ].join('\n'))
 
-  const node = node24()
-  const tsx = '/agent/dsh/node_modules/tsx/dist/esm/index.mjs'
+  const tsx = join(dshRoot, 'node_modules', 'tsx', 'dist', 'esm', 'index.mjs')
   const driver = fileURLToPath(new URL('./dsh-runtime/driver.ts', import.meta.url))
   const env: NodeJS.ProcessEnv = {
-    PATH: `${join(homedir(), 'node24', 'bin')}${delimiter}${process.env.PATH ?? ''}`,
+    PATH: `${dirname(node)}${delimiter}${process.env.PATH ?? ''}`,
     HOME: process.env.HOME,
     TMPDIR: process.env.TMPDIR ?? tmpdir(),
     DSH_HOME: dshHome,
     DSH_AGENTS_HOME: agentsHome,
     DSH_TELEMETRY_DISABLED: '1',
-    TSX_TSCONFIG_PATH: '/agent/dsh/tsconfig.json',
+    TSX_TSCONFIG_PATH: join(dshRoot, 'tsconfig.json'),
   }
 
   const child = spawn(node, ['--import', tsx, driver, project], {
