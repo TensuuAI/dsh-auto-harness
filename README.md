@@ -34,7 +34,7 @@ You meet the result in three places:
 
 A finished turn can write a report for two automatic reasons. A button writes one for a third reason. One session runs one check at a time. A check already running in another session does not cancel this one. A hidden check conversation or answer conversation never starts another check.
 
-**By hand.** **Run check now**, on the composer card or on an empty history, checks this session immediately. It does not wait for a size, and a spent extra-cost cap does not stop it. It does stop when **Turn checks on** is off, when **When you check by hand** is off, when this session already has a check running, or when the session has no saved turn yet. If this Web process still has the turn, it uses that turn. Otherwise it reads the stored session log. The answer fork includes the latest started point in that log, so the current turn is part of the comparison. A session with no project folder stops before any question is written.
+**By hand.** **Run check now**, on the composer card or on an empty history, checks this session immediately. It does not wait for a size, and a spent extra-cost cap does not stop it. It does stop when **Turn checks on** is off, when **When you check by hand** is off, when this session already has a check running, or when the session has no saved turn yet. If this Web process still has the turn, it uses that turn. Otherwise it reads the stored session log. When the check starts, that log is read once and the latest started point is frozen. Every answer in the round uses that same point, so the current turn stays in the comparison even if the conversation continues. A session with no project folder stops before any question is written.
 
 **After compaction.** After a completed turn, with **After the context is compacted** on, a higher compaction count than the one stored for this session writes one report. That new count is stored only after the report is saved. A check that fails leaves the old count, so a later turn tries the same compaction again. The first time the plugin sees a session, it stores the current count and does not write that report. A compaction report still runs when the extra-cost cap is already spent. That same turn does not also write a size report.
 
@@ -55,14 +55,14 @@ flowchart TD
   hand --> questions["Hidden check conversation writes the questions"]
   compact --> questions
   size --> questions
-  questions --> answers["Each question is answered from the conversation at that point"]
+  questions --> answers["Each question is answered from one shared saved point"]
   answers --> report["The check conversation writes the report"]
   report --> saved["The report is saved and shown on the badge"]
 ```
 
 1. Open a hidden check conversation. Its id starts with `harness-inspector-`. The model is the one in settings, or this session's model when that field is empty. An empty thinking depth follows the provider default and is left off the request.
 2. Ask for the configured number of questions, each with a one-sentence basis. How detailed the questions are, how hard they are, and any extra requirements come from settings. The questions and the basis are written in the current Web interface language. English is used until the client has reported a language. If the reply is not the expected JSON, the plugin asks once more. If there is still no question, the check stops and the panel says that no check questions were written.
-3. For each question, open a hidden answer conversation. Its id starts with `harness-probe-`. An automatic check includes the turn that just finished. When that turn is still open in the log, the fork runs through the last stored event. When the turn is already closed, the fork stops at that completed turn. A hand check cuts the fork at the latest started point. The answer uses this session's model. If an answer does not come back, the check stops.
+3. For each question, open a hidden answer conversation. Its id starts with `harness-probe-`. When the check starts, the plugin reads the main conversation once and freezes that point as `checkpointSeq`. Every answer conversation in the round is cut at that exact point, so a later message in the main conversation does not move the snapshot. An automatic check freezes the turn that just finished: an open turn uses the last stored event, and a closed turn stops at that completed turn. A hand check freezes the latest started point. Each probe is started from the live log, so the probes can begin a short time apart. The report records `checkpointSeq`, how many events the fork inherited, and each probe's start time and its offset from the check start. That small start-time gap is expected. The answer is only text the probe writes after its own question. An older assistant message from the inherited conversation is not used. If the probe writes no new text, the check stops and the panel says the probe did not write a new answer. The answer uses this session's model.
 4. Send those questions and answers back to the check conversation and ask for the report: one status, the findings, a summary, and a recommendation, in the interface language. One retry if that reply is not the expected JSON. If it still is not, the panel says that no check report was written.
 5. Save the report under the next number, such as `#020`, and show it on the badge. Unless retention is **Keep and allow opening**, the live agents are closed. The saved report remains either way.
 
@@ -226,7 +226,7 @@ node --import tsx --test tests/**/*.test.ts
 
 一轮已经完成的对话，可以因为两个自动原因写报告。按钮是第三个原因。一个会话同一时间只跑一次检查。另一个会话正在检查，不会取消这一次。隐藏的检查对话和回答对话不会再引出下一次检查。
 
-**手动。** 输入栏卡片上的**手动检测**，或空白历史里的同一个按钮，立刻检查这个会话。它不等到某个长度，额外费用已经到顶也不会拦住它。检查被关掉、**手动检测时**关掉、这个会话已经有一次检查在跑，或者这个会话还没有保存过一轮对话时，它会停。这个 Web 进程还留着这一轮时，就用这一轮。否则就读已经存下的会话日志。回答用的分叉包含日志里最近一个已经开始的位置，所以当前这一轮也在对照里。没有项目文件夹的会话，在写出问题之前就会停。
+**手动。** 输入栏卡片上的**手动检测**，或空白历史里的同一个按钮，立刻检查这个会话。它不等到某个长度，额外费用已经到顶也不会拦住它。检查被关掉、**手动检测时**关掉、这个会话已经有一次检查在跑，或者这个会话还没有保存过一轮对话时，它会停。这个 Web 进程还留着这一轮时，就用这一轮。否则就读已经存下的会话日志。检查一开始就把日志读一次，并冻结最近一个已经开始的位置。这一轮的每个回答都用这同一个位置，所以对话继续往下写时，当前这一轮仍然留在对照里。没有项目文件夹的会话，在写出问题之前就会停。
 
 **上下文压缩之后。** **上下文压缩之后**开着时，压缩次数比这个会话记下的次数更高，就写一份报告。新的次数要等这份报告保存之后才记下。检查失败时，旧次数还在，后面的一轮会再试同一次压缩。插件第一次见到一个会话时，只记下当前次数，不写这份报告。额外费用已经到顶时，压缩报告仍然会写。同一轮不再另写一份按长度触发的报告。
 
@@ -248,14 +248,14 @@ flowchart TD
   hand --> questions["隐藏的检查对话写出问题"]
   compact --> questions
   size --> questions
-  questions --> answers["每个问题用当时的对话来回答"]
+  questions --> answers["每个问题从同一个保存点回答"]
   answers --> report["检查对话写出报告"]
   report --> saved["保存报告，并显示在徽章上"]
 ```
 
 1. 打开一个隐藏的检查对话。编号以 `harness-inspector-` 开头。模型用设置里的那个；模型留空时，用这个会话自己的模型。思考深度留空时，跟随服务商的默认值，请求里不带这个字段。
 2. 按设置的数量要问题，每个问题带一句依据。问题写多细、难度、额外要求都来自设置。问题和依据按当前 Web 界面语言来写。客户端还没有报过语言时，用英语。回复不是要的 JSON 时，插件再问一次。仍然没有问题，检查就停，面板上会说没有写出检查问题。
-3. 每个问题打开一个隐藏的回答对话。编号以 `harness-probe-` 开头。自动检查包含刚刚结束的这一轮。这一轮在日志里还开着时，分叉走到最后一条已保存的事件。这一轮已经结束时，分叉停在那一轮结束的位置。手动检查切在最近一个已经开始的位置。回答用这个会话的模型。没有回答回来，检查就停。
+3. 每个问题打开一个隐藏的回答对话。编号以 `harness-probe-` 开头。检查一开始，插件把主对话读一次，并把那个位置冻成 `checkpointSeq`。这一轮的每个回答对话都切在这同一个位置上，主对话后来新增的消息不会挪动这个快照。自动检查冻结的是刚刚结束的这一轮：这一轮在日志里还开着时，用最后一条已保存的事件；这一轮已经结束时，停在那一轮结束的位置。手动检查冻结最近一个已经开始的位置。每个探针都是从实时日志启动的，所以它们开始的时间可能稍有前后。报告会记下 `checkpointSeq`、分叉继承了多少条事件，以及每个探针的开始时间和相对检查开始的间隔。这个启动时间差是预期内的。回答只取探针在自己这条问题之后写出的文字。继承来的旧助手消息不会拿来当回答。探针没有写出新文字时，检查就停，面板上会说这个探针没有写出新的回答。回答用这个会话的模型。
 4. 把问题和回答送回检查对话，请它写报告：一个状态、发现、结论和下一步建议，语言跟界面一致。回复不是要的 JSON 时再问一次。仍然不是，面板上会说没有写出检查报告。
 5. 报告按下一个编号保存，例如 `#020`，并显示在徽章上。保留方式不是**保留并允许打开**时，活动代理会关掉。已保存的报告两种情况下都还在。
 

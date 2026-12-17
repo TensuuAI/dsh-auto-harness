@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
-import type { DetectionReport } from './types.ts'
+import { SNAPSHOT_TIMING_NOTE, type DetectionReport } from './types.ts'
 
 const SESSION_ID = /^harness-(inspector|probe)-[A-Za-z0-9-]+$/
 const LOG_NAME = /^session(?:\.v(\d+))?\.jsonl(?:\.zstd)?$/
@@ -37,6 +37,8 @@ export function roundDocument(
   read: (sessionId: string) => SessionTranscript | undefined,
 ): {
   format: 'dsh-auto-harness-round-v1'
+  checkpointSeq?: number
+  snapshotTimingNote?: string
   report: DetectionReport
   inspector: SessionTranscript
   probes: SessionTranscript[]
@@ -46,7 +48,16 @@ export function roundDocument(
     ? read(inspectorId) ?? missing(inspectorId, 'inspector')
     : missing('', 'inspector')
   const probes = (report.probeSessionIds ?? []).map((sessionId) => read(sessionId) ?? missing(sessionId, 'probe'))
-  return { format: 'dsh-auto-harness-round-v1', report, inspector, probes }
+  return {
+    format: 'dsh-auto-harness-round-v1',
+    ...report.checkpointSeq === undefined ? {} : {
+      checkpointSeq: report.checkpointSeq,
+      snapshotTimingNote: report.snapshotTimingNote ?? SNAPSHOT_TIMING_NOTE,
+    },
+    report,
+    inspector,
+    probes,
+  }
 }
 
 export function readSessionTranscript(home: string, sessionId: string): SessionTranscript | undefined {

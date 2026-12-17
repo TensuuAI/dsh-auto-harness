@@ -13,9 +13,9 @@ export interface StoredModel {
 }
 
 /**
- * Manual checks cut at the latest started event: the last stored event once a
- * turn has started. That sequence is the exact checkpoint of the current log.
- * A caller that already knows a sequence can still pass `exact`.
+ * Manual checks freeze the latest started event: the last stored event once a
+ * turn has started. The check reads that sequence once and passes it to every
+ * probe as an exact cut. A caller that already knows a sequence can still pass `exact`.
  */
 export function manualProbeCut(): 'latest-started' {
   return 'latest-started'

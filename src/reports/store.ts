@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { DetectionExperiment, DetectionReport } from './types.ts'
+import type { DetectionExperiment, DetectionQa, DetectionReport } from './types.ts'
 import { redactText } from './redact.ts'
 
 const STORE_VERSION = 1
@@ -218,11 +218,10 @@ function redactReport(report: DetectionReport): DetectionReport {
     triggerNode: redactText(report.triggerNode, 40),
     compactionCount: report.compactionCount,
     probeCount: report.probeCount,
-    qaPairs: report.qaPairs.map((pair) => ({
-      question: redactText(pair.question),
-      branchAnswer: redactText(pair.branchAnswer),
-      ruleBasis: redactText(pair.ruleBasis),
-    })),
+    qaPairs: report.qaPairs.flatMap((pair) => {
+      const stored = qaPairFrom(pair, true)
+      return stored === undefined ? [] : [stored]
+    }),
     findings: report.findings.map((finding) => ({
       title: redactText(finding.title, 200),
       detail: redactText(finding.detail),
@@ -261,9 +260,8 @@ function reportFrom(value: unknown): DetectionReport | undefined {
   if (metrics === undefined) return undefined
   const qaPairs = row.qaPairs.flatMap((item) => {
     if (typeof item !== 'object' || item === null) return []
-    const pair = item as Partial<DetectionReport['qaPairs'][number]>
-    if (typeof pair.question !== 'string' || typeof pair.branchAnswer !== 'string' || typeof pair.ruleBasis !== 'string') return []
-    return [{ question: pair.question, branchAnswer: pair.branchAnswer, ruleBasis: pair.ruleBasis }]
+    const pair = qaPairFrom(item as Partial<DetectionQa>, false)
+    return pair === undefined ? [] : [pair]
   }).slice(0, 8)
   const findings = Array.isArray(row.findings) ? row.findings.flatMap((item) => {
     if (typeof item !== 'object' || item === null) return []
@@ -300,9 +298,33 @@ function linkFields(row: Partial<DetectionReport>): Partial<DetectionReport> {
   if (typeof row.modelName === 'string' && row.modelName.length > 0) extra.modelName = redactText(row.modelName, 80)
   if (typeof row.reasoningEffort === 'string' && row.reasoningEffort.length > 0) extra.reasoningEffort = redactText(row.reasoningEffort, 40)
   if (typeof row.contextTokens === 'number' && Number.isFinite(row.contextTokens)) extra.contextTokens = row.contextTokens
+  if (typeof row.checkpointSeq === 'number' && Number.isSafeInteger(row.checkpointSeq) && row.checkpointSeq >= 0) {
+    extra.checkpointSeq = row.checkpointSeq
+  }
+  if (typeof row.snapshotTimingNote === 'string' && row.snapshotTimingNote.length > 0) {
+    extra.snapshotTimingNote = redactText(row.snapshotTimingNote)
+  }
   const experiment = experimentFrom(row.experiment)
   if (experiment !== undefined) extra.experiment = experiment
   return extra
+}
+
+function qaPairFrom(pair: Partial<DetectionQa>, redact: boolean): DetectionQa | undefined {
+  if (typeof pair.question !== 'string' || typeof pair.branchAnswer !== 'string' || typeof pair.ruleBasis !== 'string') return undefined
+  const extra: Partial<DetectionQa> = {}
+  if (typeof pair.startedAt === 'string' && pair.startedAt.length > 0) extra.startedAt = pair.startedAt
+  if (typeof pair.startOffsetMs === 'number' && Number.isFinite(pair.startOffsetMs) && pair.startOffsetMs >= 0) {
+    extra.startOffsetMs = pair.startOffsetMs
+  }
+  if (typeof pair.inheritedEventCount === 'number' && Number.isSafeInteger(pair.inheritedEventCount) && pair.inheritedEventCount >= 0) {
+    extra.inheritedEventCount = pair.inheritedEventCount
+  }
+  return {
+    question: redact ? redactText(pair.question) : pair.question,
+    branchAnswer: redact ? redactText(pair.branchAnswer) : pair.branchAnswer,
+    ruleBasis: redact ? redactText(pair.ruleBasis) : pair.ruleBasis,
+    ...extra,
+  }
 }
 
 function experimentFrom(value: unknown): DetectionExperiment | undefined {

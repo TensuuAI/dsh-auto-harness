@@ -72,7 +72,12 @@ describe('hidden session layer', () => {
           cancel() {},
           session: {
             header: { origin: 'subagent', parentSession: 'session-parent' },
-            deriveMessages: () => [{ role: 'assistant', content: [{ type: 'text', text: 'branch answer' }] }],
+            inheritedEventCount: 2,
+            deriveMessages: () => [
+              { role: 'assistant', content: [{ type: 'text', text: 'inherited answer' }] },
+              { role: 'user', content: [{ type: 'text', text: 'What remains?\n\nReply in text only. Do not call a tool.' }] },
+              { role: 'assistant', content: [{ type: 'text', text: 'branch answer' }] },
+            ],
           },
           model: { current: () => ({ provider: 'deepseek', model: 'deepseek-flash' }) },
         },
@@ -92,6 +97,7 @@ describe('hidden session layer', () => {
     assert.equal(cut, 2)
     const answer = await probe.ask('What remains?')
     assert.equal(answer.text, 'branch answer')
+    assert.equal(answer.inheritedEventCount, 2)
     assert.equal(answer.usage?.cacheReadTokens, 2)
   })
 

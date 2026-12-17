@@ -7,7 +7,7 @@ import { probePrompt, reportPrompt, retryPrompt } from './prompts.ts'
 import type { DetectionQa, DetectionReport, DetectionSettings } from './types.ts'
 
 export class DetectionError extends Error {
-  constructor(readonly code: 'workspace' | 'probes' | 'report' | 'branch' | 'inspector' | 'context' | 'manual') {
+  constructor(readonly code: 'workspace' | 'probes' | 'report' | 'branch' | 'inspector' | 'context' | 'manual' | 'probe') {
     super(code)
     this.name = 'DetectionError'
   }
@@ -22,6 +22,9 @@ export interface BranchAnswer {
   text: string
   usage: TurnUsage | undefined
   latencyMs: number
+  startedAt?: string
+  startOffsetMs?: number
+  inheritedEventCount?: number
 }
 
 /**
@@ -52,7 +55,8 @@ export async function runDetection(input: {
       let answer: BranchAnswer
       try {
         answer = await input.answerBranch(probe.question)
-      } catch {
+      } catch (error) {
+        if (error instanceof DetectionError) throw error
         throw new DetectionError('branch')
       }
       branchUsage.push(answer.usage)
@@ -60,6 +64,9 @@ export async function runDetection(input: {
         question: probe.question,
         ruleBasis: probe.ruleBasis,
         branchAnswer: answer.text.trim(),
+        ...answer.startedAt === undefined ? {} : { startedAt: answer.startedAt },
+        ...answer.startOffsetMs === undefined ? {} : { startOffsetMs: answer.startOffsetMs },
+        ...answer.inheritedEventCount === undefined ? {} : { inheritedEventCount: answer.inheritedEventCount },
       })
     }
     const written = await generateReport(inspector, input.settings, qaPairs, input.language)

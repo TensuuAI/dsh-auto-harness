@@ -1,10 +1,23 @@
 import { DEFAULT_TOKEN_NODES } from './nodes.ts'
 
+/**
+ * Every probe in one check is cut at the same saved point. Each probe is
+ * started from the live log, so a probe can begin a short time after the
+ * check starts. That difference is expected.
+ */
+export const SNAPSHOT_TIMING_NOTE = 'Every probe in this check is cut at the same saved point in the main conversation. Each probe is started from the live log, so a probe can begin a short time after the check starts. That difference is expected.'
+
 /** One context-detection report. Probe text comes from the inspector session, not a fixed question bank. */
 export interface DetectionQa {
   question: string
   branchAnswer: string
   ruleBasis: string
+  /** When this probe's answer conversation started. */
+  startedAt?: string
+  /** Milliseconds from the check start to this probe's start. */
+  startOffsetMs?: number
+  /** Events the probe fork inherited from the frozen checkpoint. */
+  inheritedEventCount?: number
 }
 
 export interface DetectionFinding {
@@ -57,6 +70,10 @@ export interface DetectionReport {
   modelName?: string
   reasoningEffort?: string
   contextTokens?: number
+  /** Inclusive main-log sequence frozen once when this check started. */
+  checkpointSeq?: number
+  /** Why probe start times in this round can differ. */
+  snapshotTimingNote?: string
   experiment?: DetectionExperiment
 }
 

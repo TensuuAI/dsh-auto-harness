@@ -285,6 +285,7 @@ describe('context detection reports', () => {
     }), () => '2026-12-17T03:00:00.000Z', () => 1_000)
     live.bind({
       ...fakePorts(created),
+      readParentEvents: async () => parentLog(),
       forkSession: async (request) => {
         kinds.push(request.kind)
         return {
@@ -310,7 +311,7 @@ describe('context detection reports', () => {
     assert.equal(live.isInternalSession(report.inspectorSessionId), true)
     assert.equal(live.isInternalSession(report.probeSessionIds?.[0]), true)
     assert.equal(live.isInternalSession('session-parent'), false)
-    assert.equal(kinds[0], 'latest-started')
+    assert.equal(kinds[0], 'exact')
   })
 
   it('starts a manual check from the stored log instead of the next turn', async () => {
@@ -330,6 +331,7 @@ describe('context detection reports', () => {
     live.bind({
       ...fakePorts([]),
       loadStored: async () => ({ snapshot: snapshot(), contextTokens: 80 }),
+      readParentEvents: async () => parentLog(),
       forkSession: async (request) => {
         kinds.push(request.kind)
         return { sessionId: request.childSessionId, ask: async () => ({ text: 'answer' }), dispose: async () => {} }
@@ -338,7 +340,7 @@ describe('context detection reports', () => {
     const report = await live.runManual('session-parent', undefined)
     assert.equal(report.triggerNode, 'manual')
     assert.equal(report.contextTokens, 80)
-    assert.equal(kinds[0], 'latest-started')
+    assert.equal(kinds[0], 'exact')
     await assert.rejects(live.runManual(undefined, undefined), (error: unknown) => error instanceof DetectionError && error.code === 'context')
     const plugin = readFileSync(new URL('../src/observe/plugin.ts', import.meta.url), 'utf8')
     const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
@@ -382,6 +384,7 @@ describe('context detection reports', () => {
         },
         async dispose() { disposed += 1 },
       }),
+      readParentEvents: async () => parentLog(),
       forkSession: async (request) => ({
         sessionId: request.childSessionId,
         ask: async () => ({ text: 'answer' }),
@@ -395,6 +398,14 @@ describe('context detection reports', () => {
     assert.equal(report.triggerNode, '128K')
   })
 })
+
+function parentLog() {
+  return [
+    { type: 'turn/start', seq: 0 },
+    { type: 'user/message', seq: 1, surfaceOp: 'append' },
+    { type: 'turn/end', seq: 2 },
+  ]
+}
 
 function fakePorts(created: { reasoningEffort?: string }[]) {
   let turn = 0

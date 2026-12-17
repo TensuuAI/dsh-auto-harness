@@ -69,6 +69,6 @@ export function probeMeta(request: ProbeForkRequest): HiddenSessionMeta {
  */
 export interface ProbeSession {
   readonly sessionId: string
-  ask(question: string): Promise<{ text: string, usage?: TurnUsage }>
+  ask(question: string): Promise<{ text: string, usage?: TurnUsage, inheritedEventCount?: number }>
   dispose(): Promise<void>
 }

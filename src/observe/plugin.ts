@@ -472,14 +472,9 @@ function mountDetection(
         loadStored: (sessionId) => loadStoredSession(services.sessions?.get?.(sessionId), services.agents?.get?.(sessionId), sessionId),
         contextWindow: (provider, model) => readContextWindow(llm, provider, model),
         ...createFromData === undefined ? {} : {
+          readParentEvents: (parentSessionId) => parentEvents(services, parentSessionId),
           forkSession: (request) => openProbeFork({
-            readEvents: async (parentSessionId) => {
-              const session = services.sessions?.get?.(parentSessionId)
-              if (session === undefined) throw new Error('parent session is not loaded')
-              if (typeof session.readEvents === 'function') return session.readEvents()
-              if (typeof session.snapshotEvents === 'function') return session.snapshotEvents()
-              throw new Error('parent session has no event log')
-            },
+            readEvents: (parentSessionId) => parentEvents(services, parentSessionId),
             forkData: async (parentSessionId, childSessionId, at, meta) => {
               const session = services.sessions?.get?.(parentSessionId)
               const view = session?.readonlyView?.() ?? session?.data
@@ -560,6 +555,17 @@ async function loadStoredSession(
   } catch {
     return undefined
   }
+}
+
+async function parentEvents(
+  services: { sessions?: { get?: (id: string) => ForkableSession | undefined } },
+  parentSessionId: string,
+): Promise<readonly StoredEvent[]> {
+  const session = services.sessions?.get?.(parentSessionId)
+  if (session === undefined) throw new Error('parent session is not loaded')
+  const events = await readStoredEvents(session)
+  if (events === undefined) throw new Error('parent session has no event log')
+  return events
 }
 
 async function readStoredEvents(session: ForkableSession): Promise<readonly StoredEvent[] | undefined> {

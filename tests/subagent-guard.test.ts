@@ -174,6 +174,11 @@ function ports(created: string[], duringCreate: (sessionId: string) => Promise<v
         async dispose() {},
       }
     },
+    readParentEvents: async () => [
+      { type: 'turn/start', seq: 0 },
+      { type: 'user/message', seq: 1, surfaceOp: 'append' },
+      { type: 'turn/end', seq: 2 },
+    ],
     forkSession: async (request: { childSessionId: string }) => ({
       sessionId: request.childSessionId,
       ask: async () => ({ text: 'answer' }),

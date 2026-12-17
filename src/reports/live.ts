@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { InferenceSnapshot } from '../contracts/snapshot.ts'
 import { normalizeRetention } from '../session/lifecycle.ts'
+import { resolveProbeCut, type ProbeCutEvent } from '../session/cuts.ts'
+import { ProbeTurnError } from '../session/forkHost.ts'
 import type { ProbeForkRequest, ProbeSession } from '../session/probe.ts'
 import { OwnedSessionLedger, isHarnessSessionId } from '../session/owned.ts'
 import { SessionRegistry } from '../session/registry.ts'
@@ -10,9 +12,8 @@ import { crossedSizeNode } from './nodes.ts'
 import { branchRequest, DetectionError, readModelText, runDetection } from './run.ts'
 import { splitRoute } from './settings.ts'
 import { manualProbeCut } from './storedContext.ts'
-import type { ProbeCutKind } from '../session/cuts.ts'
 import type { ReportStore } from './store.ts'
-import type { DetectionReport, DetectionSettings } from './types.ts'
+import { SNAPSHOT_TIMING_NOTE, type DetectionReport, type DetectionSettings } from './types.ts'
 
 const BRANCH_TOKENS = 1024
 const INSPECTOR_TOKENS = 1536
@@ -43,6 +44,8 @@ export interface LivePorts {
   }): Promise<AgentHandleLike>
   /** Hidden probe fork. When omitted, a branch replays the frozen snapshot through `stream`. */
   forkSession?(request: ProbeForkRequest): Promise<ProbeSession>
+  /** Main-session log. Read once when a check starts so every probe shares one checkpoint. */
+  readParentEvents?(sessionId: string): Promise<readonly ProbeCutEvent[]>
   /** Stored session log for a manual check this process has not streamed. */
   loadStored?(sessionId: string): Promise<{ snapshot: InferenceSnapshot, contextTokens: number } | undefined>
   /**
@@ -237,6 +240,7 @@ export class LiveDetection {
     const attempt: CheckAttempt = { branchUsage: [], inspectorId: '', probeIds: [] }
     const started = this.clock()
     const retention = normalizeRetention(settings.retention)
+    const checkpointSeq = await this.freezeCheckpoint(ports, snapshot.sessionId, triggerNode)
     const report = await runDetection({
       snapshot,
       settings,
@@ -254,10 +258,15 @@ export class LiveDetection {
         cwd,
         question,
         retention,
-        triggerNode === 'manual' ? manualProbeCut() : 'automatic',
+        checkpointSeq,
+        started,
         attempt,
       ),
     })
+    if (checkpointSeq !== undefined) {
+      report.checkpointSeq = checkpointSeq
+      report.snapshotTimingNote = SNAPSHOT_TIMING_NOTE
+    }
     report.metrics = metricsFrom({
       branch: attempt.branchUsage,
       inspector: attempt.inspectorId.length === 0 ? [] : this.usageBySession.get(attempt.inspectorId) ?? [],
@@ -336,24 +345,50 @@ export class LiveDetection {
     }
   }
 
+  /**
+   * One inclusive sequence for every probe in this check.
+   * A hand check freezes the latest started point. Any other check freezes the
+   * automatic cut. Later events in the main log do not move it.
+   */
+  private async freezeCheckpoint(ports: LivePorts, sessionId: string, triggerNode: string): Promise<number | undefined> {
+    if (ports.forkSession === undefined) return undefined
+    if (ports.readParentEvents === undefined) throw new DetectionError('context')
+    let events: readonly ProbeCutEvent[]
+    try {
+      events = await ports.readParentEvents(sessionId)
+    } catch {
+      throw new DetectionError('context')
+    }
+    try {
+      return resolveProbeCut(events, triggerNode === 'manual' ? manualProbeCut() : 'automatic')
+    } catch {
+      throw new DetectionError('context')
+    }
+  }
+
   private async answerBranch(
     ports: LivePorts,
     snapshot: InferenceSnapshot,
     cwd: string,
     question: string,
     retention: DetectionSettings['retention'],
-    cut: ProbeCutKind,
+    checkpointSeq: number | undefined,
+    checkStarted: number,
     attempt: CheckAttempt,
   ) {
+    const startedAt = this.now()
+    const probeStarted = this.clock()
+    const startOffsetMs = Math.max(0, probeStarted - checkStarted)
     if (ports.forkSession !== undefined) {
+      if (checkpointSeq === undefined) throw new DetectionError('context')
       const childSessionId = `harness-probe-${randomUUID()}`
       this.claimHidden('probe', childSessionId)
-      const started = this.clock()
       const effort = snapshot.model.reasoningEffort
       const probe = await ports.forkSession({
         parentSessionId: snapshot.sessionId,
         childSessionId,
-        kind: cut,
+        kind: 'exact',
+        atSeq: checkpointSeq,
         ...cwd.length === 0 ? {} : { cwd },
         provider: snapshot.model.provider,
         model: snapshot.model.model,
@@ -362,10 +397,25 @@ export class LiveDetection {
         answerIndex: attempt.probeIds.length + 1,
       })
       try {
-        const read = await probe.ask(question)
+        let read: Awaited<ReturnType<ProbeSession['ask']>>
+        try {
+          read = await probe.ask(question)
+        } catch (error) {
+          if (error instanceof ProbeTurnError) throw new DetectionError('probe')
+          throw error
+        }
+        const text = read.text.trim()
+        if (text.length === 0) throw new DetectionError('probe')
         if (read.usage !== undefined) attempt.branchUsage.push(read.usage)
         attempt.probeIds.push(probe.sessionId)
-        return { text: read.text, usage: read.usage ?? undefined, latencyMs: this.clock() - started }
+        return {
+          text,
+          usage: read.usage,
+          latencyMs: this.clock() - probeStarted,
+          startedAt,
+          startOffsetMs,
+          ...read.inheritedEventCount === undefined ? {} : { inheritedEventCount: read.inheritedEventCount },
+        }
       } finally {
         if (retention !== 'debug') {
           this.probeAgents.delete(probe.sessionId)
@@ -375,10 +425,15 @@ export class LiveDetection {
     }
     const request = branchRequest(snapshot, question, BRANCH_TOKENS)
     this.internal.add(request)
-    const started = this.clock()
     const read = await readModelText(ports.stream(request))
     if (read.usage !== undefined) attempt.branchUsage.push(read.usage)
-    return { text: read.text, usage: read.usage, latencyMs: this.clock() - started }
+    return {
+      text: read.text,
+      usage: read.usage,
+      latencyMs: this.clock() - probeStarted,
+      startedAt,
+      startOffsetMs,
+    }
   }
 }
 
