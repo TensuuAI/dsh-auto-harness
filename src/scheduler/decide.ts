@@ -115,7 +115,8 @@ function guardFor(
 ): GuardReason | null {
   if (!config.enabled) return 'disabled'
   if (observation.inFlightChecks >= config.maxConcurrency) return 'concurrency'
-  if (budgetBlocked(config, observation)) return 'budget'
+  // A hand-started check is not a budget or quota decision. Automatic triggers still stop.
+  if (kind !== 'manual' && budgetBlocked(config, observation)) return 'budget'
   if (plan.throttled && (kind === 'token-interval' || kind === 'random-sampling')) return 'budget'
   const cooling = state.lastFireAtMs !== null && observation.nowMs < state.lastFireAtMs + cooldownMs
   const skipsCooldown = kind === 'manual' || kind === 'every-turn' || kind === 'tool-call'
@@ -159,8 +160,9 @@ function candidatesFor(
 
 /**
  * One structured decision. Token interval uses effective context only.
- * A manual request skips cooldown and still stops for a disabled plugin,
- * a full budget, or a full concurrency slot.
+ * A manual request skips cooldown, the extra-cost cap, and the probe budget.
+ * It still stops when the plugin is disabled, the session context is missing,
+ * or another check already holds the slot.
  */
 export function decideTrigger(
   state: SchedulerState,

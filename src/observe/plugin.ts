@@ -200,8 +200,12 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     ...traced === undefined ? {} : { tracePath: traced },
     onTurnComplete: (snapshot, manual) => {
       if (live.isInternalSession(snapshot.sessionId)) return
-      const job = manual ? live.run(snapshot, 'manual') : live.runAutomatic(snapshot)
-      void job.catch(() => undefined)
+      if (manual) {
+        if (!detectionFrom(config).enabled) return
+        void live.run(snapshot, 'manual').catch(() => undefined)
+        return
+      }
+      void live.runAutomatic(snapshot).catch(() => undefined)
     },
   })
   mountDetection(ctx, live, sessionLogs)

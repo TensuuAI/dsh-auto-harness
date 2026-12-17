@@ -111,11 +111,27 @@ describe('scheduler', () => {
       inspectorModel: { provider: 'deepseek', model: 'deepseek-v4' },
       costBudget: { maxExtraCostRatio: 0.05, maxInspectorCalls: 1 },
     })
-    const ratio = decideTrigger(initialSchedulerState(), observation({ manual: true, extraCostRatio: 0.05 }), {
+    const ratio = decideTrigger(initialSchedulerState(), observation({
+      manual: true,
+      extraCostRatio: 0.05,
+      inspectorCalls: 9,
+    }), {
       config: budget,
       cooldownMs: 0,
     })
-    assert.equal(ratio.decision.suppressed[0]?.guard, 'budget')
+    assert.equal(ratio.decision.kind, 'manual')
+    assert.equal(ratio.decision.fire, true)
+    assert.equal(ratio.decision.suppressed.some((item) => item.kind === 'manual'), false)
+    const automatic = decideTrigger(initialSchedulerState(), observation({
+      extraCostRatio: 0.05,
+      inspectorCalls: 9,
+      effectiveContextTokens: 65_536,
+    }), {
+      config: budget,
+      cooldownMs: 0,
+    })
+    assert.equal(automatic.decision.fire, false)
+    assert.equal(automatic.decision.suppressed.some((item) => item.kind === 'token-interval' && item.guard === 'budget'), true)
     const ratioOnly = resolveHarnessConfig({
       enabled: true,
       inspectorModel: { provider: 'deepseek', model: 'deepseek-v4' },

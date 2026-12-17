@@ -157,8 +157,11 @@ export class LiveDetection {
    * Start the inspector and probe branches on this call.
    * A missing in-memory snapshot is read from the stored session log.
    * This does not arm a later turn.
+   * Spent extra-cost cap and probe budget do not stop this call.
+   * A disabled plugin, or a session with no stored turn, does.
    */
   async runManual(sessionId: string | undefined, known: InferenceSnapshot | undefined): Promise<DetectionReport> {
+    if (!this.settings().enabled) throw new DetectionError('inspector')
     if (this.isInternalSession(sessionId) || this.isInternalSession(known?.sessionId)) throw new DetectionError('inspector')
     if (known !== undefined) return this.run(known, 'manual')
     if (sessionId === undefined || sessionId.length === 0 || this.ports?.loadStored === undefined) {

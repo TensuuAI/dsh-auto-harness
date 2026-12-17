@@ -381,6 +381,11 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** A hand check stops only for a missing session, a check already running, or checks turned off. Cost and budget do not count. */
+    function manualCheckBlocked(sessionId, checkState, enabled) {
+      return sessionId.length === 0 || checkState === 'checking' || enabled === false
+    }
+
     function reportErrorText(t, code) {
       if (code === 'workspace') return t('errorWorkspace')
       if (code === 'probes') return t('errorProbes')
@@ -861,8 +866,9 @@ window.__ModuleLoader__.load({
             const timer = setInterval(load, 3000)
             return () => { clearInterval(timer) }
           }, [load])
+          const checksOn = status?.settings?.enabled !== false
           const runCheck = React.useCallback(() => {
-            if (sessionId.length === 0 || checkState === 'checking') return
+            if (manualCheckBlocked(sessionId, checkState, status?.settings?.enabled !== false)) return
             setCheckState('checking')
             setFailure('')
             fetch('/dsh-auto-harness/check', {
@@ -884,10 +890,10 @@ window.__ModuleLoader__.load({
                 if (body && body.report && body.report.reportNumber) setSelected(body.report.reportNumber)
               })
               .catch(() => { setCheckState('failed') })
-          }, [sessionId, checkState])
+          }, [sessionId, checkState, status])
           const reports = sessionReports(status, sessionId)
           const report = reports.find((item) => item.reportNumber === selected) ?? reports[reports.length - 1]
-          return { status, error, checkState, failure, selected, setSelected, reports, report, load, runCheck }
+          return { status, error, checkState, failure, selected, setSelected, reports, report, load, runCheck, checksOn }
         }
 
         function useRoundOpen(rounds) {
@@ -942,7 +948,8 @@ window.__ModuleLoader__.load({
           const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
           const placement = props.placement === 'sidebar' ? 'sidebar' : 'session-tab'
           const session = useHarnessSession(sessionId)
-          const { status, error, checkState, failure, reports, load, runCheck } = session
+          const { status, error, checkState, failure, reports, load, runCheck, checksOn } = session
+          const checkBlocked = manualCheckBlocked(sessionId, checkState, checksOn)
           const rounds = newestFirst(reports)
           const roundState = useRoundOpen(rounds)
           const [exportState, setExportState] = React.useState('')
@@ -997,9 +1004,9 @@ window.__ModuleLoader__.load({
               h('button', {
                 type: 'button',
                 'data-harness-session-check': 'yes',
-                disabled: sessionId.length === 0 || checkState === 'checking',
+                disabled: checkBlocked,
                 onClick: runCheck,
-                style: buttonStyle(true, sessionId.length === 0 || checkState === 'checking'),
+                style: buttonStyle(true, checkBlocked),
               }, checkState === 'checking' ? t('checking') : t('check')),
               h('button', {
                 type: 'button',
@@ -1041,8 +1048,8 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             onClick: runCheck,
-            disabled: sessionId.length === 0 || checkState === 'checking',
-            style: buttonStyle(true, sessionId.length === 0 || checkState === 'checking'),
+            disabled: checkBlocked,
+            style: buttonStyle(true, checkBlocked),
           }, t('emptyAction'))) : historyList(rounds, roundState.openId, roundState.toggle, (item) => {
             const metrics = item.metrics ?? {}
             return h(React.Fragment, null,
@@ -1201,7 +1208,7 @@ window.__ModuleLoader__.load({
           }, [open, placeCard])
           const label = dockLabel(t, report, session.checkState)
           const raised = open || hover
-          const busy = session.checkState === 'checking' || sessionId.length === 0
+          const busy = manualCheckBlocked(sessionId, session.checkState, session.status?.settings?.enabled !== false)
           const popupBody = h('div', {
             ref: cardRef,
             role: 'dialog',
