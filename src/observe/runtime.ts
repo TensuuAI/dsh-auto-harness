@@ -120,16 +120,14 @@ export class HarnessRuntime {
   }
 
   /**
-   * Replay the stored snapshot. A session id replays that session, or arms it
-   * when this process has not seen it yet. Omission replays the latest snapshot.
+   * Replay a snapshot this process has already captured.
+   * A session that has not been seen is left alone; a manual check reads the
+   * stored log instead of waiting for the next turn.
    */
   async replayManual(sessionId?: string): Promise<boolean> {
     if (sessionId !== undefined && sessionId.length > 0) {
       const saved = this.sessions.get(sessionId)
-      if (saved === undefined) {
-        this.armedSessions.add(sessionId)
-        return false
-      }
+      if (saved === undefined) return false
       this.armedSessions.add(sessionId)
       await this.tick(saved.snapshot, this.options.capture.telemetry().length, saved.evidence)
       return true

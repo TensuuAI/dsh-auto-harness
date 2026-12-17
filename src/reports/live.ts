@@ -8,6 +8,8 @@ import { metricsFrom, overCostCap } from './cost.ts'
 import { crossedTokenNode } from './nodes.ts'
 import { branchRequest, DetectionError, readModelText, runDetection } from './run.ts'
 import { splitRoute } from './settings.ts'
+import { manualProbeCut } from './storedContext.ts'
+import type { ProbeCutKind } from '../session/cuts.ts'
 import type { ReportStore } from './store.ts'
 import type { DetectionReport, DetectionSettings } from './types.ts'
 
@@ -40,6 +42,8 @@ export interface LivePorts {
   }): Promise<AgentHandleLike>
   /** Hidden probe fork. When omitted, a branch replays the frozen snapshot through `stream`. */
   forkSession?(request: ProbeForkRequest): Promise<ProbeSession>
+  /** Stored session log for a manual check this process has not streamed. */
+  loadStored?(sessionId: string): Promise<{ snapshot: InferenceSnapshot, contextTokens: number } | undefined>
   stream(request: object): AsyncIterable<{ type?: unknown, text?: unknown, usage?: unknown }>
   listModels(): Promise<string[]>
 }
@@ -134,13 +138,28 @@ export class LiveDetection {
     }
   }
 
-  async run(snapshot: InferenceSnapshot, triggerNode: string): Promise<DetectionReport> {
+  /**
+   * Start the inspector and probe branches on this call.
+   * A missing in-memory snapshot is read from the stored session log.
+   * This does not arm a later turn.
+   */
+  async runManual(sessionId: string | undefined, known: InferenceSnapshot | undefined): Promise<DetectionReport> {
+    if (known !== undefined) return this.run(known, 'manual')
+    if (sessionId === undefined || sessionId.length === 0 || this.ports?.loadStored === undefined) {
+      throw new DetectionError('context')
+    }
+    const loaded = await this.ports.loadStored(sessionId)
+    if (loaded === undefined) throw new DetectionError('context')
+    return this.run(loaded.snapshot, 'manual', loaded.contextTokens)
+  }
+
+  async run(snapshot: InferenceSnapshot, triggerNode: string, contextTokens?: number): Promise<DetectionReport> {
     if (this.ports === undefined) throw new DetectionError('inspector')
     if (this.busy) throw new DetectionError('inspector')
     const settings = this.settings()
     this.busy = true
     try {
-      const report = await this.execute(snapshot, triggerNode, settings)
+      const report = await this.execute(snapshot, triggerNode, settings, contextTokens)
       this.store.append(report)
       this.store.markNode(snapshot.sessionId, triggerNode)
       return report
@@ -163,7 +182,12 @@ export class LiveDetection {
     if (token !== undefined) await this.run(snapshot, token)
   }
 
-  private async execute(snapshot: InferenceSnapshot, triggerNode: string, settings: DetectionSettings): Promise<DetectionReport> {
+  private async execute(
+    snapshot: InferenceSnapshot,
+    triggerNode: string,
+    settings: DetectionSettings,
+    contextTokens?: number,
+  ): Promise<DetectionReport> {
     const ports = this.ports
     if (ports === undefined) throw new DetectionError('inspector')
     const cwd = ports.cwdFor(snapshot.sessionId)
@@ -185,7 +209,14 @@ export class LiveDetection {
       clock: this.clock,
       keepInspector: retention === 'debug',
       openInspector: () => this.openInspector(ports, snapshot.sessionId, cwd, route.provider, route.model, settings.inspectorReasoningEffort),
-      answerBranch: (question) => this.answerBranch(ports, snapshot, cwd, question, retention),
+      answerBranch: (question) => this.answerBranch(
+        ports,
+        snapshot,
+        cwd,
+        question,
+        retention,
+        triggerNode === 'manual' ? manualProbeCut() : 'latest-completed',
+      ),
     })
     report.metrics = metricsFrom({
       branch: this.branchUsage,
@@ -202,7 +233,7 @@ export class LiveDetection {
     if (snapshot.model.reasoningEffort !== undefined && snapshot.model.reasoningEffort.length > 0) {
       report.reasoningEffort = snapshot.model.reasoningEffort
     }
-    report.contextTokens = Math.max(0, Math.round(snapshot.prefixBytes / 4))
+    report.contextTokens = contextTokens ?? Math.max(0, Math.round(snapshot.prefixBytes / 4))
     if (retention === 'research') {
       report.experiment = {
         retention: 'research',
@@ -257,7 +288,14 @@ export class LiveDetection {
     }
   }
 
-  private async answerBranch(ports: LivePorts, snapshot: InferenceSnapshot, cwd: string, question: string, retention: DetectionSettings['retention']) {
+  private async answerBranch(
+    ports: LivePorts,
+    snapshot: InferenceSnapshot,
+    cwd: string,
+    question: string,
+    retention: DetectionSettings['retention'],
+    cut: ProbeCutKind,
+  ) {
     if (ports.forkSession !== undefined) {
       const childSessionId = `harness-probe-${randomUUID()}`
       this.claimHidden('probe', childSessionId)
@@ -266,7 +304,7 @@ export class LiveDetection {
       const probe = await ports.forkSession({
         parentSessionId: snapshot.sessionId,
         childSessionId,
-        kind: 'latest-completed',
+        kind: cut,
         ...cwd.length === 0 ? {} : { cwd },
         provider: snapshot.model.provider,
         model: snapshot.model.model,

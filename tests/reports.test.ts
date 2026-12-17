@@ -10,7 +10,8 @@ import { LiveDetection } from '../src/reports/live.ts'
 import { crossedTokenNode, parseTokenNodes } from '../src/reports/nodes.ts'
 import { parseJsonObject, probesFrom, reportFrom } from '../src/reports/parse.ts'
 import { probePrompt, reportPrompt } from '../src/reports/prompts.ts'
-import { branchRequest, runDetection } from '../src/reports/run.ts'
+import { branchRequest, DetectionError, runDetection } from '../src/reports/run.ts'
+import { readStoredModel, snapshotFromStoredContext } from '../src/reports/storedContext.ts'
 import { ReportStore } from '../src/reports/store.ts'
 import { DEFAULT_DETECTION } from '../src/reports/types.ts'
 
@@ -199,17 +200,21 @@ describe('context detection reports', () => {
     const created: { reasoningEffort?: string }[] = []
     let streamed = 0
     let disposed = 0
+    const kinds: string[] = []
     const live = new LiveDetection(new ReportStore(), () => ({
       ...DEFAULT_DETECTION,
       inspectorReasoningEffort: 'high',
     }), () => '2026-12-17T03:00:00.000Z', () => 1_000)
     live.bind({
       ...fakePorts(created),
-      forkSession: async (request) => ({
-        sessionId: request.childSessionId,
-        ask: async () => ({ text: 'answer', usage: { inputTokens: 4, outputTokens: 2, cacheReadTokens: 1, cacheWriteTokens: 0, totalTokens: null } }),
-        dispose: async () => { disposed += 1 },
-      }),
+      forkSession: async (request) => {
+        kinds.push(request.kind)
+        return {
+          sessionId: request.childSessionId,
+          ask: async () => ({ text: 'answer', usage: { inputTokens: 4, outputTokens: 2, cacheReadTokens: 1, cacheWriteTokens: 0, totalTokens: null } }),
+          dispose: async () => { disposed += 1 },
+        }
+      },
       stream: async function* () {
         streamed += 1
         yield { type: 'text-delta', text: 'should-not-run' }
@@ -227,6 +232,45 @@ describe('context detection reports', () => {
     assert.equal(live.isInternalSession(report.inspectorSessionId), true)
     assert.equal(live.isInternalSession(report.probeSessionIds?.[0]), true)
     assert.equal(live.isInternalSession('session-parent'), false)
+    assert.equal(kinds[0], 'latest-started')
+  })
+
+  it('starts a manual check from the stored log instead of the next turn', async () => {
+    const events = [
+      { type: 'turn/start', seq: 0 },
+      { type: 'model/selection', seq: 1, data: { provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'high' } },
+      { type: 'turn/end', seq: 2 },
+    ]
+    const stored = snapshotFromStoredContext({ sessionId: 'session-a', events, capturedAt: '2026-12-17T06:00:00.000Z' })
+    assert.equal(stored.model.provider, 'deepseek-account')
+    assert.equal(stored.model.model, 'deepseek-flash')
+    assert.equal(stored.model.reasoningEffort, 'high')
+    assert.equal(stored.turn, 1)
+    assert.equal(readStoredModel(events, { provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'max' })?.reasoningEffort, 'max')
+    const kinds: string[] = []
+    const live = new LiveDetection(new ReportStore(), () => ({ ...DEFAULT_DETECTION, probeCount: 1 }), () => '2026-12-17T03:00:00.000Z', () => 1_000)
+    live.bind({
+      ...fakePorts([]),
+      loadStored: async () => ({ snapshot: snapshot(), contextTokens: 80 }),
+      forkSession: async (request) => {
+        kinds.push(request.kind)
+        return { sessionId: request.childSessionId, ask: async () => ({ text: 'answer' }), dispose: async () => {} }
+      },
+    })
+    const report = await live.runManual('session-parent', undefined)
+    assert.equal(report.triggerNode, 'manual')
+    assert.equal(report.contextTokens, 80)
+    assert.equal(kinds[0], 'latest-started')
+    await assert.rejects(live.runManual(undefined, undefined), (error: unknown) => error instanceof DetectionError && error.code === 'context')
+    const plugin = readFileSync(new URL('../src/observe/plugin.ts', import.meta.url), 'utf8')
+    const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+    assert.equal(plugin.includes('selectModel'), false)
+    assert.equal(plugin.includes('arm(sessionId)'), false)
+    assert.equal(plugin.includes('armed:'), false)
+    assert.equal(client.includes('将在这个会话的下一轮进行检测'), false)
+    assert.equal(client.includes('function historyList'), true)
+    assert.equal(client.includes('function newestFirst'), true)
+    assert.equal((client.match(/historyList\(rounds, roundState/g) ?? []).length, 2)
   })
 
   it('keeps inspector and probe agents when retention is debug', async () => {

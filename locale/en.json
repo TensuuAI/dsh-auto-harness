@@ -21,7 +21,7 @@
     "rules": "Rule risk",
     "check": "Run check now",
     "checking": "Checking",
-    "checkArmed": "The next turn of this session will be checked.",
+    "errorContext": "This session has no stored turn to check yet.",
     "checkFailed": "Check failed",
     "refresh": "Refresh",
     "interventions": "Interventions",

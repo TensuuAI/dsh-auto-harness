@@ -5,6 +5,7 @@ import type { ProbeRunner } from '../probeRunner/runner.ts'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfig } from '../config.ts'
 import { DetectionError } from '../reports/run.ts'
 import { detectionFrom } from '../reports/settings.ts'
+import { snapshotFromStoredContext, storedContextTokens, type StoredEvent, type StoredModel } from '../reports/storedContext.ts'
 import { LiveDetection } from '../reports/live.ts'
 import { openProbeFork, type ProbeForkHost } from '../session/forkHost.ts'
 import { inspectorCreateMeta } from '../session/origin.ts'
@@ -181,15 +182,12 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
       panelPlacement: panelPlacementOf(readSetting(config.panelPlacement, 'session-tab')),
       ...detectionFrom(config),
     }),
-    (sessionId) => runtime.replayManual(sessionId),
-    (sessionId) => { runtime.armManual(sessionId) },
     {
       reports: () => reports.list(),
       models: () => live.listModels(),
-      detect: async (sessionId) => {
-        const snapshot = runtime.snapshotOf(sessionId)
-        if (snapshot === undefined || !live.ready()) return undefined
-        return live.run(snapshot, 'manual')
+      detect: (sessionId) => {
+        if (!live.ready()) return Promise.reject(new DetectionError('inspector'))
+        return live.runManual(sessionId, runtime.snapshotOf(sessionId))
       },
     },
   )
@@ -247,8 +245,8 @@ function profileDir(ctx: ObserveHost): string | undefined {
 
 interface ForkableSession {
   header?: { cwd?: unknown }
-  readEvents?: () => Promise<readonly { type: string, seq: number, surfaceOp?: string }[]>
-  snapshotEvents?: () => readonly { type: string, seq: number, surfaceOp?: string }[]
+  readEvents?: () => Promise<readonly StoredEvent[]>
+  snapshotEvents?: () => readonly StoredEvent[]
   readonlyView?: () => { fork?: (childId: string, options: { at: number, meta: object }) => Promise<unknown> }
   data?: { fork?: (childId: string, options: { at: number, meta: object }) => Promise<unknown> }
 }
@@ -264,6 +262,7 @@ function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
           listModels?: (provider: string) => Promise<readonly { id?: string }[]>
         }
         agents?: {
+          get?: (sessionId: string) => { model?: { current?: () => { provider?: string, model?: string, reasoningEffort?: string } | undefined } } | undefined
           create?: (input: { sessionId: string, meta: { cwd?: string, origin: 'subagent', parentSession: string }, agentOptions: { provider: string, model: string, maxTokens: number, reasoningEffort?: string } }) => Promise<{ agent: { id?: string, followup(message: unknown): void, whenIdle(): Promise<void>, cancel(cause: { kind: 'hook', reason: string }): void, session?: { deriveMessages?: () => readonly { role?: string, content?: unknown }[] } }, dispose(): Promise<void> }>
           createFromData?: (data: unknown, options: { mode: 'create', agentOptions: { provider: string, model: string, maxTokens: number, reasoningEffort?: string }, setup: (scope: unknown, agent: { id?: string }) => Promise<void> }) => Promise<{ agent: { id?: string, followup(message: unknown): void, whenIdle(): Promise<void>, cancel(cause: { kind: 'hook', reason: string }): void, session?: { header?: { origin?: unknown, parentSession?: unknown }, deriveMessages?: () => readonly { role?: string, content?: unknown }[] }, model?: { current?: () => { provider?: string, model?: string } | undefined } }, dispose(): Promise<void> }>
           composeAgent?: (preset: unknown) => Promise<{ setup?: (scope: unknown, agent: { id?: string }) => Promise<void> }>
@@ -294,6 +293,7 @@ function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
               : { reasoningEffort: input.reasoningEffort },
           },
         }),
+        loadStored: (sessionId) => loadStoredSession(services.sessions?.get?.(sessionId), services.agents?.get?.(sessionId), sessionId),
         ...createFromData === undefined ? {} : {
           forkSession: (request) => openProbeFork({
             readEvents: async (parentSessionId) => {
@@ -363,12 +363,52 @@ function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
   }
 }
 
+async function loadStoredSession(
+  session: ForkableSession | undefined,
+  agent: { model?: { current?: () => { provider?: string, model?: string, reasoningEffort?: string } | undefined } } | undefined,
+  sessionId: string,
+): Promise<{ snapshot: ReturnType<typeof snapshotFromStoredContext>, contextTokens: number } | undefined> {
+  if (session === undefined) return undefined
+  const events = await readStoredEvents(session)
+  if (events === undefined) return undefined
+  const model = currentModel(agent)
+  try {
+    const snapshot = snapshotFromStoredContext({
+      sessionId,
+      events,
+      capturedAt: new Date().toISOString(),
+      ...model === undefined ? {} : { model },
+    })
+    return { snapshot, contextTokens: storedContextTokens(events) }
+  } catch {
+    return undefined
+  }
+}
+
+async function readStoredEvents(session: ForkableSession): Promise<readonly StoredEvent[] | undefined> {
+  try {
+    if (typeof session.readEvents === 'function') return await session.readEvents()
+    if (typeof session.snapshotEvents === 'function') return session.snapshotEvents()
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
+/** Read the model the session already has. This does not change the selection. */
+function currentModel(agent: { model?: { current?: () => { provider?: string, model?: string, reasoningEffort?: string } | undefined } } | undefined): StoredModel | undefined {
+  const current = agent?.model?.current?.()
+  if (typeof current?.provider !== 'string' || current.provider.length === 0) return undefined
+  if (typeof current.model !== 'string' || current.model.length === 0) return undefined
+  const model: StoredModel = { provider: current.provider, model: current.model }
+  if (typeof current.reasoningEffort === 'string' && current.reasoningEffort.length > 0) model.reasoningEffort = current.reasoningEffort
+  return model
+}
+
 function mountStatus(
   ctx: ObserveHost,
   status: StatusBoard,
   settings: () => StatusSettings,
-  replay: (sessionId?: string) => Promise<boolean>,
-  arm: (sessionId?: string) => void,
   detection?: {
     reports: () => DetectionReport[]
     models: () => Promise<string[]>
@@ -466,22 +506,19 @@ function mountStatus(
             return
           }
           const sessionId = target.target.sessionId
-          return replay(sessionId).then(async (ran) => {
+          return Promise.resolve().then(async () => {
             let report: DetectionReport | undefined
             let reportError: string | undefined
-            if (ran && detection !== undefined) {
+            if (detection !== undefined) {
               try {
                 report = await detection.detect(sessionId)
               } catch (error) {
                 reportError = error instanceof DetectionError ? error.code : 'inspector'
               }
-            } else if (!ran) {
-              arm(sessionId)
-            }
+            } else reportError = 'inspector'
             const payload = JSON.stringify({
               ...status.snapshot(settings()),
               reports: detection?.reports() ?? [],
-              armed: report === undefined && !ran,
               sessionId: sessionId ?? null,
               ...report === undefined ? {} : { report },
               ...reportError === undefined ? {} : { reportError },

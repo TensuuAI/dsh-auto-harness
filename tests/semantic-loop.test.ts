@@ -171,7 +171,7 @@ describe('semantic probe and next-turn reminder', () => {
     assert.equal(behavioral?.verdicts[0]?.reason.includes('Fix the parser'), false)
   })
 
-  it('replays one session and arms only that session when it has no snapshot', async () => {
+  it('replays one session and does not defer a missing session to its next turn', async () => {
     const capture = new ObserveCapture({ runId: 'manual-session', now: () => '2026-12-16T09:00:00.000Z' })
     const status = new StatusBoard()
     const config = harnessForSurface({
@@ -207,9 +207,8 @@ describe('semantic probe and next-turn reminder', () => {
     assert.equal(other?.sessionId, 'session-a')
     assert.equal(other?.kind, null)
     await runtime.tick(saved('session-missing'), capture.telemetry().length)
-    const armed = status.snapshot(surfaceOf(config)).ticks.at(-1)
-    assert.equal(armed?.sessionId, 'session-missing')
-    assert.equal(armed?.kind, 'manual')
-    assert.equal(armed?.usage, undefined)
+    const later = status.snapshot(surfaceOf(config)).ticks.at(-1)
+    assert.equal(later?.sessionId, 'session-missing')
+    assert.equal(later?.kind, null)
   })
 })

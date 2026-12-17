@@ -11,7 +11,7 @@ import { inspectorCreateOptions } from '../src/session/inspector.ts'
 import { normalizeRetention, releaseInternalAgents } from '../src/session/lifecycle.ts'
 import { SessionRegistry } from '../src/session/registry.ts'
 import { HIDDEN_SESSION_ORIGIN } from '../src/session/origin.ts'
-import { historyLabel } from '../src/ui/history.tsx'
+import { historyLabel, newestFirst } from '../src/ui/history.tsx'
 import { canOpenSessions, modelConfigLine } from '../src/ui/report.tsx'
 
 const closed = [
@@ -184,6 +184,11 @@ describe('hidden session layer', () => {
     assert.deepEqual(reloaded?.probeSessionIds, ['harness-probe-1'])
     assert.equal(reloaded?.contextTokens, 131072)
     assert.equal(reloaded?.experiment?.snapshotId, 'snap-1')
+    assert.deepEqual(newestFirst([
+      { reportNumber: '#001' },
+      { reportNumber: '#005' },
+      { reportNumber: '#003' },
+    ]).map((item) => item.reportNumber), ['#005', '#003', '#001'])
     assert.equal(historyLabel({ reportNumber: '#004', trigger: '128K' }, { compaction: '压缩后', manual: '手动检测' }), '#004 · 128K')
     assert.equal(historyLabel({ reportNumber: '#003', trigger: 'compaction' }, { compaction: '压缩后', manual: '手动检测' }), '#003 · 压缩后')
     assert.equal(modelConfigLine({ modelProvider: 'deepseek', modelName: 'deepseek-flash', reasoningEffort: 'high' }), 'deepseek/deepseek-flash · high')

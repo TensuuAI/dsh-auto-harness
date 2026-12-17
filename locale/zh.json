@@ -21,7 +21,7 @@
     "rules": "规则风险",
     "check": "手动检测",
     "checking": "正在检测",
-    "checkArmed": "将在这个会话的下一轮进行检测。",
+    "errorContext": "这个会话还没有已保存的轮次，无法立即检测。",
     "checkFailed": "检测失败",
     "refresh": "刷新",
     "interventions": "干预记录",

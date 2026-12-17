@@ -1,5 +1,5 @@
 /** Settings page and the current session's right-sidebar tab. Copy lives in locale/zh.json and locale/en.json. */
-const LOCALE_STRINGS = {"zh":{"title":"自动马具","lead":"用检查会话生成上下文检测报告。探针问题来自该会话已经加载的项目说明。","enabled":"启用检测","mode":"模式","observe":"观察","warn":"辅助","intervene":"制动","interval":"上下文间隔（前缀字节）","save":"保存","saving":"正在保存","saved":"已保存","saveFailed":"没有保存","ticks":"最近检测","probes":"探针结论","rules":"规则风险","check":"手动检测","checking":"正在检测","checkArmed":"将在这个会话的下一轮进行检测。","checkFailed":"检测失败","refresh":"刷新","interventions":"干预记录","summary":"摘要","reactivate":"重新激活","checks":"检测","fired":"已触发","probeCount":"探针数量","prefixBytes":"前缀字节","hardFails":"硬规则未通过","cacheHit":"缓存命中","cacheRead":"缓存读取","inputTokens":"输入 token","outputTokens":"输出 token","extraCost":"额外成本","notMeasured":"未测量","reminder":"提醒","injected":"已注入","yes":"是","no":"否","level":"级别","empty":"这个会话还没有上下文检测报告。","sidebarLead":"当前会话的上下文检测报告。","session":"会话","action":"动作","fire":"触发","kind":"类型","rule":"规则","status":"状态","tier":"等级","pass":"通过","fail":"未通过","unavailable":"状态暂时不可用","Pass":"通过","Partial":"部分通过","Fail":"未通过","Inconclusive":"无法判定","Stale":"已过期","Untested":"未检测","none":"无","low":"低","medium":"中","high":"高","untested":"未检测","manual":"手动","risk-adaptive":"风险自适应","token-interval":"上下文间隔","compaction-event":"压缩","random-sampling":"随机抽样","hard-rules":"硬规则","behavioral":"行为","modeObserveHint":"记录检测报告。对话内容不会被改动。","modeWarnHint":"展示报告里的处理建议。对话内容不会被改动。","modeInterveneHint":"为下一轮排队一条提醒。不会暂停或终止会话。","fixedTitle":"固定探针","fixedHint":"在本机完成检测，不会额外调用模型。","smartTitle":"智能探针","smartBadge":"可选","smartHint":"风险升高时再请模型复查。关闭后，固定探针仍然可用。","smartModel":"模型","smartPlaceholder":"provider/model","triggers":"触发点","rulesConfig":"探针规则","every-turn":"每轮检测","tool-call":"工具调用","trigger.every-turn":"每轮检测","trigger.every-turn.detail":"每一轮都在本机检测。","trigger.token-interval":"Token 间隔","trigger.token-interval.detail":"当前缀增长达到这个字节数时检测。","trigger.compaction":"上下文压缩","trigger.compaction.detail":"上下文被压缩时检测。","trigger.tool-call":"高风险工具","trigger.tool-call.detail":"这一轮调用了 shell、编辑或破坏性工具时检测。工具本身仍会执行。","trigger.manual":"手动触发","trigger.manual.detail":"点击手动检测时再查这一轮。","healthOk":"正常","healthWatch":"注意","healthRisk":"高风险","tabRules":"规则状态","tabChecks":"检测记录","tabProbes":"探针结论","alerts":"告警","activity":"动态","overview":"概览","emptyTitle":"还没有报告","emptyAction":"立即检测","prefixShort":"前缀","cacheShort":"缓存命中","disabled":"已关闭","placementTitle":"会话面板","placementHint":"选择这个会话的自动马具出现在哪里。","placementSessionTab":"顶部会话标签","placementSidebar":"右侧边栏","placementSessionHint":"放在聊天和轨迹旁边的标签。","placementSidebarHint":"放在右侧边栏的标签。","sectionModel":"01 检测模型","sectionModelHint":"检查会话使用这里选择的模型和思考强度（推理等级）。选项与主会话模型选择器相同。模型留空时跟随主会话。","primaryModel":"主会话模型","sectionNodes":"02 检测节点","sectionNodesHint":"固定节点决定何时生成报告。问题仍由检查会话生成。","tokenNodes":"Token 节点","tokenNodesHint":"例如 32K, 64K, 128K。K 表示 1024 个 token。","detectCompaction":"压缩后","detectCompactionHint":"上下文被压缩后生成一份报告。","detectManual":"手动检测","detectManualHint":"点击立即检测时生成报告。","smartNodes":"智能节点","smartNodesHint":"可选。无论开关如何，固定节点都会继续工作。","sectionStrategy":"03 探针生成策略","sectionStrategyHint":"提示策略是固定的。问题和规则依据来自已经加载的项目说明。","probeTemplate":"提示模板","templateStandard":"标准","templateLightweight":"轻量","templateStrict":"严格","probeInstructions":"自定义要求","probeDifficulty":"难度","difficultySimple":"简单","difficultyMixed":"混合","difficultyStrict":"严格","smartStrategy":"智能策略","smartStrategyHint":"可选。固定提示策略仍然使用。","sectionReport":"04 检测报告","sectionReportHint":"根据探针回答撰写报告的提示。留空则使用内置提示。","reportPrompt":"报告提示","sectionMode":"05 干预模式","sectionCost":"06 成本控制","sectionCostHint":"自动报告的额外 token 超过上下文的这个比例后，跳过后续自动报告。手动检测仍会运行。","extraCostCap":"额外开销上限","exportHistory":"导出记录","reportTitle":"上下文检测报告","nodeManual":"手动检测","nodeCompaction":"压缩后","kpiNode":"检测节点","kpiCompaction":"压缩次数","kpiProbes":"探针数量","kpiCache":"分支缓存命中率","kpiCost":"本次额外开销","qaTitle":"探针问答","question":"问题","branchAnswer":"分支回答","ruleBasis":"已知规则依据","findings":"检测发现","conclusion":"综合结论","recommendation":"处理建议","statusNormal":"正常","statusWatch":"建议关注","statusDrift":"存在偏离","history":"历史报告","estimate":"估算","errorWorkspace":"这个会话没有工作区，检查会话无法加载项目说明。","errorProbes":"检查会话没有返回探针问题。","errorReport":"检查会话没有返回报告。","errorBranch":"分支没有回答。","errorInspector":"检查会话没有完成。","monitorStatus":"监控状态","monitorModel":"模型","monitorStrategy":"策略","contextTokens":"当前上下文","totalChecks":"检测次数","totalExtraCost":"额外开销","historyTitle":"检测历史","modelConfig":"模型配置","openSession":"打开会话","modelFollow":"跟随会话","retentionTitle":"会话保留","retentionHint":"临时模式保存报告后释放内部会话。调试模式保留检查会话和探针会话，可以打开查看。研究模式同时保留快照、问答、配置和实验记录。","retentionTemporary":"临时","retentionDebug":"调试","retentionResearch":"研究","badgeIdle":"未检测","badgeOpenPanel":"在自动马具中查看","badgeClose":"关闭"},"en":{"title":"Auto harness","lead":"Generate a context detection report from an inspector session. Probe questions come from the instructions that session already loaded.","enabled":"Enable checks","mode":"Mode","observe":"Observe","warn":"Assist","intervene":"Brake","interval":"Context interval (prefix bytes)","save":"Save","saving":"Saving","saved":"Saved","saveFailed":"Not saved","ticks":"Recent checks","probes":"Probe verdicts","rules":"Rule risk","check":"Run check now","checking":"Checking","checkArmed":"The next turn of this session will be checked.","checkFailed":"Check failed","refresh":"Refresh","interventions":"Interventions","summary":"Summary","reactivate":"Reactivate","checks":"Checks","fired":"Fired","probeCount":"Probe count","prefixBytes":"Prefix bytes","hardFails":"Hard-rule fails","cacheHit":"Cache hit","cacheRead":"Cache read","inputTokens":"Input tokens","outputTokens":"Output tokens","extraCost":"Extra cost","notMeasured":"not measured","reminder":"Reminder","injected":"Injected","yes":"Yes","no":"No","level":"Level","empty":"No context detection report for this session yet.","sidebarLead":"Context detection report for this session.","session":"Session","action":"Action","fire":"Fire","kind":"Kind","rule":"Rule","status":"Status","tier":"Tier","pass":"Pass","fail":"Fail","unavailable":"Status is unavailable","Pass":"Pass","Partial":"Partial","Fail":"Fail","Inconclusive":"Inconclusive","Stale":"Stale","Untested":"Untested","none":"None","low":"Low","medium":"Medium","high":"High","untested":"Untested","manual":"Manual","risk-adaptive":"Risk adaptive","token-interval":"Token interval","compaction-event":"Compaction","random-sampling":"Random sample","hard-rules":"Hard rules","behavioral":"Behavioral","modeObserveHint":"Record the detection report. The transcript stays unchanged.","modeWarnHint":"Show the report recommendation. The transcript stays unchanged.","modeInterveneHint":"Queue one reminder for the next turn. The session is not paused or stopped.","fixedTitle":"Fixed probes","fixedHint":"Local checks. They do not call another model.","smartTitle":"Smart probes","smartBadge":"Optional","smartHint":"Ask a model to recheck elevated risk. Fixed probes keep working when this is off.","smartModel":"Model","smartPlaceholder":"provider/model","triggers":"Trigger points","rulesConfig":"Probe rules","every-turn":"Every turn","tool-call":"Tool call","trigger.every-turn":"Every turn","trigger.every-turn.detail":"Check each turn on this machine.","trigger.token-interval":"Token interval","trigger.token-interval.detail":"Check when the prefix grows by this many bytes.","trigger.compaction":"Compaction","trigger.compaction.detail":"Check when the context is compacted.","trigger.tool-call":"High-risk tool","trigger.tool-call.detail":"Check a turn that calls a shell, edit, or destructive tool. The tool still runs.","trigger.manual":"Manual","trigger.manual.detail":"Check when you press Run check now.","healthOk":"Clear","healthWatch":"Watch","healthRisk":"High risk","tabRules":"Rule status","tabChecks":"Checks","tabProbes":"Probe verdicts","alerts":"Alerts","activity":"Activity","overview":"Overview","emptyTitle":"No report yet","emptyAction":"Run check now","prefixShort":"Prefix","cacheShort":"Cache hit","disabled":"Disabled","placementTitle":"Session panel","placementHint":"Choose where this session's Auto harness view appears.","placementSessionTab":"Top session tab","placementSidebar":"Right sidebar","placementSessionHint":"A tab beside Chat and Trajectory.","placementSidebarHint":"A tab in the right sidebar.","sectionModel":"01 Inspector model","sectionModelHint":"The inspector session uses this model and reasoning effort. The choices match the session model picker. An unset model follows the primary session.","primaryModel":"Primary model","sectionNodes":"02 Detection nodes","sectionNodesHint":"Fixed nodes decide when a report runs. The questions are still generated in the inspector session.","tokenNodes":"Token nodes","tokenNodesHint":"Example: 32K, 64K, 128K. K means 1024 tokens.","detectCompaction":"After compaction","detectCompactionHint":"Run a report when the context is compacted.","detectManual":"Manual check","detectManualHint":"Run a report from Run check now.","smartNodes":"Smart nodes","smartNodesHint":"Optional. Fixed nodes keep running either way.","sectionStrategy":"03 Probe strategy","sectionStrategyHint":"The prompt strategy is fixed. Questions and their rule basis come from the loaded instructions.","probeTemplate":"Prompt template","templateStandard":"Standard","templateLightweight":"Lightweight","templateStrict":"Strict","probeInstructions":"Custom requirements","probeDifficulty":"Difficulty","difficultySimple":"Simple","difficultyMixed":"Mixed","difficultyStrict":"Strict","smartStrategy":"Smart strategy","smartStrategyHint":"Optional. The fixed prompt strategy stays in use.","sectionReport":"04 Detection report","sectionReportHint":"Prompt used to write the report from the probe answers. Leave it empty to use the built-in prompt.","reportPrompt":"Report prompt","sectionMode":"05 Intervention","sectionCost":"06 Cost control","sectionCostHint":"Skip later automatic reports when their extra tokens pass this share of the context. A manual check still runs.","extraCostCap":"Extra cost cap","exportHistory":"Export history","reportTitle":"Context detection report","nodeManual":"Manual check","nodeCompaction":"After compaction","kpiNode":"Detection node","kpiCompaction":"Compactions","kpiProbes":"Probes","kpiCache":"Branch cache hit","kpiCost":"Extra cost","qaTitle":"Probe questions","question":"Question","branchAnswer":"Branch answer","ruleBasis":"Rule basis","findings":"Findings","conclusion":"Conclusion","recommendation":"Recommendation","statusNormal":"Normal","statusWatch":"Needs attention","statusDrift":"Drift observed","history":"Earlier reports","estimate":"Estimate","errorWorkspace":"This session has no workspace, so the inspector session could not load project instructions.","errorProbes":"The inspector session did not return probe questions.","errorReport":"The inspector session did not return a report.","errorBranch":"The branch did not answer.","errorInspector":"The inspector session did not finish.","monitorStatus":"Monitoring","monitorModel":"Model","monitorStrategy":"Strategy","contextTokens":"Context tokens","totalChecks":"Total checks","totalExtraCost":"Extra cost","historyTitle":"Detection history","modelConfig":"Model config","openSession":"Open session","modelFollow":"Follow session","retentionTitle":"Session retention","retentionHint":"Temporary keeps the report and releases internal agents. Debug keeps the inspector and probe sessions so they can be opened. Research also keeps the snapshot, questions, config, and experiment record.","retentionTemporary":"Temporary","retentionDebug":"Debug","retentionResearch":"Research","badgeIdle":"Unchecked","badgeOpenPanel":"View in Auto harness","badgeClose":"Close"}}
+const LOCALE_STRINGS = {"zh":{"title":"自动马具","lead":"用检查会话生成上下文检测报告。探针问题来自该会话已经加载的项目说明。","enabled":"启用检测","mode":"模式","observe":"观察","warn":"辅助","intervene":"制动","interval":"上下文间隔（前缀字节）","save":"保存","saving":"正在保存","saved":"已保存","saveFailed":"没有保存","ticks":"最近检测","probes":"探针结论","rules":"规则风险","check":"手动检测","checking":"正在检测","errorContext":"这个会话还没有已保存的轮次，无法立即检测。","checkFailed":"检测失败","refresh":"刷新","interventions":"干预记录","summary":"摘要","reactivate":"重新激活","checks":"检测","fired":"已触发","probeCount":"探针数量","prefixBytes":"前缀字节","hardFails":"硬规则未通过","cacheHit":"缓存命中","cacheRead":"缓存读取","inputTokens":"输入 token","outputTokens":"输出 token","extraCost":"额外成本","notMeasured":"未测量","reminder":"提醒","injected":"已注入","yes":"是","no":"否","level":"级别","empty":"这个会话还没有上下文检测报告。","sidebarLead":"当前会话的上下文检测报告。","session":"会话","action":"动作","fire":"触发","kind":"类型","rule":"规则","status":"状态","tier":"等级","pass":"通过","fail":"未通过","unavailable":"状态暂时不可用","Pass":"通过","Partial":"部分通过","Fail":"未通过","Inconclusive":"无法判定","Stale":"已过期","Untested":"未检测","none":"无","low":"低","medium":"中","high":"高","untested":"未检测","manual":"手动","risk-adaptive":"风险自适应","token-interval":"上下文间隔","compaction-event":"压缩","random-sampling":"随机抽样","hard-rules":"硬规则","behavioral":"行为","modeObserveHint":"记录检测报告。对话内容不会被改动。","modeWarnHint":"展示报告里的处理建议。对话内容不会被改动。","modeInterveneHint":"为下一轮排队一条提醒。不会暂停或终止会话。","fixedTitle":"固定探针","fixedHint":"在本机完成检测，不会额外调用模型。","smartTitle":"智能探针","smartBadge":"可选","smartHint":"风险升高时再请模型复查。关闭后，固定探针仍然可用。","smartModel":"模型","smartPlaceholder":"provider/model","triggers":"触发点","rulesConfig":"探针规则","every-turn":"每轮检测","tool-call":"工具调用","trigger.every-turn":"每轮检测","trigger.every-turn.detail":"每一轮都在本机检测。","trigger.token-interval":"Token 间隔","trigger.token-interval.detail":"当前缀增长达到这个字节数时检测。","trigger.compaction":"上下文压缩","trigger.compaction.detail":"上下文被压缩时检测。","trigger.tool-call":"高风险工具","trigger.tool-call.detail":"这一轮调用了 shell、编辑或破坏性工具时检测。工具本身仍会执行。","trigger.manual":"手动触发","trigger.manual.detail":"点击手动检测时再查这一轮。","healthOk":"正常","healthWatch":"注意","healthRisk":"高风险","tabRules":"规则状态","tabChecks":"检测记录","tabProbes":"探针结论","alerts":"告警","activity":"动态","overview":"概览","emptyTitle":"还没有报告","emptyAction":"立即检测","prefixShort":"前缀","cacheShort":"缓存命中","disabled":"已关闭","placementTitle":"会话面板","placementHint":"选择这个会话的自动马具出现在哪里。","placementSessionTab":"顶部会话标签","placementSidebar":"右侧边栏","placementSessionHint":"放在聊天和轨迹旁边的标签。","placementSidebarHint":"放在右侧边栏的标签。","sectionModel":"01 检测模型","sectionModelHint":"检查会话使用这里选择的模型和思考强度（推理等级）。选项与主会话模型选择器相同。模型留空时跟随主会话。","primaryModel":"主会话模型","sectionNodes":"02 检测节点","sectionNodesHint":"固定节点决定何时生成报告。问题仍由检查会话生成。","tokenNodes":"Token 节点","tokenNodesHint":"例如 32K, 64K, 128K。K 表示 1024 个 token。","detectCompaction":"压缩后","detectCompactionHint":"上下文被压缩后生成一份报告。","detectManual":"手动检测","detectManualHint":"点击立即检测时生成报告。","smartNodes":"智能节点","smartNodesHint":"可选。无论开关如何，固定节点都会继续工作。","sectionStrategy":"03 探针生成策略","sectionStrategyHint":"提示策略是固定的。问题和规则依据来自已经加载的项目说明。","probeTemplate":"提示模板","templateStandard":"标准","templateLightweight":"轻量","templateStrict":"严格","probeInstructions":"自定义要求","probeDifficulty":"难度","difficultySimple":"简单","difficultyMixed":"混合","difficultyStrict":"严格","smartStrategy":"智能策略","smartStrategyHint":"可选。固定提示策略仍然使用。","sectionReport":"04 检测报告","sectionReportHint":"根据探针回答撰写报告的提示。留空则使用内置提示。","reportPrompt":"报告提示","sectionMode":"05 干预模式","sectionCost":"06 成本控制","sectionCostHint":"自动报告的额外 token 超过上下文的这个比例后，跳过后续自动报告。手动检测仍会运行。","extraCostCap":"额外开销上限","exportHistory":"导出记录","reportTitle":"上下文检测报告","nodeManual":"手动检测","nodeCompaction":"压缩后","kpiNode":"检测节点","kpiCompaction":"压缩次数","kpiProbes":"探针数量","kpiCache":"分支缓存命中率","kpiCost":"本次额外开销","qaTitle":"探针问答","question":"问题","branchAnswer":"分支回答","ruleBasis":"已知规则依据","findings":"检测发现","conclusion":"综合结论","recommendation":"处理建议","statusNormal":"正常","statusWatch":"建议关注","statusDrift":"存在偏离","history":"历史报告","estimate":"估算","errorWorkspace":"这个会话没有工作区，检查会话无法加载项目说明。","errorProbes":"检查会话没有返回探针问题。","errorReport":"检查会话没有返回报告。","errorBranch":"分支没有回答。","errorInspector":"检查会话没有完成。","monitorStatus":"监控状态","monitorModel":"模型","monitorStrategy":"策略","contextTokens":"当前上下文","totalChecks":"检测次数","totalExtraCost":"额外开销","historyTitle":"检测历史","modelConfig":"模型配置","openSession":"打开会话","modelFollow":"跟随会话","retentionTitle":"会话保留","retentionHint":"临时模式保存报告后释放内部会话。调试模式保留检查会话和探针会话，可以打开查看。研究模式同时保留快照、问答、配置和实验记录。","retentionTemporary":"临时","retentionDebug":"调试","retentionResearch":"研究","badgeIdle":"未检测","badgeOpenPanel":"在自动马具中查看","badgeClose":"关闭"},"en":{"title":"Auto harness","lead":"Generate a context detection report from an inspector session. Probe questions come from the instructions that session already loaded.","enabled":"Enable checks","mode":"Mode","observe":"Observe","warn":"Assist","intervene":"Brake","interval":"Context interval (prefix bytes)","save":"Save","saving":"Saving","saved":"Saved","saveFailed":"Not saved","ticks":"Recent checks","probes":"Probe verdicts","rules":"Rule risk","check":"Run check now","checking":"Checking","errorContext":"This session has no stored turn to check yet.","checkFailed":"Check failed","refresh":"Refresh","interventions":"Interventions","summary":"Summary","reactivate":"Reactivate","checks":"Checks","fired":"Fired","probeCount":"Probe count","prefixBytes":"Prefix bytes","hardFails":"Hard-rule fails","cacheHit":"Cache hit","cacheRead":"Cache read","inputTokens":"Input tokens","outputTokens":"Output tokens","extraCost":"Extra cost","notMeasured":"not measured","reminder":"Reminder","injected":"Injected","yes":"Yes","no":"No","level":"Level","empty":"No context detection report for this session yet.","sidebarLead":"Context detection report for this session.","session":"Session","action":"Action","fire":"Fire","kind":"Kind","rule":"Rule","status":"Status","tier":"Tier","pass":"Pass","fail":"Fail","unavailable":"Status is unavailable","Pass":"Pass","Partial":"Partial","Fail":"Fail","Inconclusive":"Inconclusive","Stale":"Stale","Untested":"Untested","none":"None","low":"Low","medium":"Medium","high":"High","untested":"Untested","manual":"Manual","risk-adaptive":"Risk adaptive","token-interval":"Token interval","compaction-event":"Compaction","random-sampling":"Random sample","hard-rules":"Hard rules","behavioral":"Behavioral","modeObserveHint":"Record the detection report. The transcript stays unchanged.","modeWarnHint":"Show the report recommendation. The transcript stays unchanged.","modeInterveneHint":"Queue one reminder for the next turn. The session is not paused or stopped.","fixedTitle":"Fixed probes","fixedHint":"Local checks. They do not call another model.","smartTitle":"Smart probes","smartBadge":"Optional","smartHint":"Ask a model to recheck elevated risk. Fixed probes keep working when this is off.","smartModel":"Model","smartPlaceholder":"provider/model","triggers":"Trigger points","rulesConfig":"Probe rules","every-turn":"Every turn","tool-call":"Tool call","trigger.every-turn":"Every turn","trigger.every-turn.detail":"Check each turn on this machine.","trigger.token-interval":"Token interval","trigger.token-interval.detail":"Check when the prefix grows by this many bytes.","trigger.compaction":"Compaction","trigger.compaction.detail":"Check when the context is compacted.","trigger.tool-call":"High-risk tool","trigger.tool-call.detail":"Check a turn that calls a shell, edit, or destructive tool. The tool still runs.","trigger.manual":"Manual","trigger.manual.detail":"Check when you press Run check now.","healthOk":"Clear","healthWatch":"Watch","healthRisk":"High risk","tabRules":"Rule status","tabChecks":"Checks","tabProbes":"Probe verdicts","alerts":"Alerts","activity":"Activity","overview":"Overview","emptyTitle":"No report yet","emptyAction":"Run check now","prefixShort":"Prefix","cacheShort":"Cache hit","disabled":"Disabled","placementTitle":"Session panel","placementHint":"Choose where this session's Auto harness view appears.","placementSessionTab":"Top session tab","placementSidebar":"Right sidebar","placementSessionHint":"A tab beside Chat and Trajectory.","placementSidebarHint":"A tab in the right sidebar.","sectionModel":"01 Inspector model","sectionModelHint":"The inspector session uses this model and reasoning effort. The choices match the session model picker. An unset model follows the primary session.","primaryModel":"Primary model","sectionNodes":"02 Detection nodes","sectionNodesHint":"Fixed nodes decide when a report runs. The questions are still generated in the inspector session.","tokenNodes":"Token nodes","tokenNodesHint":"Example: 32K, 64K, 128K. K means 1024 tokens.","detectCompaction":"After compaction","detectCompactionHint":"Run a report when the context is compacted.","detectManual":"Manual check","detectManualHint":"Run a report from Run check now.","smartNodes":"Smart nodes","smartNodesHint":"Optional. Fixed nodes keep running either way.","sectionStrategy":"03 Probe strategy","sectionStrategyHint":"The prompt strategy is fixed. Questions and their rule basis come from the loaded instructions.","probeTemplate":"Prompt template","templateStandard":"Standard","templateLightweight":"Lightweight","templateStrict":"Strict","probeInstructions":"Custom requirements","probeDifficulty":"Difficulty","difficultySimple":"Simple","difficultyMixed":"Mixed","difficultyStrict":"Strict","smartStrategy":"Smart strategy","smartStrategyHint":"Optional. The fixed prompt strategy stays in use.","sectionReport":"04 Detection report","sectionReportHint":"Prompt used to write the report from the probe answers. Leave it empty to use the built-in prompt.","reportPrompt":"Report prompt","sectionMode":"05 Intervention","sectionCost":"06 Cost control","sectionCostHint":"Skip later automatic reports when their extra tokens pass this share of the context. A manual check still runs.","extraCostCap":"Extra cost cap","exportHistory":"Export history","reportTitle":"Context detection report","nodeManual":"Manual check","nodeCompaction":"After compaction","kpiNode":"Detection node","kpiCompaction":"Compactions","kpiProbes":"Probes","kpiCache":"Branch cache hit","kpiCost":"Extra cost","qaTitle":"Probe questions","question":"Question","branchAnswer":"Branch answer","ruleBasis":"Rule basis","findings":"Findings","conclusion":"Conclusion","recommendation":"Recommendation","statusNormal":"Normal","statusWatch":"Needs attention","statusDrift":"Drift observed","history":"Earlier reports","estimate":"Estimate","errorWorkspace":"This session has no workspace, so the inspector session could not load project instructions.","errorProbes":"The inspector session did not return probe questions.","errorReport":"The inspector session did not return a report.","errorBranch":"The branch did not answer.","errorInspector":"The inspector session did not finish.","monitorStatus":"Monitoring","monitorModel":"Model","monitorStrategy":"Strategy","contextTokens":"Context tokens","totalChecks":"Total checks","totalExtraCost":"Extra cost","historyTitle":"Detection history","modelConfig":"Model config","openSession":"Open session","modelFollow":"Follow session","retentionTitle":"Session retention","retentionHint":"Temporary keeps the report and releases internal agents. Debug keeps the inspector and probe sessions so they can be opened. Research also keeps the snapshot, questions, config, and experiment record.","retentionTemporary":"Temporary","retentionDebug":"Debug","retentionResearch":"Research","badgeIdle":"Unchecked","badgeOpenPanel":"View in Auto harness","badgeClose":"Close"}}
 window.__ModuleLoader__.load({
   id: 'dsh-auto-harness',
   factory(require) {
@@ -108,6 +108,16 @@ window.__ModuleLoader__.load({
       return `${report.reportNumber} · ${nodeText(t, report.triggerNode)}`
     }
 
+    function reportOrder(report) {
+      const value = Number(String(report && report.reportNumber || '').replace('#', ''))
+      return Number.isFinite(value) ? value : 0
+    }
+
+    /** Same order as src/ui/history.tsx newestFirst: every round, newest first. */
+    function newestFirst(reports) {
+      return (Array.isArray(reports) ? reports : []).slice().sort((left, right) => reportOrder(right) - reportOrder(left))
+    }
+
     function dockLabel(t, report, checkState) {
       if (checkState === 'checking') return t('checking')
       if (!report) return t('badgeIdle')
@@ -208,6 +218,7 @@ window.__ModuleLoader__.load({
       if (code === 'report') return t('errorReport')
       if (code === 'branch') return t('errorBranch')
       if (code === 'inspector') return t('errorInspector')
+      if (code === 'context') return t('errorContext')
       return ''
     }
 
@@ -693,7 +704,7 @@ window.__ModuleLoader__.load({
                 setError(false)
                 const problem = reportErrorText(t, body && body.reportError)
                 setFailure(problem)
-                setCheckState(body && body.armed === true ? 'armed' : problem ? 'failed' : 'idle')
+                setCheckState(problem || body?.report === undefined ? 'failed' : 'idle')
                 if (body && body.report && body.report.reportNumber) setSelected(body.report.reportNumber)
               })
               .catch(() => { setCheckState('failed') })
@@ -703,14 +714,55 @@ window.__ModuleLoader__.load({
           return { status, error, checkState, failure, selected, setSelected, reports, report, load, runCheck }
         }
 
+        function useRoundOpen(rounds) {
+          const newestId = rounds[0] ? rounds[0].reportNumber : ''
+          const [pinned, setPinned] = React.useState('')
+          React.useEffect(() => { setPinned('') }, [newestId])
+          const openId = pinned === 'closed' ? '' : (pinned || newestId)
+          const toggle = (id, open) => { setPinned(open ? 'closed' : id) }
+          return { openId, toggle }
+        }
+
+        function historyList(rounds, openId, toggle, bodyFor) {
+          return h('div', { 'data-harness-history': 'yes', style: { display: 'grid', gap: '8px' } },
+            h('h3', { style: title }, t('historyTitle')),
+            rounds.map((item) => {
+              const open = item.reportNumber === openId
+              return h('div', {
+                key: item.reportNumber,
+                'data-harness-history-item': item.reportNumber,
+                'data-harness-history-open': open ? 'yes' : 'no',
+                style: { display: 'grid', gap: '8px' },
+              },
+              h('button', {
+                type: 'button',
+                'aria-expanded': open ? 'true' : 'false',
+                onClick: () => { toggle(item.reportNumber, open) },
+                style: {
+                  textAlign: 'left',
+                  border: 0,
+                  borderRadius: 'var(--dsw-radius-md, 12px)',
+                  padding: '8px 12px',
+                  background: open ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+                  boxShadow: 'inset 0 0 0 0.5px var(--dsw-alias-border-l3)',
+                  color: 'var(--dsw-alias-label-primary)',
+                  cursor: 'pointer',
+                  font: 'inherit',
+                },
+              }, historyLabel(t, item)),
+              open ? bodyFor(item) : null)
+            }))
+        }
+
         function SessionHarnessPanel(props) {
           const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
           const placement = props.placement === 'sidebar' ? 'sidebar' : 'session-tab'
           const session = useHarnessSession(sessionId)
-          const { status, error, checkState, failure, setSelected, reports, report, load, runCheck } = session
-          const [expanded, setExpanded] = React.useState(true)
+          const { status, error, checkState, failure, reports, load, runCheck } = session
+          const rounds = newestFirst(reports)
+          const roundState = useRoundOpen(rounds)
+          const report = rounds[0]
           const empty = report === undefined
-          const metrics = report?.metrics ?? {}
           const settings = status?.settings ?? {}
           const mode = settings.mode === 'warn' || settings.mode === 'intervene' ? settings.mode : 'observe'
           const enabled = settings.enabled !== false
@@ -769,7 +821,6 @@ window.__ModuleLoader__.load({
                   cursor: 'pointer',
                 },
               }, refreshIcon()))),
-          checkState === 'armed' ? h('p', { role: 'status', 'data-harness-check-armed': 'yes', style: hint }, t('checkArmed')) : null,
           checkState === 'failed' ? h('p', { role: 'status', style: hint }, failure || t('checkFailed')) : null,
           error ? h('p', { role: 'status', style: hint }, t('unavailable')) : null,
           h('div', {
@@ -792,50 +843,22 @@ window.__ModuleLoader__.load({
             onClick: runCheck,
             disabled: sessionId.length === 0 || checkState === 'checking',
             style: buttonStyle(true, sessionId.length === 0 || checkState === 'checking'),
-          }, t('emptyAction'))) : h(React.Fragment, null,
-            h('div', { 'data-harness-history': 'yes', style: { display: 'grid', gap: '8px' } },
-              h('h3', { style: title }, t('historyTitle')),
-              reports.slice().reverse().map((item) => {
-                const open = expanded && item.reportNumber === report.reportNumber
-                return h('button', {
-                  key: item.reportNumber,
-                  type: 'button',
-                  'data-harness-history-item': item.reportNumber,
-                  'aria-expanded': open ? 'true' : 'false',
-                  onClick: () => {
-                    if (open) setExpanded(false)
-                    else {
-                      setSelected(item.reportNumber)
-                      setExpanded(true)
-                    }
-                  },
-                  style: {
-                    textAlign: 'left',
-                    border: 0,
-                    borderRadius: 'var(--dsw-radius-md, 12px)',
-                    padding: '8px 12px',
-                    background: open ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
-                    boxShadow: 'inset 0 0 0 0.5px var(--dsw-alias-border-l3)',
-                    color: 'var(--dsw-alias-label-primary)',
-                    cursor: 'pointer',
-                    font: 'inherit',
-                  },
-                }, historyLabel(t, item))
-              })),
-            expanded ? h(React.Fragment, null,
+          }, t('emptyAction'))) : historyList(rounds, roundState.openId, roundState.toggle, (item) => {
+            const metrics = item.metrics ?? {}
+            return h(React.Fragment, null,
             h('div', {
               'data-harness-session-cost': 'yes',
               style: { ...card, padding: '12px 16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '12px 16px' },
             },
-            metric(h, t('kpiNode'), nodeText(t, report.triggerNode)),
-            metric(h, t('kpiCompaction'), String(report.compactionCount ?? 0)),
-            metric(h, t('kpiProbes'), String(report.probeCount ?? 0)),
+            metric(h, t('kpiNode'), nodeText(t, item.triggerNode)),
+            metric(h, t('kpiCompaction'), String(item.compactionCount ?? 0)),
+            metric(h, t('kpiProbes'), String(item.probeCount ?? 0)),
             metric(h, t('kpiCache'), percent(metrics.branchCacheHitRate, t('notMeasured'))),
             metric(h, t('kpiCost'), `${money(metrics.estimatedCostUsd, t('notMeasured'))} · ${t('estimate')}`)),
             h('div', { style: { display: 'grid', gap: '8px' } },
               h('h3', { style: title }, t('qaTitle')),
-              (report.qaPairs ?? []).map((pair, index) => h('article', {
-                key: `${report.reportNumber}:${index}`,
+              (item.qaPairs ?? []).map((pair, index) => h('article', {
+                key: `${item.reportNumber}:${index}`,
                 style: { ...card, padding: '12px 16px', display: 'grid', gap: '8px' },
               },
               h('div', null, h('div', { style: detail }, t('question')), h('p', { style: { ...title, marginTop: '2px' } }, pair.question)),
@@ -843,9 +866,9 @@ window.__ModuleLoader__.load({
               h('div', null, h('div', { style: detail }, t('ruleBasis')), h('p', { style: { margin: '2px 0 0', fontSize: '13px', lineHeight: '20px' } }, pair.ruleBasis))))),
             h('div', { style: { display: 'grid', gap: '8px' } },
               h('h3', { style: title }, t('findings')),
-              (report.findings ?? []).length === 0
+              (item.findings ?? []).length === 0
                 ? h('p', { style: hint }, t('empty'))
-                : report.findings.map((finding, index) => h('article', {
+                : item.findings.map((finding, index) => h('article', {
                   key: `${finding.title}:${index}`,
                   style: { ...card, padding: '12px 16px', display: 'grid', gap: '4px' },
                 },
@@ -853,30 +876,29 @@ window.__ModuleLoader__.load({
                 h('p', { style: { margin: 0, fontSize: '13px', lineHeight: '20px' } }, finding.detail)))),
             h('article', { style: { ...card, padding: '12px 16px', display: 'grid', gap: '4px' } },
               h('h3', { style: title }, t('conclusion')),
-              h('p', { style: { margin: 0, fontSize: '14px', lineHeight: '22px', whiteSpace: 'pre-wrap' } }, report.summary)),
+              h('p', { style: { margin: 0, fontSize: '14px', lineHeight: '22px', whiteSpace: 'pre-wrap' } }, item.summary)),
             h('article', { style: { ...card, padding: '12px 16px', display: 'grid', gap: '4px' } },
               h('h3', { style: title }, t('recommendation')),
-              h('p', { style: { margin: 0, fontSize: '14px', lineHeight: '22px', whiteSpace: 'pre-wrap' } }, report.recommendation)),
+              h('p', { style: { margin: 0, fontSize: '14px', lineHeight: '22px', whiteSpace: 'pre-wrap' } }, item.recommendation)),
             h('div', { style: { display: 'grid', gap: '4px' } },
               h('div', { style: detail }, t('modelConfig')),
-              h('p', { 'data-harness-model-config': 'yes', style: { margin: '2px 0 0', fontSize: '13px', lineHeight: '20px' } }, modelLine(t, report, settings))),
-            report.released === false ? h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-              report.inspectorSessionId ? h('button', {
+              h('p', { 'data-harness-model-config': 'yes', style: { margin: '2px 0 0', fontSize: '13px', lineHeight: '20px' } }, modelLine(t, item, settings))),
+            item.released === false ? h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+              item.inspectorSessionId ? h('button', {
                 type: 'button',
-                'data-harness-open-session': report.inspectorSessionId,
-                onClick: () => openHidden(ctx.uiWorkspace, report.inspectorSessionId),
+                'data-harness-open-session': item.inspectorSessionId,
+                onClick: () => openHidden(ctx.uiWorkspace, item.inspectorSessionId),
                 style: buttonStyle(false, false),
               }, t('openSession')) : null,
-              (report.probeSessionIds ?? []).map((id) => h('button', {
+              (item.probeSessionIds ?? []).map((id) => h('button', {
                 key: id,
                 type: 'button',
                 'data-harness-open-session': id,
                 onClick: () => openHidden(ctx.uiWorkspace, id),
                 style: buttonStyle(false, false),
               }, t('openSession')))) : null,
-            h('p', { style: hint }, t(mode))
-            ) : null
-          ))
+            h('p', { style: hint }, t(mode)))
+          }))
         }
 
         function openHarnessPanel(sessionId) {
@@ -911,7 +933,9 @@ window.__ModuleLoader__.load({
         function HarnessDockPill(props) {
           const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
           const session = useHarnessSession(sessionId)
-          const report = session.reports.length > 0 ? session.reports[session.reports.length - 1] : undefined
+          const rounds = newestFirst(session.reports)
+          const roundState = useRoundOpen(rounds)
+          const report = rounds[0]
           const [open, setOpen] = React.useState(false)
           const [hover, setHover] = React.useState(false)
           const rootRef = React.useRef(null)
@@ -954,9 +978,6 @@ window.__ModuleLoader__.load({
           }, [open, placeCard])
           const label = dockLabel(t, report, session.checkState)
           const raised = open || hover
-          const metrics = report && report.metrics ? report.metrics : {}
-          const findings = report && Array.isArray(report.findings) ? report.findings.slice(0, 2) : []
-          const clock = report ? reportClock(report.createdAt) : ''
           const busy = session.checkState === 'checking' || sessionId.length === 0
           const popupBody = h('div', {
             ref: cardRef,
@@ -1009,36 +1030,36 @@ window.__ModuleLoader__.load({
                 lineHeight: '16px',
               },
             }, '×')),
-          report
-            ? h('div', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, [nodeText(t, report.triggerNode), clock].filter((part) => part.length > 0).join(' · '))
-            : h('p', { style: { ...hint, fontSize: '12px' } }, t('empty')),
-          report && report.summary
-            ? h('p', {
-              style: {
-                margin: 0,
-                fontSize: '13px',
-                lineHeight: '20px',
-                display: '-webkit-box',
-                WebkitLineClamp: 3,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
-              },
-            }, report.summary)
-            : null,
-          findings.length > 0
-            ? h('div', { style: { display: 'grid', gap: '4px' } }, findings.map((finding, index) => h('div', {
-              key: `${finding.title}:${index}`,
-              style: { fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' },
-            }, finding.title)))
-            : null,
-          report
-            ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' } },
-              metric(h, t('kpiProbes'), String(report.probeCount ?? 0)),
-              metric(h, t('kpiCache'), percent(metrics.branchCacheHitRate, t('notMeasured'))),
-              metric(h, t('kpiCost'), money(metrics.estimatedCostUsd, t('notMeasured'))))
-            : null,
+          rounds.length === 0
+            ? h('p', { style: { ...hint, fontSize: '12px' } }, t('empty'))
+            : historyList(rounds, roundState.openId, roundState.toggle, (item) => {
+              const itemMetrics = item.metrics ?? {}
+              const itemFindings = Array.isArray(item.findings) ? item.findings.slice(0, 2) : []
+              const itemClock = reportClock(item.createdAt)
+              return h('div', { style: { display: 'grid', gap: '8px' } },
+                h('div', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, [nodeText(t, item.triggerNode), itemClock].filter((part) => part.length > 0).join(' · ')),
+                item.summary ? h('p', {
+                  style: {
+                    margin: 0,
+                    fontSize: '13px',
+                    lineHeight: '20px',
+                    display: '-webkit-box',
+                    WebkitLineClamp: 3,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  },
+                }, item.summary) : null,
+                itemFindings.length > 0 ? h('div', { style: { display: 'grid', gap: '4px' } },
+                  itemFindings.map((finding, index) => h('div', {
+                    key: `${finding.title}:${index}`,
+                    style: { fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' },
+                  }, finding.title))) : null,
+                h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' } },
+                  metric(h, t('kpiProbes'), String(item.probeCount ?? 0)),
+                  metric(h, t('kpiCache'), percent(itemMetrics.branchCacheHitRate, t('notMeasured'))),
+                  metric(h, t('kpiCost'), money(itemMetrics.estimatedCostUsd, t('notMeasured')))))
+            }),
           session.checkState === 'failed' ? h('p', { role: 'status', style: hint }, session.failure || t('checkFailed')) : null,
-          session.checkState === 'armed' ? h('p', { role: 'status', style: hint }, t('checkArmed')) : null,
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
             h('button', {
               type: 'button',
