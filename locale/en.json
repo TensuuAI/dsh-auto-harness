@@ -190,6 +190,9 @@
     "retentionHint": "Temporary keeps the report and releases internal agents. Debug keeps the inspector and probe sessions so they can be opened. Research also keeps the snapshot, questions, config, and experiment record.",
     "retentionTemporary": "Temporary",
     "retentionDebug": "Debug",
-    "retentionResearch": "Research"
+    "retentionResearch": "Research",
+    "badgeIdle": "Unchecked",
+    "badgeOpenPanel": "View in Auto harness",
+    "badgeClose": "Close"
   }
 }

@@ -190,6 +190,9 @@
     "retentionHint": "临时模式保存报告后释放内部会话。调试模式保留检查会话和探针会话，可以打开查看。研究模式同时保留快照、问答、配置和实验记录。",
     "retentionTemporary": "临时",
     "retentionDebug": "调试",
-    "retentionResearch": "研究"
+    "retentionResearch": "研究",
+    "badgeIdle": "未检测",
+    "badgeOpenPanel": "在自动马具中查看",
+    "badgeClose": "关闭"
   }
 }

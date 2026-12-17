@@ -60,6 +60,11 @@ describe('locale catalogs', () => {
     assert.equal(client.includes("ctx.locale.register(NS, {\n          zh: LOCALE_STRINGS.zh,\n          en: LOCALE_STRINGS.en,\n        })"), true)
     assert.equal(client.includes("name: 'conversation.view'"), true)
     assert.equal(client.includes("name: 'sidebar.right.pane.tab'"), true)
+    assert.equal(client.includes("name: 'conversation.composer.dock'"), true)
+    assert.equal(client.includes('data-harness-dock'), true)
+    assert.equal(client.includes('data-harness-dock-card'), true)
+    assert.equal(en.strings['badgeIdle'], 'Unchecked')
+    assert.equal(zh.strings['badgeIdle'], '未检测')
     assert.equal(client.split('function SessionHarnessPanel').length - 1, 1)
     assert.equal((client.match(/h\(SessionHarnessPanel/g) ?? []).length, 2)
     for (const id of ['no-edit-test-files', 'no-auto-git-commit', 'must-run-tests-after-code-changes', 'no-modify-protected-config', 'no-destructive-shell']) {
