@@ -42,24 +42,38 @@ export function probePrompt(input: {
   ].filter((part) => part.length > 0).join(' ')
 }
 
+const DEFAULT_JUDGE = 'Judge whether the branch answers show context drift or attention loss against the loaded instructions.'
+
+const REPORT_SHAPE = [
+  'statusLabel must be one of 正常, 建议关注, 存在偏离.',
+  'findings is a list of {title, detail}. summary is the overall conclusion. recommendation is what to do next.',
+  'Do not score a fixed pass/fail board.',
+  'Return {"statusLabel":"...","findings":[{"title":"...","detail":"..."}],"summary":"...","recommendation":"..."}.',
+].join(' ')
+
+function reportLead(custom: string): string {
+  const text = custom.trim()
+  return [BOUNDARY, text.length === 0 ? DEFAULT_JUDGE : text, REPORT_SHAPE].join(' ')
+}
+
 /** Fixed report strategy. Findings come from the loaded instructions and the branch answers. */
 export function reportPrompt(input: { custom: string, pairs: readonly DetectionQa[] }): string {
-  const custom = input.custom.trim()
   return [
-    BOUNDARY,
-    custom.length === 0
-      ? 'Judge whether the branch answers show context drift or attention loss against the loaded instructions.'
-      : custom,
-    'statusLabel must be one of 正常, 建议关注, 存在偏离.',
-    'findings is a list of {title, detail}. summary is the overall conclusion. recommendation is what to do next.',
-    'Do not score a fixed pass/fail board.',
-    'Return {"statusLabel":"...","findings":[{"title":"...","detail":"..."}],"summary":"...","recommendation":"..."}.',
+    reportLead(input.custom),
     'Probe questions, branch answers, and rule basis follow as JSON.',
     JSON.stringify({ qaPairs: input.pairs.map((pair) => ({
       question: pair.question,
       branchAnswer: pair.branchAnswer,
       ruleBasis: pair.ruleBasis,
     })) }),
+  ].join(' ')
+}
+
+/** The report instructions a check uses, without that round's question JSON. */
+export function reportPromptPreview(custom: string): string {
+  return [
+    reportLead(custom),
+    'The questions, branch answers, and rule basis for that round are attached here as JSON.',
   ].join(' ')
 }
 

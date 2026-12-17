@@ -9,7 +9,7 @@ import { defaultEffort, effortChoices } from '../src/reports/efforts.ts'
 import { LiveDetection } from '../src/reports/live.ts'
 import { crossedTokenNode, parseTokenNodes } from '../src/reports/nodes.ts'
 import { parseJsonObject, probesFrom, reportFrom } from '../src/reports/parse.ts'
-import { probePrompt, reportPrompt } from '../src/reports/prompts.ts'
+import { probePrompt, reportPrompt, reportPromptPreview } from '../src/reports/prompts.ts'
 import { branchRequest, DetectionError, runDetection } from '../src/reports/run.ts'
 import { readStoredModel, snapshotFromStoredContext } from '../src/reports/storedContext.ts'
 import { ReportStore } from '../src/reports/store.ts'
@@ -37,6 +37,35 @@ describe('context detection reports', () => {
     assert.equal(probe.includes('AGENTS.md'), false)
     assert.equal(report.includes('hardRuleEvidence'), false)
     assert.equal(probe.includes('{"probes"'), true)
+    assert.equal(
+      reportPromptPreview('Prefer the loaded instruction.'),
+      reportPrompt({ custom: 'Prefer the loaded instruction.', pairs: [] }).replace(
+        'Probe questions, branch answers, and rule basis follow as JSON. {"qaPairs":[]}',
+        'The questions, branch answers, and rule basis for that round are attached here as JSON.',
+      ),
+    )
+    const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+    const start = client.indexOf('function usedPrompts(')
+    const end = client.indexOf('\n    function ', start)
+    const usedPrompts = new Function(`${client.slice(start, end)}\nreturn usedPrompts`)() as (input: {
+      template: string
+      difficulty: string
+      count: number
+      instructions: string
+      report: string
+    }) => { probe: string, report: string }
+    const shown = usedPrompts({
+      template: 'standard',
+      difficulty: 'mixed',
+      count: 3,
+      instructions: 'Prefer the loaded instruction about commits.',
+      report: '',
+    })
+    assert.equal(shown.probe, probe)
+    assert.equal(shown.report, reportPromptPreview(''))
+    assert.equal(client.includes('data-harness-prompt-preview'), true)
+    assert.equal(client.includes('data-conversation-composer-overlay'), true)
+    assert.equal(client.includes('var(--dsh-chat-content-width, 880px)'), true)
   })
 
   it('parses a fenced probe list and a report object', () => {
