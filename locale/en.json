@@ -4,7 +4,7 @@
     "description": "Adaptive agent runtime supervision. Session-branch probes detect instruction-following drift, the detection policy adapts, and risk draws an active intervention. Automatic brakes on the harness, so Harness can move toward autopilot. From Harness to Autopilot."
   },
   "strings": {
-    "title": "Automatic checks",
+    "title": "Attention check",
     "lead": "Ask questions from the project instructions already loaded in this session, then write one check report.",
     "enabled": "Turn checks on",
     "mode": "When a problem shows up",

@@ -4,7 +4,7 @@
     "description": "自适应 Agent 运行时监督，通过会话分支探针检测指令遵循漂移，动态优化检测策略并主动干预风险。给马具加上自动刹车，让 Harness 逐步走向自动驾驶。From Harness to Autopilot."
   },
   "strings": {
-    "title": "自动检查",
+    "title": "注意力检测",
     "lead": "按这个会话里已经加载的项目说明来提问，并生成一份检查报告。",
     "enabled": "开启检查",
     "mode": "发现问题时",
