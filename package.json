@@ -1,0 +1,54 @@
+{
+  "name": "dsh-auto-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Adaptive agent runtime supervision. Session-branch probes detect instruction-following drift, the detection policy adapts, and risk draws an active intervention. Automatic brakes on the harness, so Harness can move toward autopilot. From Harness to Autopilot.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.3.0-rc.2 <0.4.0"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./client": "./client.js"
+  },
+  "files": [
+    "src",
+    "locale",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-ui-settings"]
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/**/*.test.ts",
+    "test:dsh-runtime": "node --import tsx --test tests/dsh-runtime.integration.test.ts",
+    "test:cache-bench": "node --import tsx tests/cache-bench.command.ts",
+    "test:experiment": "node --import tsx src/experiments/cli.ts",
+    "test:scenarios": "node --import tsx src/experiments/scenarios/cli.ts && npm run analyze -- tests/experiments/scenarios/last-run.jsonl",
+    "analyze": "node --import tsx src/experiments/analyze.ts",
+    "test:live-smoke": "node --import tsx tests/experiments/live-smoke.command.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.3",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@deepseek-ai/cosmokit": "file:../dsh/vendor/cosmokit",
+    "@deepseek-ai/schemastery": "file:../dsh/vendor/schemastery"
+  }
+}

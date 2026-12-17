@@ -1,0 +1,35 @@
+# Headless overlay for a token-bounded five-branch smoke.
+# Sessions stay in this temporary project. Credentials stay in DSH_HOME.
+- id: headless-startup
+  disabled: true
+
+- id: headless-runner
+  disabled: true
+
+- id: credentials
+  disabled: false
+
+- id: authorization
+  disabled: false
+
+- id: deepseek-account
+  disabled: false
+
+- id: session-title
+  disabled: true
+
+- id: session-title-llm
+  disabled: true
+
+- id: session-persistence-jsonl
+  config:
+    root: './.sessions'
+
+- insert:
+    - id: harness-smoke-root-agent
+      name: ./root-agent.ts
+      config:
+        provider: deepseek-account
+        model: deepseek-flash
+        reasoningEffort: off
+        maxTokens: 16
