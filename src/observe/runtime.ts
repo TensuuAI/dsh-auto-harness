@@ -419,6 +419,7 @@ export class HarnessRuntime {
         stale: rule.stale,
         score: rule.score,
       })),
+      recordedAt: this.options.clock(),
     }
     board.record(note)
   }

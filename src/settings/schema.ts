@@ -45,4 +45,6 @@ export const Config = z.object({
   reportPrompt: z.string().default('').volatile(),
   extraCostCap: z.number().min(0).max(1).default(0.05).volatile(),
   retention: z.union(['temporary', 'debug', 'research']).default('temporary').volatile(),
+  cleanupEnabled: z.boolean().default(true).volatile(),
+  cleanupDays: z.number().step(1).min(1).max(3650).default(7).volatile(),
 })

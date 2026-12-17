@@ -201,6 +201,12 @@
     "retentionTemporary": "Close after use",
     "retentionDebug": "Keep and allow opening",
     "retentionResearch": "Keep everything",
+    "cleanupTitle": "07 How long check reports are kept",
+    "cleanupEnabled": "Delete old check reports",
+    "cleanupHint": "On by default. When this is on, the plugin deletes check reports and status notes older than the number of days below. It does this when it starts, and again about once an hour. Reports from the last few days stay.",
+    "cleanupDays": "Days to keep",
+    "cleanupDaysHint": "A whole number of days, at least 1. The starting value is 7.",
+    "cleanupDaysInvalid": "Enter a whole number of days, at least 1.",
     "badgeIdle": "No check yet",
     "badgeOpenPanel": "View all check records",
     "badgeClose": "Close"

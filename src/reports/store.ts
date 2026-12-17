@@ -51,6 +51,19 @@ export class ReportStore {
     this.save()
   }
 
+  /** Drop reports whose createdAt is older than the cutoff. Undated reports stay. */
+  pruneOlderThan(cutoffMs: number): number {
+    const kept = this.reports.filter((report) => {
+      const at = Date.parse(report.createdAt)
+      return !Number.isFinite(at) || at >= cutoffMs
+    })
+    const removed = this.reports.length - kept.length
+    if (removed === 0) return 0
+    this.reports = kept
+    this.save()
+    return removed
+  }
+
   firedNodes(sessionId: string): string[] {
     return [...(this.row(sessionId)?.nodes ?? [])]
   }

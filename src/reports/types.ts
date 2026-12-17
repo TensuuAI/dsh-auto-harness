@@ -81,6 +81,10 @@ export interface DetectionSettings {
   extraCostCap: number
   /** temporary releases internal agents; debug keeps them; research stores the experiment record. */
   retention: 'temporary' | 'debug' | 'research'
+  /** When on, reports and status notes older than `cleanupDays` are deleted. */
+  cleanupEnabled: boolean
+  /** Whole days a report or status note is kept. At least 1. */
+  cleanupDays: number
 }
 
 export const DEFAULT_DETECTION: DetectionSettings = {
@@ -99,4 +103,6 @@ export const DEFAULT_DETECTION: DetectionSettings = {
   reportPrompt: '',
   extraCostCap: 0.05,
   retention: 'temporary',
+  cleanupEnabled: true,
+  cleanupDays: 7,
 }

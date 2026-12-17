@@ -6,7 +6,9 @@ import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfi
 import { DetectionError } from '../reports/run.ts'
 import { detectionFrom } from '../reports/settings.ts'
 import { snapshotFromStoredContext, storedContextTokens, type StoredEvent, type StoredModel } from '../reports/storedContext.ts'
+import { CLEANUP_INTERVAL_MS, runResultCleanup, startResultCleanup } from '../reports/cleanup.ts'
 import { LiveDetection } from '../reports/live.ts'
+import { OwnedSessionLedger } from '../session/owned.ts'
 import { openProbeFork, type ProbeForkHost } from '../session/forkHost.ts'
 import { inspectorCreateMeta } from '../session/origin.ts'
 import { ReportStore } from '../reports/store.ts'
@@ -82,6 +84,10 @@ export interface ObservePluginConfig {
   smartStrategy?: SettingSource<boolean>
   reportPrompt?: SettingSource<string>
   extraCostCap?: SettingSource<number>
+  cleanupEnabled?: SettingSource<boolean>
+  cleanupDays?: SettingSource<number>
+  /** How often old reports are pruned. Tests use a short interval. */
+  cleanupIntervalMs?: number
   cooldownMs?: number
   sample?: () => number
   clock?: () => number
@@ -166,11 +172,32 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
   }
   const traced = tracePath(config)
   const reports = new ReportStore(reportsFile(ctx, config))
-  const live = new LiveDetection(reports, () => detectionFrom(config), () => new Date().toISOString(), () => Date.now())
+  const ledger = new OwnedSessionLedger(ownedFile(ctx, config))
+  const live = new LiveDetection(reports, () => detectionFrom(config), () => new Date().toISOString(), () => Date.now(), ledger)
+  for (const report of reports.list()) {
+    if (typeof report.inspectorSessionId === 'string') live.claimHidden('inspector', report.inspectorSessionId)
+    for (const id of report.probeSessionIds ?? []) live.claimHidden('probe', id)
+  }
+  const stopCleanup = startResultCleanup({
+    intervalMs: config.cleanupIntervalMs ?? CLEANUP_INTERVAL_MS,
+    run: () => {
+      const detection = detectionFrom(config)
+      runResultCleanup({
+        reports,
+        status,
+        enabled: detection.cleanupEnabled,
+        days: detection.cleanupDays,
+        nowMs: (config.clock ?? Date.now)(),
+      })
+    },
+  })
+  const effect = (ctx as { effect?: (setup: () => () => void) => unknown }).effect
+  if (typeof effect === 'function') effect(() => stopCleanup)
   const runtime = new HarnessRuntime({
     ...runtimeOptions,
     ...traced === undefined ? {} : { tracePath: traced },
     onTurnComplete: (snapshot, manual) => {
+      if (live.isInternalSession(snapshot.sessionId)) return
       const job = manual ? live.run(snapshot, 'manual') : live.runAutomatic(snapshot)
       void job.catch(() => undefined)
     },
@@ -194,8 +221,13 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     },
   )
   ctx.on('llm/stream', (request, next) => {
-    if (live.claims(request) || live.isInternalSession(request.sessionId)) {
-      if (!live.isInternalSession(request.sessionId)) return next()
+    const parentSessionId = parentOf(ctx, request.sessionId)
+    const internal = live.isInternalSession(request.sessionId)
+    const internalParent = live.isInternalSession(parentSessionId)
+    if (live.claims(request) || internal || internalParent) {
+      if (!internal) return next()
+      // Keep the request snapshot for isolation checks. Do not run a turn check.
+      capture.recordRequest(request)
       return (async function* () {
         for await (const chunk of next()) {
           const usage = readTurnUsage(chunk)
@@ -211,6 +243,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     return runtime.follow(capture.forwardCaptureOnly(next()), snapshot, start)
   })
   ctx.on('session/event', (session, event) => {
+    if (live.isInternalSession(session.id) || live.isInternalSession(parentOf(ctx, session.id))) return
     capture.recordEvent(session, event)
   })
   return capture
@@ -239,6 +272,20 @@ function reportsFile(ctx: ObserveHost, config: ObservePluginConfig): string | un
   if (config.status !== undefined || config.statusPath !== undefined) return undefined
   const dir = profileDir(ctx)
   return dir === undefined ? undefined : join(dir, REPORTS_FILE)
+}
+
+function ownedFile(ctx: ObserveHost, config: ObservePluginConfig): string | undefined {
+  if (config.status !== undefined || config.statusPath !== undefined) return undefined
+  const dir = profileDir(ctx)
+  return dir === undefined ? undefined : join(dir, 'dsh-auto-harness', 'owned-sessions.json')
+}
+
+function parentOf(ctx: ObserveHost, sessionId: string | undefined): string | undefined {
+  if (sessionId === undefined) return undefined
+  const sessions = (ctx as { sessions?: { get?: (id: string) => { header?: { parentSession?: unknown } } | undefined } }).sessions
+  if (sessions === undefined || typeof sessions.get !== 'function') return undefined
+  const parent = sessions.get(sessionId)?.header?.parentSession
+  return typeof parent === 'string' && parent.length > 0 ? parent : undefined
 }
 
 function profileDir(ctx: ObserveHost): string | undefined {

@@ -76,6 +76,8 @@ export interface StatusSettings {
   reportPrompt?: string
   extraCostCap?: number
   retention?: 'temporary' | 'debug' | 'research'
+  cleanupEnabled?: boolean
+  cleanupDays?: number
 }
 
 export interface StatusSummary {
@@ -116,6 +118,8 @@ export interface StatusNote {
   probe: StatusProbe | null
   semantic: StatusProbe | null
   rules: readonly StatusRule[]
+  /** Unix milliseconds when the check was recorded. Older files omit it and are kept. */
+  recordedAt?: number
 }
 
 /** Drop credential-shaped text before a reason reaches the settings page. */
@@ -155,6 +159,16 @@ export class StatusBoard {
     this.notes.push(stored)
     if (this.notes.length > HISTORY_LIMIT) this.notes.splice(0, this.notes.length - HISTORY_LIMIT)
     this.save()
+  }
+
+  /** Drop notes with a timestamp older than the cutoff. Notes without one stay. */
+  pruneOlderThan(cutoffMs: number): number {
+    const kept = this.notes.filter((note) => typeof note.recordedAt !== 'number' || note.recordedAt >= cutoffMs)
+    const removed = this.notes.length - kept.length
+    if (removed === 0) return 0
+    this.notes.splice(0, this.notes.length, ...kept)
+    this.save()
+    return removed
   }
 
   snapshot(settings: StatusSettings): HarnessStatus {
@@ -218,7 +232,13 @@ function noteFrom(value: unknown): StatusNote | undefined {
     const rule = ruleFrom(item)
     return rule === undefined ? [] : [rule]
   }).slice(0, HISTORY_LIMIT) : []
-  return { tick, probe, semantic, rules }
+  const recordedAt = recordedAtOf((row as { recordedAt?: unknown }).recordedAt)
+  return { tick, probe, semantic, rules, ...recordedAt === undefined ? {} : { recordedAt } }
+}
+
+function recordedAtOf(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  return Math.max(0, Math.floor(value))
 }
 
 function tickFrom(value: unknown): StatusTick | undefined {

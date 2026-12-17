@@ -15,6 +15,10 @@
  *   `agents.create` with an absolute `cwd` loads project rules the same way
  *   as a new main session. The subagent manager is not used: it writes a
  *   catalog child on the parent and adds delegation context.
+ * - A user subagent spawned by the main session uses the same `subagent`
+ *   origin. The header has no spare field for a plugin marker, so detection
+ *   sessions are excluded by their id prefix and the owned-session ledger
+ *   in `owned.ts`, not by origin.
  */
 export const HIDDEN_SESSION_ORIGIN = 'subagent' as const
 

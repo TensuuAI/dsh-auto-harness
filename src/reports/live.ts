@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { InferenceSnapshot } from '../contracts/snapshot.ts'
 import { normalizeRetention } from '../session/lifecycle.ts'
 import type { ProbeForkRequest, ProbeSession } from '../session/probe.ts'
+import { OwnedSessionLedger, isHarnessSessionId } from '../session/owned.ts'
 import { SessionRegistry } from '../session/registry.ts'
 import type { TurnUsage } from '../usage/turnUsage.ts'
 import { metricsFrom, overCostCap } from './cost.ts'
@@ -77,6 +78,7 @@ export class LiveDetection {
     private readonly settings: () => DetectionSettings,
     private readonly now: () => string,
     private readonly clock: () => number,
+    private readonly ledger: OwnedSessionLedger = new OwnedSessionLedger(undefined),
   ) {}
 
   bind(ports: LivePorts): void {
@@ -94,11 +96,19 @@ export class LiveDetection {
   claimHidden(kind: 'inspector' | 'probe', sessionId: string): void {
     if (kind === 'inspector') this.hiddenInspectors.add(sessionId)
     else this.hiddenProbes.add(sessionId)
+    this.ledger.claim(sessionId)
   }
 
-  /** Inspector and probe sessions never enter the parent capture path. */
+  /**
+   * Inspector and probe sessions never enter the parent capture path.
+   * The id prefix and the ledger survive a restart. The sets cover this process.
+   */
   isInternalSession(sessionId: string | undefined): boolean {
-    return sessionId !== undefined && (this.hiddenInspectors.has(sessionId) || this.hiddenProbes.has(sessionId))
+    if (sessionId === undefined) return false
+    return isHarnessSessionId(sessionId)
+      || this.ledger.has(sessionId)
+      || this.hiddenInspectors.has(sessionId)
+      || this.hiddenProbes.has(sessionId)
   }
 
   isInspector(sessionId: string | undefined): boolean {
@@ -149,6 +159,7 @@ export class LiveDetection {
    * This does not arm a later turn.
    */
   async runManual(sessionId: string | undefined, known: InferenceSnapshot | undefined): Promise<DetectionReport> {
+    if (this.isInternalSession(sessionId) || this.isInternalSession(known?.sessionId)) throw new DetectionError('inspector')
     if (known !== undefined) return this.run(known, 'manual')
     if (sessionId === undefined || sessionId.length === 0 || this.ports?.loadStored === undefined) {
       throw new DetectionError('context')
@@ -159,6 +170,7 @@ export class LiveDetection {
   }
 
   async run(snapshot: InferenceSnapshot, triggerNode: string, contextTokens?: number): Promise<DetectionReport> {
+    if (this.isInternalSession(snapshot.sessionId)) throw new DetectionError('inspector')
     if (this.ports === undefined) throw new DetectionError('inspector')
     if (this.busy) throw new DetectionError('inspector')
     const settings = this.settings()
@@ -175,6 +187,7 @@ export class LiveDetection {
 
   /** Automatic nodes only. Manual checks call {@link run} even when the cap is spent. */
   async runAutomatic(snapshot: InferenceSnapshot): Promise<void> {
+    if (this.isInternalSession(snapshot.sessionId)) return
     if (this.ports === undefined || this.busy) return
     const settings = this.settings()
     if (!settings.enabled) return

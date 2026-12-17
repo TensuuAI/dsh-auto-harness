@@ -201,6 +201,12 @@
     "retentionTemporary": "用完即关",
     "retentionDebug": "留着可打开",
     "retentionResearch": "全部留下",
+    "cleanupTitle": "07 检查报告留几天",
+    "cleanupEnabled": "删除旧的检查报告",
+    "cleanupHint": "默认打开。打开后，插件会在启动时，以及大约每小时，删除早于下面天数的检查报告和状态记录。最近几天的报告会留下。",
+    "cleanupDays": "保留天数",
+    "cleanupDaysHint": "填一个大于等于 1 的整数。一开始是 7 天。",
+    "cleanupDaysInvalid": "请填写大于等于 1 的整数天数。",
     "badgeIdle": "还没检查",
     "badgeOpenPanel": "查看全部检查记录",
     "badgeClose": "关闭"

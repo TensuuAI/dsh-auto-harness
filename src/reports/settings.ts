@@ -1,4 +1,5 @@
 import { readSetting, type SettingSource } from '../settings/surface.ts'
+import { cleanupDaysOf } from './cleanup.ts'
 import { normalizeRetention } from '../session/lifecycle.ts'
 import {
   DEFAULT_DETECTION,
@@ -23,6 +24,8 @@ export interface DetectionSources {
   reportPrompt?: SettingSource<string>
   extraCostCap?: SettingSource<number>
   retention?: SettingSource<string>
+  cleanupEnabled?: SettingSource<boolean>
+  cleanupDays?: SettingSource<number>
 }
 
 export function detectionFrom(config: DetectionSources): DetectionSettings {
@@ -44,6 +47,8 @@ export function detectionFrom(config: DetectionSources): DetectionSettings {
     reportPrompt: readSetting(config.reportPrompt, DEFAULT_DETECTION.reportPrompt),
     extraCostCap: typeof cap === 'number' && Number.isFinite(cap) ? Math.min(1, Math.max(0, cap)) : DEFAULT_DETECTION.extraCostCap,
     retention: normalizeRetention(readSetting(config.retention, DEFAULT_DETECTION.retention)),
+    cleanupEnabled: readSetting(config.cleanupEnabled, DEFAULT_DETECTION.cleanupEnabled),
+    cleanupDays: cleanupDaysOf(readSetting(config.cleanupDays, DEFAULT_DETECTION.cleanupDays)),
   }
 }
 

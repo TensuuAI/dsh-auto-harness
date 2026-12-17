@@ -101,6 +101,9 @@ describe('settings surface', () => {
     assert.equal(placement.panelPlacement.get(), 'session-tab')
     const sizes = parsed.value as { tokenNodes: { get(): string } }
     assert.equal(sizes.tokenNodes.get(), '128K, 192K, 256K, 512K, 768K, 80%')
+    const cleanup = parsed.value as { cleanupEnabled: { get(): boolean }, cleanupDays: { get(): number } }
+    assert.equal(cleanup.cleanupEnabled.get(), true)
+    assert.equal(cleanup.cleanupDays.get(), 7)
     assert.equal(panelPlacementOf('sidebar'), 'sidebar')
     assert.equal(panelPlacementOf('session-tab'), 'session-tab')
     assert.equal(panelPlacementOf('elsewhere'), 'session-tab')
