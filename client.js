@@ -129,8 +129,7 @@ window.__ModuleLoader__.load({
     function dockLabel(t, report, checkState) {
       if (checkState === 'checking') return t('checking')
       if (!report) return t('badgeIdle')
-      const status = statusText(t, report.statusLabel)
-      return report.reportNumber ? `${status} · ${report.reportNumber}` : status
+      return statusText(t, report.statusLabel)
     }
 
     function dockAccent(report) {
@@ -979,9 +978,7 @@ window.__ModuleLoader__.load({
         function HarnessDockPill(props) {
           const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
           const session = useHarnessSession(sessionId)
-          const rounds = newestFirst(session.reports)
-          const roundState = useRoundOpen(rounds)
-          const report = rounds[0]
+          const report = newestFirst(session.reports)[0]
           const [open, setOpen] = React.useState(false)
           const [hover, setHover] = React.useState(false)
           const rootRef = React.useRef(null)
@@ -1076,35 +1073,32 @@ window.__ModuleLoader__.load({
                 lineHeight: '16px',
               },
             }, '×')),
-          rounds.length === 0
-            ? h('p', { style: { ...hint, fontSize: '12px' } }, t('empty'))
-            : historyList(rounds, roundState.openId, roundState.toggle, (item) => {
-              const itemMetrics = item.metrics ?? {}
-              const itemFindings = Array.isArray(item.findings) ? item.findings.slice(0, 2) : []
-              const itemClock = reportClock(item.createdAt)
-              return h('div', { style: { display: 'grid', gap: '8px' } },
-                h('div', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, [nodeText(t, item.triggerNode), itemClock].filter((part) => part.length > 0).join(' · ')),
-                item.summary ? h('p', {
-                  style: {
-                    margin: 0,
-                    fontSize: '13px',
-                    lineHeight: '20px',
-                    display: '-webkit-box',
-                    WebkitLineClamp: 3,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                  },
-                }, item.summary) : null,
-                itemFindings.length > 0 ? h('div', { style: { display: 'grid', gap: '4px' } },
-                  itemFindings.map((finding, index) => h('div', {
+          report
+            ? h('div', { 'data-harness-dock-round': report.reportNumber, style: { display: 'grid', gap: '8px' } },
+              h('div', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, [nodeText(t, report.triggerNode), reportClock(report.createdAt)].filter((part) => part.length > 0).join(' · ')),
+              report.summary ? h('p', {
+                style: {
+                  margin: 0,
+                  fontSize: '13px',
+                  lineHeight: '20px',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 4,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                },
+              }, report.summary) : null,
+              (Array.isArray(report.findings) ? report.findings.slice(0, 2) : []).length > 0
+                ? h('div', { style: { display: 'grid', gap: '4px' } },
+                  report.findings.slice(0, 2).map((finding, index) => h('div', {
                     key: `${finding.title}:${index}`,
                     style: { fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' },
-                  }, finding.title))) : null,
-                h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' } },
-                  metric(h, t('kpiProbes'), String(item.probeCount ?? 0)),
-                  metric(h, t('kpiCache'), percent(itemMetrics.branchCacheHitRate, t('notMeasured'))),
-                  metric(h, t('kpiCost'), money(itemMetrics.estimatedCostUsd, t('notMeasured')))))
-            }),
+                  }, finding.title)))
+                : null,
+              h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' } },
+                metric(h, t('kpiProbes'), String(report.probeCount ?? 0)),
+                metric(h, t('kpiCache'), percent((report.metrics ?? {}).branchCacheHitRate, t('notMeasured'))),
+                metric(h, t('kpiCost'), money((report.metrics ?? {}).estimatedCostUsd, t('notMeasured')))))
+            : h('p', { style: { ...hint, fontSize: '12px' } }, t('empty')),
           session.checkState === 'failed' ? h('p', { role: 'status', style: hint }, session.failure || t('checkFailed')) : null,
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
             h('button', {

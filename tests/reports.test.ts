@@ -270,7 +270,10 @@ describe('context detection reports', () => {
     assert.equal(client.includes('将在这个会话的下一轮进行检测'), false)
     assert.equal(client.includes('function historyList'), true)
     assert.equal(client.includes('function newestFirst'), true)
-    assert.equal((client.match(/historyList\(rounds, roundState/g) ?? []).length, 2)
+    assert.equal((client.match(/historyList\(rounds, roundState/g) ?? []).length, 1)
+    assert.equal(client.includes('`${status} · ${report.reportNumber}`'), false)
+    assert.equal(client.includes('data-harness-dock-round'), true)
+    assert.equal(client.includes("return statusText(t, report.statusLabel)"), true)
   })
 
   it('keeps inspector and probe agents when retention is debug', async () => {
