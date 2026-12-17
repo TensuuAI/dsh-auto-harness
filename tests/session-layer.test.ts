@@ -189,8 +189,8 @@ describe('hidden session layer', () => {
       { reportNumber: '#005' },
       { reportNumber: '#003' },
     ]).map((item) => item.reportNumber), ['#005', '#003', '#001'])
-    assert.equal(historyLabel({ reportNumber: '#004', trigger: '128K' }, { compaction: '压缩后', manual: '手动检测' }), '#004 · 128K')
-    assert.equal(historyLabel({ reportNumber: '#003', trigger: 'compaction' }, { compaction: '压缩后', manual: '手动检测' }), '#003 · 压缩后')
+    assert.equal(historyLabel({ reportNumber: '#004', trigger: '128K' }, { compaction: '上下文被压缩后', manual: '手动检测' }), '#004 · 128K')
+    assert.equal(historyLabel({ reportNumber: '#003', trigger: 'compaction' }, { compaction: '上下文被压缩后', manual: '手动检测' }), '#003 · 上下文被压缩后')
     assert.equal(modelConfigLine({ modelProvider: 'deepseek', modelName: 'deepseek-flash', reasoningEffort: 'high' }), 'deepseek/deepseek-flash · high')
     assert.equal(canOpenSessions({ released: false }), true)
     assert.equal(canOpenSessions({ released: true }), false)

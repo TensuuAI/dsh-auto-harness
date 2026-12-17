@@ -18,7 +18,7 @@ function reportOrder(reportNumber: string): number {
   return Number.isFinite(value) ? value : 0
 }
 
-/** `#004 · 128K`, `#003 · 压缩后`, or the manual label. */
+/** `#004 · 128K`, `#003 · 上下文被压缩后`, or the manual label. The size prefix is added by the client. */
 export function historyLabel(entry: HistoryEntry, labels: HistoryLabels): string {
   const node = entry.trigger === 'compaction'
     ? labels.compaction
