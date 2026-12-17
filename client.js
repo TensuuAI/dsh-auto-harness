@@ -426,10 +426,10 @@ window.__ModuleLoader__.load({
           return h('span', null, t('title'))
         })))
 
-        ctx.effect(() => ctx.slots.inject('settings.page', () => ctx.slots.register({
-          name: 'settings.page',
-          key: 'dsh-auto-harness',
-          title: () => t('title'),
+        ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
+          name: 'settings.section',
+          id: 'dsh-auto-harness',
+          label: () => t('title'),
           order: 80,
           locale: NS,
         }, function AutoHarnessSettings() {
