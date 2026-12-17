@@ -198,6 +198,7 @@
     "modelConfig": "检查用的模型",
     "openCheck": "打开检查对话",
     "openAnswer": "打开回答对话",
+    "openHint": "调试模式下留下的内部对话。检查对话里是这次的问题和报告，回答对话里是当时的对照回答。",
     "openFailed": "打不开这个对话",
     "modelFollow": "跟当前会话一样",
     "retentionTitle": "检查用的对话留多久",

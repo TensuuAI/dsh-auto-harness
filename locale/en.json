@@ -198,6 +198,7 @@
     "modelConfig": "Model used for the check",
     "openCheck": "Open check conversation",
     "openAnswer": "Open answer conversation",
+    "openHint": "Internal conversations kept in debug mode. The check conversation has this round's questions and report. An answer conversation has the reply from that point.",
     "openFailed": "Could not open this conversation",
     "modelFollow": "Same as this session",
     "retentionTitle": "How long the check conversations are kept",
