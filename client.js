@@ -104,11 +104,11 @@ window.__ModuleLoader__.load({
       return `$${value.toFixed(4)}`
     }
 
-    function historyLabel(report) {
+    function historyLabel(t, report) {
       return `${report.reportNumber} · ${nodeText(t, report.triggerNode)}`
     }
 
-    function contextTokenText(status, sessionId, report) {
+    function contextTokenText(t, status, sessionId, report) {
       const ticks = Array.isArray(status?.ticks) ? status.ticks : []
       for (let index = ticks.length - 1; index >= 0; index -= 1) {
         const tick = ticks[index]
@@ -120,7 +120,7 @@ window.__ModuleLoader__.load({
       return t('notMeasured')
     }
 
-    function sessionExtraCost(reports) {
+    function sessionExtraCost(t, reports) {
       let sum = 0
       let seen = false
       for (const report of reports) {
@@ -133,7 +133,7 @@ window.__ModuleLoader__.load({
       return seen ? money(sum, t('notMeasured')) : t('notMeasured')
     }
 
-    function modelLine(report, settings) {
+    function modelLine(t, report, settings) {
       const joined = [report?.modelProvider, report?.modelName].filter((part) => typeof part === 'string' && part.length > 0).join('/')
       if (joined.length > 0) return report.reasoningEffort ? `${joined} · ${report.reasoningEffort}` : joined
       const configured = settings?.inspectorModel
@@ -143,8 +143,7 @@ window.__ModuleLoader__.load({
       return t('modelFollow')
     }
 
-    function openHidden(sessionId) {
-      const workspace = ctx.uiWorkspace
+    function openHidden(workspace, sessionId) {
       if (workspace && typeof workspace.openSession === 'function') {
         try { workspace.openSession(sessionId) } catch { /* A released session stays on disk; opening it is best-effort. */ }
       }
@@ -719,11 +718,11 @@ window.__ModuleLoader__.load({
             style: { ...card, padding: '12px 16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '12px 16px' },
           },
           metric(h, t('monitorStatus'), enabled ? t(mode) : t('disabled')),
-          metric(h, t('monitorModel'), modelLine(report, settings)),
+          metric(h, t('monitorModel'), modelLine(t, report, settings)),
           metric(h, t('monitorStrategy'), strategy),
-          metric(h, t('contextTokens'), contextTokenText(status, sessionId, report)),
+          metric(h, t('contextTokens'), contextTokenText(t, status, sessionId, report)),
           metric(h, t('totalChecks'), String(reports.length)),
-          metric(h, t('totalExtraCost'), sessionExtraCost(reports))),
+          metric(h, t('totalExtraCost'), sessionExtraCost(t, reports))),
           empty ? h('div', {
             style: { ...card, padding: '28px 20px', display: 'grid', gap: '8px', justifyItems: 'start' },
           },
@@ -762,7 +761,7 @@ window.__ModuleLoader__.load({
                     cursor: 'pointer',
                     font: 'inherit',
                   },
-                }, historyLabel(item))
+                }, historyLabel(t, item))
               })),
             expanded ? h(React.Fragment, null,
             h('div', {
@@ -801,19 +800,19 @@ window.__ModuleLoader__.load({
               h('p', { style: { margin: 0, fontSize: '14px', lineHeight: '22px', whiteSpace: 'pre-wrap' } }, report.recommendation)),
             h('div', { style: { display: 'grid', gap: '4px' } },
               h('div', { style: detail }, t('modelConfig')),
-              h('p', { 'data-harness-model-config': 'yes', style: { margin: '2px 0 0', fontSize: '13px', lineHeight: '20px' } }, modelLine(report, settings))),
+              h('p', { 'data-harness-model-config': 'yes', style: { margin: '2px 0 0', fontSize: '13px', lineHeight: '20px' } }, modelLine(t, report, settings))),
             report.released === false ? h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
               report.inspectorSessionId ? h('button', {
                 type: 'button',
                 'data-harness-open-session': report.inspectorSessionId,
-                onClick: () => openHidden(report.inspectorSessionId),
+                onClick: () => openHidden(ctx.uiWorkspace, report.inspectorSessionId),
                 style: buttonStyle(false, false),
               }, t('openSession')) : null,
               (report.probeSessionIds ?? []).map((id) => h('button', {
                 key: id,
                 type: 'button',
                 'data-harness-open-session': id,
-                onClick: () => openHidden(id),
+                onClick: () => openHidden(ctx.uiWorkspace, id),
                 style: buttonStyle(false, false),
               }, t('openSession')))) : null,
             h('p', { style: hint }, t(mode))
