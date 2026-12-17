@@ -520,6 +520,7 @@ window.__ModuleLoader__.load({
               h('h2', { style: { margin: 0, fontSize: '18px', lineHeight: '28px', fontWeight: 500 } }, t('title')),
               h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
                 pill(h, t(draft.mode), draft.mode === 'intervene' ? 'warning' : 'neutral'),
+                h('span', { style: { fontSize: '13px', lineHeight: '20px', color: 'var(--dsw-alias-label-secondary)' } }, t('enabled')),
                 toggle(h, {
                   name: 'enabled',
                   label: t('enabled'),
