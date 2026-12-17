@@ -33,6 +33,11 @@ export interface StatusTick {
   reactivate: boolean
   /** Prefix bytes of the checked snapshot. Older notes omit it. */
   prefixBytes?: number
+  /**
+   * Rule matrix copied from the note for this check. The stored tick stays
+   * without it; the settings response adds it so a session view can filter.
+   */
+  rules?: readonly StatusRule[]
 }
 
 export interface StatusRule {
@@ -127,7 +132,7 @@ export class StatusBoard {
     }
     return {
       settings,
-      ticks: this.notes.map((note) => note.tick),
+      ticks: this.notes.map((note) => tickView(note)),
       probes: this.notes.flatMap((note) => [note.probe, note.semantic].flatMap((probe) => probe === null ? [] : [probe])),
       rules,
       summary: summaryOf(this.notes),
@@ -209,6 +214,11 @@ function tickFrom(value: unknown): StatusTick | undefined {
     reactivate: row.reactivate === true,
     ...prefixBytesOf(row.prefixBytes),
   }
+}
+
+function tickView(note: StatusNote): StatusTick {
+  if (note.rules.length === 0) return note.tick
+  return { ...note.tick, rules: note.rules }
 }
 
 function prefixBytesOf(value: unknown): { prefixBytes: number } | Record<string, never> {

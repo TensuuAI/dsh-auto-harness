@@ -199,6 +199,39 @@ describe('settings surface', () => {
     }
   })
 
+  it('copies a check\'s rules onto its snapshot tick and leaves another session\'s tick alone', () => {
+    const board = new StatusBoard()
+    const base = {
+      level: 'L0',
+      ruleId: null,
+      fire: false,
+      kind: null,
+      mutatedPrimary: false as const,
+      suppressed: null,
+      toolCalls: 0,
+      reminder: null,
+      injected: false,
+      reactivate: false,
+    }
+    board.record({
+      tick: { ...base, sessionId: 'session-a', snapshotId: 'snap-a', action: 'observe' },
+      probe: null,
+      semantic: null,
+      rules: [{ ruleId: 'no-auto-git-commit', status: 'Fail', tier: 'high', stale: false, score: 1 }],
+    })
+    board.record({
+      tick: { ...base, sessionId: 'session-b', snapshotId: 'snap-b', action: 'observe' },
+      probe: null,
+      semantic: null,
+      rules: [],
+    })
+    const view = board.snapshot({ enabled: true, mode: 'observe', contextTokenInterval: 1 })
+    assert.equal(view.ticks[0]?.rules?.[0]?.ruleId, 'no-auto-git-commit')
+    assert.equal(view.ticks[0]?.rules?.[0]?.status, 'Fail')
+    assert.equal(view.ticks[1]?.rules, undefined)
+    assert.equal(view.rules[0]?.ruleId, 'no-auto-git-commit')
+  })
+
   it('drops a secret from the status file and ignores a torn file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'harness-status-secret-'))
     const path = join(dir, 'status.json')

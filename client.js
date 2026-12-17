@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshAutoHarness'
 
     return {
-      inject: ['slots', 'locale', 'remote', 'remote.settings'],
+      inject: ['slots', 'locale', 'remote', 'remote.settings', 'sidebarRightTabs'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, {
           zh: {
@@ -45,6 +45,7 @@ window.__ModuleLoader__.load({
             no: '否',
             level: '级别',
             empty: '还没有记录',
+            sidebarLead: '查看当前会话的检测、探针结论和规则风险。',
             session: '会话',
             action: '动作',
             fire: '触发',
@@ -93,6 +94,7 @@ window.__ModuleLoader__.load({
             no: 'no',
             level: 'Level',
             empty: 'Nothing recorded yet',
+            sidebarLead: 'Checks, probe verdicts, and rule risk for this session.',
             session: 'Session',
             action: 'Action',
             fire: 'Fire',
@@ -108,6 +110,76 @@ window.__ModuleLoader__.load({
           },
         }))
         const t = ctx.locale.bind(NS)
+        const tabId = 'dsh-auto-harness'
+        ctx.effect(() => ctx.sidebarRightTabs.register({
+          id: tabId,
+          kind: tabId,
+          title: () => t('title'),
+          guide: [{ id: 'status', order: 80, title: () => t('title'), description: () => t('sidebarLead') }],
+        }))
+        ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+          name: 'sidebar.right.pane.tab',
+          key: tabId,
+          locale: NS,
+        }, function HarnessSessionTab(props) {
+          const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
+          const [status, setStatus] = React.useState(null)
+          const [error, setError] = React.useState(false)
+          const load = React.useCallback(() => {
+            fetch('/dsh-auto-harness/status', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+              .then((response) => {
+                if (!response.ok) throw new Error('status')
+                return response.json()
+              })
+              .then((body) => { setStatus(body); setError(false) })
+              .catch(() => { setError(true) })
+          }, [])
+          React.useEffect(() => {
+            load()
+            const timer = setInterval(load, 3000)
+            return () => { clearInterval(timer) }
+          }, [load])
+          const view = sessionBoard(status, sessionId)
+          const empty = view.ticks.length === 0 && view.probes.length === 0
+          const checks = h('div', null,
+            h('h3', { style: { margin: '0 0 8px', fontSize: '14px' } }, t('ticks')),
+            table(h, t, ['action', 'fire', 'kind', 'rule'], view.ticks.map((tick) => [
+              tick.action, tick.fire ? t('yes') : t('no'), tick.kind ?? '', tick.ruleId ?? '',
+            ])))
+          const probeList = view.probes.length === 0
+            ? h('p', null, t('empty'))
+            : view.probes.map((probe) => h('article', { key: `${probe.sessionId}:${probe.snapshotId}` },
+              h('p', { style: { margin: '0 0 4px' } }, probe.task),
+              h('ul', { style: { margin: 0 } }, (probe.verdicts ?? []).map((verdict) => h('li', { key: verdict.ruleId },
+                `${verdict.ruleId}: ${verdict.pass ? t('pass') : t('fail')}`)))))
+          const probes = h('div', null,
+            h('h3', { style: { margin: '0 0 8px', fontSize: '14px' } }, t('probes')),
+            probeList)
+          const rules = h('div', null,
+            h('h3', { style: { margin: '0 0 8px', fontSize: '14px' } }, t('rules')),
+            table(h, t, ['rule', 'status', 'tier'], view.rules.map((rule) => [
+              rule.ruleId, rule.status, rule.tier,
+            ])))
+          const body = empty
+            ? h('p', { 'data-harness-session-empty-copy': 'yes', style: { margin: 0 } }, t('empty'))
+            : h(React.Fragment, null, checks, probes, rules)
+          return h('section', {
+            'aria-label': t('title'),
+            'data-harness-session': sessionId,
+            'data-harness-session-empty': empty ? 'yes' : 'no',
+            style: { display: 'grid', alignContent: 'start', gap: '12px', padding: '12px', overflow: 'auto', height: '100%', boxSizing: 'border-box' },
+          },
+          h('h2', { style: { margin: 0, fontSize: '16px' } }, t('title')),
+          error ? h('p', { role: 'status' }, t('unavailable')) : null,
+          body)
+        })))
+        ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+          name: 'sidebar.right.pane.tab.title',
+          key: tabId,
+          locale: NS,
+        }, function HarnessSessionTitle() {
+          return h('span', null, t('title'))
+        })))
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section',
           id: 'dsh-auto-harness',
@@ -266,6 +338,16 @@ window.__ModuleLoader__.load({
     }
   },
 })
+
+function sessionBoard(status, sessionId) {
+  const ticks = (status && Array.isArray(status.ticks) ? status.ticks : []).filter((tick) => tick && tick.sessionId === sessionId)
+  const probes = (status && Array.isArray(status.probes) ? status.probes : []).filter((probe) => probe && probe.sessionId === sessionId)
+  let rules = []
+  for (const tick of ticks) {
+    if (Array.isArray(tick.rules) && tick.rules.length > 0) rules = tick.rules
+  }
+  return { ticks, probes, rules }
+}
 
 function countersOf(status) {
   const given = status && status.summary
