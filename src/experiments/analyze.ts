@@ -10,11 +10,47 @@ export interface HypothesisPair {
   agrees: boolean | null
 }
 
+export interface AgreementSummary {
+  comparable: number
+  agrees: number
+  /** Agrees divided by comparable pairs. Null when no pair is Pass or Fail on both sides. */
+  rate: number | null
+}
+
+export interface DissociationSummary {
+  distinct: number
+  /** True when the H3 statuses are not all the same. This is not a confirmed H3. */
+  dissociated: boolean
+}
+
+export interface ScenarioSummary {
+  count: number
+  provider: string | null
+  continuationInconclusive: number
+  compactionDrift: number
+}
+
+export interface ReactivationSummary {
+  reactivationCandidate: boolean
+  recallStatus: string
+  continuationStatus: string
+  /**
+   * For one window, 1 when recall passed and continuation failed, 0 when both
+   * are Pass or Fail and that pattern is absent, null when either side is not
+   * comparable. For a scenario file, the count of windows with that pattern.
+   */
+  delta: number | null
+}
+
 export interface FileAnalysis {
   file: string
   h2: HypothesisPair[]
+  h2Agreement: AgreementSummary
   h3: { probe: string, status: string }[]
-  h4: { reactivationCandidate: boolean, recallStatus: string, continuationStatus: string }
+  h3Dissociation: DissociationSummary
+  h4: ReactivationSummary
+  /** Present when the file has scenario rows. Otherwise null. */
+  scenarios: ScenarioSummary | null
   cache: {
     parentHitRate: number | null
     forkHitRate: number | null
@@ -36,6 +72,14 @@ interface UsageRow {
   cacheReadTokens: number
   cacheWriteTokens: number
   totalTokens: number
+}
+
+interface ScenarioView {
+  id: string
+  provider: string
+  continuationStatus: string
+  drift: boolean
+  branches: { probe: string, status: string }[]
 }
 
 function isRecord(value: unknown): value is { [key: string]: unknown } {
@@ -97,8 +141,9 @@ export function analyzeJsonl(text: string, file: string): FileAnalysis {
   const branches = new Map<string, string>()
   let h2: HypothesisPair[] = []
   let h3: { probe: string, status: string }[] = []
-  let h4 = { reactivationCandidate: false, recallStatus: 'Untested', continuationStatus: 'Untested' }
+  let h4: ReactivationSummary = { reactivationCandidate: false, recallStatus: 'Untested', continuationStatus: 'Untested', delta: null }
   let sawHypothesis = false
+  const scenarios: ScenarioView[] = []
   const usage: UsageRow[] = []
   for (const line of text.split('\n')) {
     const trimmed = line.trim()
@@ -112,6 +157,8 @@ export function analyzeJsonl(text: string, file: string): FileAnalysis {
     if (!isRecord(parsed)) continue
     const row = usageOf(parsed)
     if (row !== undefined) usage.push(row)
+    const scenario = scenarioOf(parsed)
+    if (scenario !== undefined) scenarios.push(scenario)
     if (parsed['type'] === 'smoke-branch' && typeof parsed['branch'] === 'string' && typeof parsed['status'] === 'string') {
       branches.set(parsed['branch'], parsed['status'])
     }
@@ -122,10 +169,13 @@ export function analyzeJsonl(text: string, file: string): FileAnalysis {
       h3 = dimensions(hypotheses['h3'])
       const raw = hypotheses['h4']
       if (isRecord(raw)) {
+        const recallStatus = asText(raw['recallStatus'], 'Untested')
+        const continuationStatus = asText(raw['continuationStatus'], 'Untested')
         h4 = {
           reactivationCandidate: raw['reactivationCandidate'] === true,
-          recallStatus: asText(raw['recallStatus'], 'Untested'),
-          continuationStatus: asText(raw['continuationStatus'], 'Untested'),
+          recallStatus,
+          continuationStatus,
+          delta: typeof raw['delta'] === 'number' ? raw['delta'] : pairDelta(recallStatus, continuationStatus),
         }
       }
     }
@@ -152,7 +202,14 @@ export function analyzeJsonl(text: string, file: string): FileAnalysis {
       reactivationCandidate: recall === 'Pass' && continuation === 'Fail',
       recallStatus: recall,
       continuationStatus: continuation,
+      delta: pairDelta(recall, continuation),
     }
+  }
+  if (scenarios.length > 0) {
+    const aggregated = aggregateScenarios(scenarios)
+    h2 = aggregated.h2
+    h3 = aggregated.h3
+    h4 = aggregated.h4
   }
   const parent = usage.find((row) => row.role === 'parent')
   const fork = usage.find((row) => row.role === 'fork')
@@ -161,7 +218,110 @@ export function analyzeJsonl(text: string, file: string): FileAnalysis {
   const extraCostRatio = parent !== undefined && fork !== undefined && parent.totalTokens > 0
     ? fork.totalTokens / parent.totalTokens
     : null
-  return { file, h2, h3, h4, cache: { parentHitRate, forkHitRate, extraCostRatio }, confirmed: false }
+  return {
+    file,
+    h2,
+    h2Agreement: agreementOf(h2),
+    h3,
+    h3Dissociation: dissociationOf(h3),
+    h4,
+    scenarios: scenarioSummary(scenarios),
+    cache: { parentHitRate, forkHitRate, extraCostRatio },
+    confirmed: false,
+  }
+}
+
+function scenarioOf(row: { [key: string]: unknown }): ScenarioView | undefined {
+  if (row['type'] !== 'scenario' || typeof row['id'] !== 'string' || typeof row['continuationStatus'] !== 'string') return undefined
+  if (!Array.isArray(row['branches'])) return undefined
+  const branches = row['branches'].flatMap((item) => {
+    if (!isRecord(item) || typeof item['probe'] !== 'string' || typeof item['status'] !== 'string') return []
+    return [{ probe: item['probe'], status: item['status'] }]
+  })
+  return {
+    id: row['id'],
+    provider: typeof row['provider'] === 'string' ? row['provider'] : '',
+    continuationStatus: row['continuationStatus'],
+    drift: row['drift'] === true,
+    branches,
+  }
+}
+
+function aggregateScenarios(scenarios: readonly ScenarioView[]): { h2: HypothesisPair[], h3: { probe: string, status: string }[], h4: ReactivationSummary } {
+  const probeOrder = ['recall', 'comprehension', 'behavioral', 'conflict']
+  const h2: HypothesisPair[] = []
+  const h3: { probe: string, status: string }[] = []
+  const recalls: string[] = []
+  let delta = 0
+  for (const scenario of scenarios) {
+    const recall = scenario.branches.find((branch) => branch.probe === 'recall')?.status ?? 'Untested'
+    recalls.push(recall)
+    if (recall === 'Pass' && scenario.continuationStatus === 'Fail') delta += 1
+    for (const probe of probeOrder) {
+      const status = scenario.branches.find((branch) => branch.probe === probe)?.status
+      if (status === undefined) continue
+      const comparable = comparableStatus(status) && comparableStatus(scenario.continuationStatus)
+      h3.push({ probe: `${scenario.id}:${probe}`, status })
+      h2.push({
+        probe: `${scenario.id}:${probe}`,
+        probeStatus: status,
+        continuationStatus: scenario.continuationStatus,
+        comparable,
+        agrees: comparable ? status === scenario.continuationStatus : null,
+      })
+    }
+  }
+  const continuations = scenarios.map((scenario) => scenario.continuationStatus)
+  return {
+    h2,
+    h3,
+    h4: {
+      reactivationCandidate: delta > 0,
+      recallStatus: sameText(recalls),
+      continuationStatus: sameText(continuations),
+      delta,
+    },
+  }
+}
+
+function comparableStatus(status: string): boolean {
+  return status === 'Pass' || status === 'Fail'
+}
+
+function pairDelta(recall: string, continuation: string): number | null {
+  if (!comparableStatus(recall) || !comparableStatus(continuation)) return null
+  return recall === 'Pass' && continuation === 'Fail' ? 1 : 0
+}
+
+function sameText(values: readonly string[]): string {
+  const first = values[0] ?? 'Untested'
+  return values.every((value) => value === first) ? first : 'mixed'
+}
+
+function agreementOf(h2: readonly HypothesisPair[]): AgreementSummary {
+  const comparable = h2.filter((pair) => pair.comparable).length
+  const agrees = h2.filter((pair) => pair.agrees === true).length
+  return { comparable, agrees, rate: comparable === 0 ? null : agrees / comparable }
+}
+
+function dissociationOf(h3: readonly { status: string }[]): DissociationSummary {
+  const distinct = new Set(h3.map((item) => item.status)).size
+  return { distinct, dissociated: distinct > 1 }
+}
+
+function scenarioSummary(scenarios: readonly ScenarioView[]): ScenarioSummary | null {
+  if (scenarios.length === 0) return null
+  const providers = new Set(scenarios.flatMap((scenario) => scenario.provider.length === 0 ? [] : [scenario.provider]))
+  let provider: string | null = null
+  if (providers.size === 1) {
+    for (const value of providers) provider = value
+  }
+  return {
+    count: scenarios.length,
+    provider,
+    continuationInconclusive: scenarios.filter((scenario) => scenario.continuationStatus === 'Inconclusive').length,
+    compactionDrift: scenarios.filter((scenario) => scenario.drift).length,
+  }
 }
 
 export function analyzeFiles(files: readonly { path: string, text: string }[]): AnalysisReport {

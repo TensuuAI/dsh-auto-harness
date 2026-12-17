@@ -188,10 +188,12 @@ export {
   EXPERIMENT_BRANCHES,
   runFiveBranchExperiment,
   runFixtureExperiment,
+  runScenarioSuite,
   type BranchReport,
   type BranchSpec,
   type ExperimentBranchId,
   type ExperimentInspector,
   type ExperimentReport,
   type HypothesisRecord,
+  type ScenarioSuite,
 } from './experiments/index.ts'

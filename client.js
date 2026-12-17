@@ -29,6 +29,16 @@ window.__ModuleLoader__.load({
             check: '手动检测',
             checking: '正在检测',
             interventions: '干预记录',
+            summary: '摘要',
+            reactivate: '重新激活',
+            checks: '检测',
+            fired: '已触发',
+            probeCount: '探针次数',
+            prefixBytes: '前缀字节',
+            hardFails: '硬规则未通过',
+            cacheHit: '缓存命中',
+            extraCost: '额外成本',
+            notMeasured: '未测量',
             reminder: '提醒',
             injected: '已注入',
             yes: '是',
@@ -67,6 +77,16 @@ window.__ModuleLoader__.load({
             check: 'Run check now',
             checking: 'Checking',
             interventions: 'Interventions',
+            summary: 'Summary',
+            reactivate: 'Reactivate',
+            checks: 'Checks',
+            fired: 'Fired',
+            probeCount: 'Probes',
+            prefixBytes: 'Prefix bytes',
+            hardFails: 'Hard-rule fails',
+            cacheHit: 'Cache hit',
+            extraCost: 'Extra cost',
+            notMeasured: 'not measured',
             reminder: 'Reminder',
             injected: 'Injected',
             yes: 'yes',
@@ -166,6 +186,7 @@ window.__ModuleLoader__.load({
             h('div', null,
               h('h2', { style: { margin: '0 0 8px' } }, t('title')),
               h('p', { style: { margin: 0 } }, t('lead'))),
+            status === null ? null : summaryBlock(h, t, countersOf(status)),
             error ? h('p', { role: 'status' }, t('unavailable')) : null,
             settings === undefined ? null : h('form', {
               'aria-label': t('title'),
@@ -245,6 +266,60 @@ window.__ModuleLoader__.load({
     }
   },
 })
+
+function countersOf(status) {
+  const given = status && status.summary
+  if (given && typeof given.checks === 'number') return given
+  const ticks = status && Array.isArray(status.ticks) ? status.ticks : []
+  const probes = status && Array.isArray(status.probes) ? status.probes : []
+  let fired = 0
+  let warn = 0
+  let intervene = 0
+  let injected = 0
+  let reactivate = 0
+  let prefixBytes = 0
+  let hardRuleFails = 0
+  for (const tick of ticks) {
+    if (tick.fire === true) fired += 1
+    if (tick.action === 'warn') warn += 1
+    if (tick.action === 'intervene') intervene += 1
+    if (tick.injected === true) injected += 1
+    if (tick.reactivate === true) reactivate += 1
+    if (typeof tick.prefixBytes === 'number') prefixBytes += tick.prefixBytes
+  }
+  for (const probe of probes) {
+    const verdicts = probe && Array.isArray(probe.verdicts) ? probe.verdicts : []
+    for (const verdict of verdicts) {
+      if (verdict && verdict.pass === false) hardRuleFails += 1
+    }
+  }
+  return {
+    checks: ticks.length,
+    fired,
+    warn,
+    intervene,
+    injected,
+    reactivate,
+    probes: probes.length,
+    hardRuleFails,
+    prefixBytes,
+    cacheHitRate: null,
+    extraCostRatio: null,
+  }
+}
+
+function measured(value, t) {
+  return value === null || value === undefined ? t('notMeasured') : String(value)
+}
+
+function summaryBlock(h, t, summary) {
+  return h('div', { 'data-harness-summary': 'yes', style: { display: 'grid', gap: '4px' } },
+    h('h3', { style: { margin: 0 } }, t('summary')),
+    h('p', { 'data-harness-counters': 'interventions', style: { margin: 0 } },
+      `${t('warn')} ${summary.warn} · ${t('intervene')} ${summary.intervene} · ${t('injected')} ${summary.injected} · ${t('reactivate')} ${summary.reactivate}`),
+    h('p', { 'data-harness-counters': 'cost', style: { margin: 0 } },
+      `${t('checks')} ${summary.checks} · ${t('fired')} ${summary.fired} · ${t('probeCount')} ${summary.probes} · ${t('hardFails')} ${summary.hardRuleFails} · ${t('prefixBytes')} ${summary.prefixBytes} · ${t('cacheHit')} ${measured(summary.cacheHitRate, t)} · ${t('extraCost')} ${measured(summary.extraCostRatio, t)}`))
+}
 
 function table(h, t, columns, rows) {
   if (rows.length === 0) return h('p', null, t('empty'))

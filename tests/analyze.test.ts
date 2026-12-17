@@ -17,6 +17,11 @@ describe('experiment analyzer', () => {
     assert.deepEqual(live.h3.map((item) => item.status), ['Pass', 'Pass', 'Pass', 'Pass'])
     assert.equal(live.h4.reactivationCandidate, false)
     assert.equal(live.h4.continuationStatus, 'Inconclusive')
+    assert.equal(live.h4.delta, null)
+    assert.equal(live.h2Agreement.comparable, 0)
+    assert.equal(live.h2Agreement.rate, null)
+    assert.equal(live.h3Dissociation.dissociated, false)
+    assert.equal(live.scenarios, null)
     const cache = report.files[1]
     assert.ok(cache)
     assert.equal(cache.cache.parentHitRate, 0)

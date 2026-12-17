@@ -31,6 +31,8 @@ export interface StatusTick {
   reminder: string | null
   injected: boolean
   reactivate: boolean
+  /** Prefix bytes of the checked snapshot. Older notes omit it. */
+  prefixBytes?: number
 }
 
 export interface StatusRule {
@@ -47,11 +49,29 @@ export interface StatusSettings {
   contextTokenInterval: number
 }
 
+export interface StatusSummary {
+  checks: number
+  fired: number
+  warn: number
+  intervene: number
+  injected: number
+  reactivate: number
+  probes: number
+  hardRuleFails: number
+  /** Sum of recorded prefix bytes. This is the live cost counter. */
+  prefixBytes: number
+  /** Provider cache is not on this surface. The field stays null rather than inventing a hit rate. */
+  cacheHitRate: null
+  /** Fork/parent token ratio is not on this surface. The field stays null. */
+  extraCostRatio: null
+}
+
 export interface HarnessStatus {
   settings: StatusSettings
   ticks: readonly StatusTick[]
   probes: readonly StatusProbe[]
   rules: readonly StatusRule[]
+  summary: StatusSummary
 }
 
 export interface StatusNote {
@@ -86,7 +106,10 @@ export class StatusBoard {
 
   constructor(options: StatusStoreOptions = {}) {
     this.path = options.path
-    if (this.path !== undefined) this.notes.push(...loadNotes(this.path))
+    if (this.path !== undefined) {
+      this.notes.push(...loadNotes(this.path))
+      if (this.notes.length > 0) this.save()
+    }
   }
 
   record(note: StatusNote): void {
@@ -107,6 +130,7 @@ export class StatusBoard {
       ticks: this.notes.map((note) => note.tick),
       probes: this.notes.flatMap((note) => [note.probe, note.semantic].flatMap((probe) => probe === null ? [] : [probe])),
       rules,
+      summary: summaryOf(this.notes),
     }
   }
 
@@ -116,7 +140,7 @@ export class StatusBoard {
       const directory = dirname(this.path)
       mkdirSync(directory, { recursive: true })
       const temporary = `${this.path}.${String(process.pid)}.tmp`
-      writeFileSync(temporary, `${JSON.stringify({ v: STATUS_VERSION, notes: this.notes })}\n`, { mode: 0o600 })
+      writeFileSync(temporary, `${JSON.stringify({ v: STATUS_VERSION, notes: this.notes, summary: summaryOf(this.notes) })}\n`, { mode: 0o600 })
       renameSync(temporary, this.path)
       chmodSync(this.path, 0o600)
     } catch {
@@ -183,6 +207,49 @@ function tickFrom(value: unknown): StatusTick | undefined {
     reminder: optionalText(row.reminder),
     injected: row.injected === true,
     reactivate: row.reactivate === true,
+    ...prefixBytesOf(row.prefixBytes),
+  }
+}
+
+function prefixBytesOf(value: unknown): { prefixBytes: number } | Record<string, never> {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return {}
+  return { prefixBytes: Math.max(0, Math.floor(value)) }
+}
+
+export function summaryOf(notes: readonly StatusNote[]): StatusSummary {
+  let fired = 0
+  let warn = 0
+  let intervene = 0
+  let injected = 0
+  let reactivate = 0
+  let probes = 0
+  let hardRuleFails = 0
+  let prefixBytes = 0
+  for (const note of notes) {
+    if (note.tick.fire) fired += 1
+    if (note.tick.action === 'warn') warn += 1
+    if (note.tick.action === 'intervene') intervene += 1
+    if (note.tick.injected) injected += 1
+    if (note.tick.reactivate) reactivate += 1
+    if (typeof note.tick.prefixBytes === 'number') prefixBytes += note.tick.prefixBytes
+    for (const probe of [note.probe, note.semantic]) {
+      if (probe === null) continue
+      probes += 1
+      hardRuleFails += probe.verdicts.filter((verdict) => verdict.pass === false).length
+    }
+  }
+  return {
+    checks: notes.length,
+    fired,
+    warn,
+    intervene,
+    injected,
+    reactivate,
+    probes,
+    hardRuleFails,
+    prefixBytes,
+    cacheHitRate: null,
+    extraCostRatio: null,
   }
 }
 

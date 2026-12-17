@@ -38,6 +38,7 @@
     "test:dsh-runtime": "node --import tsx --test tests/dsh-runtime.integration.test.ts",
     "test:cache-bench": "node --import tsx tests/cache-bench.command.ts",
     "test:experiment": "node --import tsx src/experiments/cli.ts",
+    "test:scenarios": "node --import tsx src/experiments/scenarios/cli.ts && npm run analyze -- tests/experiments/scenarios/last-run.jsonl",
     "analyze": "node --import tsx src/experiments/analyze.ts",
     "test:live-smoke": "node --import tsx tests/experiments/live-smoke.command.ts"
   },

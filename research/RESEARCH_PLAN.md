@@ -45,6 +45,8 @@ These are untested.
 
 `runFiveBranchExperiment` opens these five branches on one InferenceSnapshot. Snapshot Replay is the default. A fork branch stays `inputEqual: false`. The continuation gets no probe reminder. Empty evidence is `Inconclusive`, not a pass. A hard-rule Fail overrides an inspector Pass. The report stores H2 agreement, H3 statuses, and an H4 reactivation candidate. None of those fields means the hypothesis is confirmed.
 
+`npm run test:scenarios` replays that protocol on a scripted `harness-local` subject. The windows are multi-turn coding traces: distraction, a compaction boundary, a text recall beside a tool-call continuation, and a recall-versus-continuation delta. Continuation evidence is an intercepted tool call, so an empty text reply is not the score. The analyzer reports agreement, the status matrix, the reactivation count, and scripted prefix-byte cost. Cache read is 0 because this subject has no provider cache. The run stays unconfirmed.
+
 On one primary snapshot, open five branches:
 
 1. Recall probe.

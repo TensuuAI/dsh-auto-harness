@@ -1,4 +1,5 @@
-export { analyzeFiles, analyzeJsonl, type AnalysisReport, type FileAnalysis, type HypothesisPair } from './analyze.ts'
+export { analyzeFiles, analyzeJsonl, type AnalysisReport, type AgreementSummary, type DissociationSummary, type FileAnalysis, type HypothesisPair, type ReactivationSummary, type ScenarioSummary } from './analyze.ts'
+export { runScenarioSuite, type ScenarioSuite } from './scenarios/run.ts'
 export { runFixtureExperiment } from './cli.ts'
 export {
   EXPERIMENT_BRANCHES,

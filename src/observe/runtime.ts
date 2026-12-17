@@ -329,6 +329,7 @@ export class HarnessRuntime {
         reminder: action.reminder,
         injected,
         reactivate: action.reactivate,
+        prefixBytes: snapshot.prefixBytes,
       },
       semantic,
       probe: decision.fire ? {
