@@ -2,7 +2,7 @@
 
 [**中文**](#zh)
 
-Attention check for [DSH](https://github.com/deepseek-ai/deepseek-harness) Web. The package name is `dsh-auto-harness`. After a conversation grows, is compacted, or you ask for a check, the plugin writes questions from the project instructions already loaded in the session, compares them with answers from that point in the conversation, and saves one report.
+Attention check for [DSH](https://github.com/deepseek-ai/deepseek-harness) Web. The package name is `dsh-auto-harness`. It asks whether a long conversation still follows the project instructions DSH has already loaded, and it saves one report for each check.
 
 Version 0.1.0. Apache-2.0. Node.js 22 or newer. DSH `>=0.3.0-rc.2 <0.4.0`.
 
@@ -10,17 +10,152 @@ Version 0.1.0. Apache-2.0. Node.js 22 or newer. DSH `>=0.3.0-rc.2 <0.4.0`.
 
 ## Contents
 
-- [Install](#install)
-- [How a check runs](#how-a-check-runs)
+- [What Attention check does](#what-attention-check-does)
+- [When a check runs](#when-a-check-runs)
+- [What one check does](#what-one-check-does)
 - [Where a result shows up](#where-a-result-shows-up)
 - [Settings](#settings)
 - [The report](#the-report)
-- [A check you start by hand](#a-check-you-start-by-hand)
 - [Hidden conversations](#hidden-conversations)
 - [Extra-cost cap](#extra-cost-cap)
-- [How long things are kept](#how-long-things-are-kept)
+- [How long reports are kept](#how-long-reports-are-kept)
+- [Install](#install)
 - [Development](#development)
 - [中文说明](#zh)
+
+## What Attention check does
+
+A long session can lose instructions that were loaded at the start. Attention check does not search for those files, and it does not grade the chat with a fixed pass/fail board. DSH loads the project instructions into a hidden check conversation. The plugin asks that conversation for a few questions, gets an answer to each question from the main conversation as it stood at that moment, and writes one report about whether those answers still follow the loaded instructions.
+
+The questions have to be answerable from that frozen conversation, and they do not name the instruction they are testing. Each question also keeps a one-sentence basis: which loaded instruction it was checking.
+
+You stay in the same chat. The check does not run tools and does not edit the transcript. It does not pause or stop the session. **Record only** and **Show advice** leave the conversation unchanged. **Remind next turn** can place one reminder before the next turn.
+
+You meet the result in three places:
+
+- A badge on the composer, and the card that opens from it.
+- The check history, in a tab beside Chat and Trajectory, or in the right sidebar.
+- **Settings → Attention check**, for the model, the sizes, the cap, and how long the hidden conversations are kept.
+
+## When a check runs
+
+A finished turn can write a report for two automatic reasons. A button writes one for a third reason. Only one check runs at a time. A hidden check conversation or answer conversation never starts another check.
+
+**By hand.** **Run check now**, on the composer card or on an empty history, checks this session immediately. It does not wait for a size, and a spent extra-cost cap does not stop it. It does stop when **Turn checks on** is off, when a check is already running, or when the session has no saved turn yet. If this Web process still has the turn, it uses that turn. Otherwise it reads the stored session log. The answer fork includes the latest started point in that log, so the current turn is part of the comparison. A session with no project folder stops before any question is written.
+
+**After compaction.** After a completed turn, with **After the context is compacted** on, a higher compaction count than the one stored for this session writes one report. The first time the plugin sees a session, it stores the current count and does not write that report. A compaction report still runs when the extra-cost cap is already spent. That same turn does not also write a size report.
+
+**At a size.** If that turn was not a new compaction, and the extra-cost cap is not spent, the plugin looks at the size box. The conversation length is the bytes already sent, divided by 4. The first time that length reaches a configured size this session has not already reported, one report is written for the largest such size. A later, larger size can write another report. A size that was already reported is not reported again, and reaching a larger size also covers the smaller ones.
+
+`128K` is 128,000 tokens and `1M` is 1,000,000. Letter case does not matter. A percent is that share of the active model's context limit. If the limit cannot be read, the percent uses 1,000,000 tokens, so 80% is 800,000. A fixed size and a percent that land on the same token count are one size. A new install starts from `128K, 192K, 256K, 512K, 768K, 80%`.
+
+## What one check does
+
+Every trigger above follows the same steps.
+
+1. Open a hidden check conversation. Its id starts with `harness-inspector-`. The model is the one in settings, or this session's model when that field is empty. An empty thinking depth follows the provider default and is left off the request.
+2. Ask for the configured number of questions, each with a one-sentence basis. How detailed the questions are, how hard they are, and any extra requirements come from settings. The questions and the basis are written in the current Web interface language. English is used until the client has reported a language. If the reply is not the expected JSON, the plugin asks once more. If there is still no question, the check stops and the panel says that no check questions were written.
+3. For each question, open a hidden answer conversation. Its id starts with `harness-probe-`. An automatic check cuts that fork at the latest completed turn. A hand check cuts it at the latest started point. The answer uses this session's model. If an answer does not come back, the check stops.
+4. Send those questions and answers back to the check conversation and ask for the report: one status, the findings, a summary, and a recommendation, in the interface language. One retry if that reply is not the expected JSON. If it still is not, the panel says that no check report was written.
+5. Save the report under the next number, such as `#020`, and show it on the badge. Unless retention is **Keep and allow opening**, the live agents are closed. The saved report remains either way.
+
+The plugin remembers the interface language the Web client last sent. A hand check sends the language with the request. An automatic check uses the remembered one.
+
+## Where a result shows up
+
+Before any report, the composer badge says **No check yet**. While a hand check runs, it says **Checking**. After a report, it shows that report's status.
+
+![The composer badge for the latest check.](docs/images/dock-badge.png)
+
+*The latest report, collapsed to a badge on the composer.*
+
+Select the badge to open the card. The card has the status and the report number, the extra-cost notice when this session has reached the cap, a short summary, up to two finding titles, why the check ran, the question count, how much of the comparison answer was reused from earlier text, and the estimated extra cost. **Run check now** starts a hand check. **View all check records** opens the history. Escape, or a click outside the card, closes it.
+
+![The expanded composer card for report 020.](docs/images/dock-card.png)
+
+*The same badge opened. This profile had already reached the extra-cost cap, so the card says automatic size checks are paused. A hand check and a compaction report still run.*
+
+The history lists every report for this session, newest first. A row shows the report number and why it ran. Open a row for the questions, the answers, the findings, and, when retention kept the agents, the buttons that open those conversations. The history sits in a tab beside Chat and Trajectory. Settings can move that same panel to the right sidebar.
+
+## Settings
+
+Open **Settings**, then **Attention check**. The page is the profile-wide setup. A change is kept with **Save**.
+
+![Attention check settings, from the model through the size box.](docs/images/settings.png)
+
+*Model, size box, compaction, and the hand-check switch. The sizes in the box are whatever this profile last saved. A new install starts from `128K, 192K, 256K, 512K, 768K, 80%`.*
+
+![Retention, report cleanup, and the extra-cost cap.](docs/images/settings-lower.png)
+
+*Where the history sits, how long the hidden conversations and the saved reports last, and the extra-cost cap.*
+
+| Setting | Starting value | What a check uses it for |
+|---|---|---|
+| Turn checks on | On | Off skips automatic reports and **Run check now**. |
+| When a problem shows up | Record only | **Record only** saves the report and leaves the conversation unchanged. **Show advice** writes the advice in the report and still leaves the conversation unchanged. **Remind next turn** places one reminder before the next turn. The session is not paused or stopped. |
+| Model used for the check | This session's model | The check conversation uses this model and thinking depth. The list matches the session model picker. |
+| When the conversation reaches these sizes | `128K, 192K, 256K, 512K, 768K, 80%` | The sizes that can write a report. See [When a check runs](#when-a-check-runs). |
+| After the context is compacted | On | A new compaction summary can write one report. |
+| When you check by hand | On | The page saves this switch. **Run check now** writes a report while **Turn checks on** is on. |
+| Check again when risk rises | Off | The page saves this optional switch. The reports written by a check are still the hand check, the compaction report, and the size report. |
+| How detailed the questions are | Standard | Standard, Lightweight, or Strict. Standard covers loaded instructions a long conversation could lose. Lightweight keeps each question short. Strict presses on the instruction that is easiest to drift from. |
+| Extra requirements | Empty | Text added to the question prompt. |
+| How hard the questions are | Mixed | Simple prefers short routine checks. Mixed mixes a recall check with a behavioral check. Strict prefers conflict checks. |
+| Number of questions | 3 | A whole number from 1 to 8. |
+| Adjust the questions when risk changes | Off | The page saves this optional switch. Question style still comes from the detail, the difficulty, the count, and any extra requirements. |
+| Instructions for writing the report | Empty | Empty asks whether the answers show context drift or attention loss. Other text replaces that sentence. The status still has to be one of the three labels below. |
+| Where the check results appear | Top session tab | Top session tab, or the right sidebar. |
+| How long the check conversations are kept | Close after use | See [Hidden conversations](#hidden-conversations). |
+| Delete old check reports | On, 7 days | See [How long reports are kept](#how-long-reports-are-kept). |
+| Limit on extra use by automatic checks | 0.05 | See [Extra-cost cap](#extra-cost-cap). |
+
+The settings page also shows the prompt that will be sent for the questions and the prompt that will be sent for the report. Both say that the writing follows the current interface language, and that the status stays one of the three fixed labels.
+
+## The report
+
+Each saved report has a number, the time, why it ran (`manual`, `compaction`, or a size such as `128K` or `80%`), how many times the context had been compacted, and a status. The prompt requires the status to be one of `正常`, `建议关注`, or `存在偏离`. The page shows that as **Normal**, **Needs attention**, or **Did not follow the instructions**.
+
+The body has, for each question:
+
+- the question
+- the answer from the conversation at that point
+- the project instruction it was checked against
+
+Then the findings (a title and a detail for each), the conclusion, and what to do. It also records the session model, the question count, the share of the comparison answer reused from earlier text, the extra tokens, and an estimated extra cost. The dollar figure is a list-price estimate, not a bill. A missing usage count is shown as **Not measured yet**.
+
+Reports are stored in the profile at `dsh-auto-harness/reports.json`, next to `status.json`. The files are written so only the owner can read them. **Export this round** downloads one report. **Export the check records** is on the settings page.
+
+## Hidden conversations
+
+The check conversation and the answer conversations are DSH subagent sessions, so they stay out of the left session list. Check conversations are named `harness-inspector-…`. Answer conversations are named `harness-probe-…`.
+
+| Retention | What you get |
+|---|---|
+| Close after use | The default. After the report is saved, the live check and answer agents are closed. The saved report remains. Closing an agent does not delete its session file. The open buttons are not shown. |
+| Keep and allow opening | The agents stay open. The report shows a hint and **Open check conversation**, plus **Open answer conversation** for each answer. With more than one answer, those buttons are numbered. |
+| Keep everything | The report also stores the snapshot id, the hidden session ids, the check model, the thinking depth, and the question count. The live agents are still closed, so the open buttons are not shown. |
+
+![A debug report with the hint and the two open buttons.](docs/images/report-open.png)
+
+*A report kept for opening. The hint sits above **Open check conversation** and **Open answer conversation**.*
+
+The hint reads: internal conversations kept in debug mode; the check conversation has this round's questions and report; an answer conversation has the reply from that point.
+
+**Open check conversation** and **Open answer conversation** prepare that hidden session, then show it in the main conversation. If that fails, the history says **Could not open this conversation** and adds a short reason. The browser console records the same failure under `[dsh-auto-harness]`.
+
+## Extra-cost cap
+
+Automatic size checks spend extra tokens on the check conversation and the answer conversations. The cap compares the extra tokens already spent on this session with the length of the current conversation. The length is the bytes already sent, divided by 4 and rounded, and at least 1. When that ratio reaches the cap, later size checks are skipped.
+
+The starting cap is `0.05`, five percent. `0` does not limit automatic checks. The field accepts `0` through `1`.
+
+A compaction report still runs after the cap is spent. **Run check now** still runs. The composer card and the history say so: automatic size checks are paused, and compaction checks and hand checks still run. Raise the limit in settings when you want size checks again.
+
+## How long reports are kept
+
+**Delete old check reports** is on by default and keeps 7 days. The plugin deletes saved reports and status notes older than that when it starts, and again about once an hour. Days are a whole number from 1 to 3650. Turning the switch off leaves those files untouched.
+
+This cleanup does not delete hidden session files. How long the live agents stay open is the retention setting above.
 
 ## Install
 
@@ -34,115 +169,6 @@ dsh --profile web --dump-config
 The dump should include a `# == dsh-auto-harness` layer. Start Web, or restart it if it was already running, and open **Settings**. **Attention check** is in the section list. The same plugin draws the badge on the composer and the report in the session.
 
 `cordis.patch.yml` in this package only inserts the plugin. Leave the profile's own patch file alone.
-
-## How a check runs
-
-Checks are on by default. A check uses two hidden conversations. It does not pause or stop the session. **Remind next turn** is the only mode that can place one reminder before the next turn.
-
-1. The check conversation writes the questions, then the report. Its model is the one you pick in settings. An empty model uses this session's model. An empty thinking depth follows the provider default and is left off the request.
-2. Each question is answered from a fork of the conversation at that point, on this session's model. The question has to be answerable from that frozen conversation.
-3. The report is written from those answers. Questions, finding titles, finding details, the summary, and the recommendation follow the Web interface language. Before any language has been remembered, that language is English.
-
-The plugin does not search for instruction files. DSH loads the project instructions into the check conversation the same way it loads them for a new session in that folder. A session with no project folder cannot be checked.
-
-Automatic checks run from the latest completed turn:
-
-- **After compaction.** When that switch is on, a new compaction summary writes one report. This still runs when the extra-cost cap is already spent, and that turn does not also write a size report.
-- **At a size.** When the conversation first reaches a size in the size box, one report is written for the largest size reached. A later, larger size can write another report. A fixed size and a percent that land on the same token count are one size. Size checks stop when the extra-cost cap is spent.
-
-The plugin does not check its own check conversations or answer conversations, so a check does not start another check.
-
-## Where a result shows up
-
-The composer shows the latest report as a small badge. Select it to open the card: status, report number, a short summary, why the check ran, and **Run check now**.
-
-![The composer badge for the latest check.](docs/images/dock-badge.png)
-
-*The latest report, collapsed to a badge on the composer.*
-
-![The expanded composer card for report 020.](docs/images/dock-card.png)
-
-*The same badge opened. This profile had already reached the extra-cost cap, so the card says automatic size checks are paused.*
-
-**View all check records** opens the full history. By default that history is a tab beside Chat and Trajectory. Settings can move it to the right sidebar instead.
-
-## Settings
-
-Open **Settings**, then **Attention check**. The page is the profile-wide setup. A change is saved with **Save**.
-
-![Attention check settings, from the model through the size box.](docs/images/settings.png)
-
-*Model, size box, compaction, and the hand-check switch. The sizes in the box are whatever this profile last saved. A new install starts from `128K, 192K, 256K, 512K, 768K, 80%`.*
-
-![Retention, report cleanup, and the extra-cost cap.](docs/images/settings-lower.png)
-
-*Where the history sits, how long the hidden conversations and the saved reports last, and the extra-cost cap.*
-
-| Setting | Starting value | What it does |
-|---|---|---|
-| Turn checks on | On | Off skips automatic checks and **Run check now**. |
-| When a problem shows up | Record only | **Record only** saves the report and leaves the conversation unchanged. **Show advice** writes the advice in the report and still leaves the conversation unchanged. **Remind next turn** places one reminder before the next turn. The session is not paused or stopped. |
-| Model used for the check | This session's model | Questions and the report use this model and thinking depth. The list matches the session model picker. |
-| When the conversation reaches these sizes | `128K, 192K, 256K, 512K, 768K, 80%` | `128K` is 128,000 tokens and `1M` is 1,000,000. `80%` is that share of the active model's context limit. If the limit cannot be read, the percent uses 1,000,000 tokens, so 80% is 800,000. |
-| After the context is compacted | On | One report after a new compaction summary. |
-| When you check by hand | On | **Run check now** writes one report. |
-| Check again when risk rises | Off | Optional extra check when risk rises. The checks above still run when this is off. |
-| How detailed the questions are | Standard | Standard, Lightweight, or Strict. The questions still come from the loaded instructions. |
-| Extra requirements | Empty | Text added to the question prompt. |
-| How hard the questions are | Mixed | Simple, Mixed, or Strict. |
-| Number of questions | 3 | A whole number from 1 to 8. |
-| Adjust the questions when risk changes | Off | Optional. The fixed way of asking still applies. |
-| Instructions for writing the report | Empty | Empty uses the built-in report instructions. |
-| Where the check results appear | Top session tab | Top session tab, or the right sidebar. |
-| How long the check conversations are kept | Close after use | See [Hidden conversations](#hidden-conversations). |
-| Delete old check reports | On, 7 days | See [How long things are kept](#how-long-things-are-kept). |
-| Limit on extra use by automatic checks | 0.05 | See [Extra-cost cap](#extra-cost-cap). |
-
-The settings page also shows the prompt that will be sent for the questions and the prompt that will be sent for the report. Both note that the writing follows the current interface language, and that the status stays one of the three fixed labels.
-
-## The report
-
-Each report has a number, a time, why it ran, and a status. The stored status is one of `正常`, `建议关注`, or `存在偏离`. The page shows that as **Normal**, **Needs attention**, or **Did not follow the instructions**.
-
-The body has the questions and the answers from that point in the conversation, the project instruction each question was checked against, what turned up, a conclusion, and what to do. It also records the check model, how many questions were asked, how much of the comparison answer was reused from earlier text, and an estimated extra cost. The dollar figure is a list-price estimate, not a bill.
-
-Reports are stored in the profile at `dsh-auto-harness/reports.json`, next to `status.json`. The files are written so only the owner can read them. **Export this round** downloads one report. **Export the check records** is on the settings page.
-
-## A check you start by hand
-
-**Run check now** is on the composer card and on an empty history. It checks the current conversation immediately. It does not wait for a size, and it does not stop because the extra-cost cap or the automatic budget is already spent.
-
-It does stop when checks are turned off, when a check is already running, or when this session has no saved turn yet. A session with no project folder fails before any question is written.
-
-## Hidden conversations
-
-The check conversation and the answer conversations are DSH subagent sessions. They stay out of the left session list. Check conversations are named `harness-inspector-…`. Answer conversations are named `harness-probe-…`. With more than one question, the answer buttons are numbered.
-
-| Retention | What you get |
-|---|---|
-| Close after use | The default. After the report is saved, the live check and answer agents are closed. The saved report remains. Closing an agent does not delete its session file. |
-| Keep and allow opening | The agents stay open. The report shows a hint and one button for the check conversation plus one for each answer. |
-| Keep everything | The report also stores the snapshot id, the hidden session ids, the check model, the thinking depth, and the question count. The live agents are still closed, so the open buttons are not shown. |
-
-![A debug report with the hint and the two open buttons.](docs/images/report-open.png)
-
-*A report kept for opening. The hint sits above **Open check conversation** and **Open answer conversation**.*
-
-Opening a button prepares that hidden session, then shows it in the main conversation. If that fails, the history says it could not open the conversation, and the browser console records the reason under `[dsh-auto-harness]`.
-
-## Extra-cost cap
-
-Automatic size checks spend extra tokens on the check conversation and the answer conversations. The cap compares those spent tokens with the length of the current conversation. The length is the bytes already sent, divided by 4 and rounded, and at least 1. When the ratio reaches the cap, later size checks are skipped.
-
-The starting cap is `0.05`, five percent. `0` does not limit automatic checks. The field accepts `0` through `1`.
-
-A report written because the context was compacted still runs after the cap is spent. **Run check now** still runs. The composer card says so when the cap has been reached for that session. You can raise the limit in settings.
-
-## How long things are kept
-
-**Delete old check reports** is on by default and keeps 7 days. The plugin deletes saved reports and status notes older than that when it starts, and again about once an hour. Days are a whole number from 1 to 3650. Turning the switch off leaves those files untouched.
-
-This cleanup does not delete hidden session files. How long those live agents stay open is the retention setting above.
 
 ## Development
 
@@ -161,69 +187,81 @@ node --import tsx --test tests/**/*.test.ts
 
 [English](#en)
 
-这是 DSH Web 的注意力检测插件。包名是 `dsh-auto-harness`。对话变长、上下文被压缩，或者你自己要求检查时，插件按这个会话里已经加载的项目说明来提问，再拿当时的对话回答来对照，并保存一份检查报告。
+这是 DSH Web 的注意力检测插件。包名是 `dsh-auto-harness`。它问的是：一段变长的对话，是否还遵守 DSH 已经加载的项目说明，并为每一次检查保存一份报告。
 
 版本 0.1.0。Apache-2.0。需要 Node.js 22 或更新版本，以及 DSH `>=0.3.0-rc.2 <0.4.0`。
 
 ## 目录
 
-- [安装](#install-zh)
-- [一次检查怎么跑](#run-zh)
+- [注意力检测做什么](#what-zh)
+- [什么时候会检查](#when-zh)
+- [一次检查的步骤](#one-zh)
 - [结果出现在哪里](#where-zh)
 - [设置](#settings-zh)
 - [报告](#report-zh)
-- [手动检测](#manual-zh)
 - [内部对话](#hidden-zh)
 - [额外费用上限](#cap-zh)
-- [记录保留多久](#keep-zh)
+- [报告保留多久](#keep-zh)
+- [安装](#install-zh)
 - [开发](#dev-zh)
 
-<a id="install-zh"></a>
-## 安装
+<a id="what-zh"></a>
+## 注意力检测做什么
 
-在运行 DSH 的机器上，把这份代码加进 Web 配置档。`dsh plugin` 会把参数转给该配置档里的 pnpm。这个包声明了 `dsh.bundle`，所以 DSH 会自己把这个包加进配置档的 bundle 列表：
+会话一长，开头加载的说明就可能跟丢。注意力检测自己不去找那些文件，也不用一张固定的通过/未通过表给聊天打分。DSH 把项目说明加载进一个隐藏的检查对话。插件请那个对话写出几个问题，再拿主对话在当时的样子来回答每个问题，然后写一份报告，看这些回答是否还遵守已加载的说明。
 
-```sh
-dsh plugin --profile web add /absolute/path/to/dsh-auto-harness
-dsh --profile web --dump-config
-```
+问题必须能只靠那段冻结的对话来答，而且问题里不点出它在测的那条说明。每个问题另外留一句依据：它对照的是哪一条已加载的说明。
 
-导出的配置里应有一层 `# == dsh-auto-harness`。然后启动 Web；如果 Web 已经在跑，重新启动它。打开**设置**，侧栏里有**注意力检测**。同一个插件会在输入栏显示徽章，并在会话里显示报告。
+你还留在同一个聊天里。检查不跑工具，也不改对话记录。它不会暂停或停掉会话。**只记录**和**给出建议**都不改对话。只有**下一轮提醒**会在下一轮之前放一条提醒。
 
-这个包里的 `cordis.patch.yml` 只负责插入插件。不要改配置档自己的补丁文件。
+结果出现在三个地方：
 
-<a id="run-zh"></a>
-## 一次检查怎么跑
+- 输入栏上的徽章，以及点开后的卡片。
+- 检查历史。它在「聊天」和「轨迹」旁边的标签里，也可以改到右侧边栏。
+- **设置 → 注意力检测**。这里选模型、长度、上限，以及内部对话留多久。
 
-检查默认是开的。一次检查用两个内部对话。它不会暂停或停掉会话。只有**下一轮提醒**会在下一轮之前放一条提醒。
+<a id="when-zh"></a>
+## 什么时候会检查
 
-1. 检查对话负责写问题和报告。模型用设置里选的那个。模型留空时，用这个会话自己的模型。思考深度留空时，跟随服务商的默认值，请求里不带这个字段。
-2. 每个问题都从当时的对话分叉出来回答，用的是这个会话的模型。问题必须能只靠那段冻结的对话来答。
-3. 报告根据这些回答来写。问题、发现的标题和说明、结论、下一步建议，都按 Web 界面语言来写。还没有记住任何语言时，用英语。
+一轮已经完成的对话，可以因为两个自动原因写报告。按钮是第三个原因。同一时间只跑一次检查。隐藏的检查对话和回答对话不会再引出下一次检查。
 
-插件自己不去找说明文件。DSH 会像给该目录里的新会话一样，把项目说明加载进检查对话。没有项目文件夹的会话不能检查。
+**手动。** 输入栏卡片上的**手动检测**，或空白历史里的同一个按钮，立刻检查这个会话。它不等到某个长度，额外费用已经到顶也不会拦住它。检查被关掉、已经有一次检查在跑，或者这个会话还没有保存过一轮对话时，它会停。这个 Web 进程还留着这一轮时，就用这一轮。否则就读已经存下的会话日志。回答用的分叉包含日志里最近一个已经开始的位置，所以当前这一轮也在对照里。没有项目文件夹的会话，在写出问题之前就会停。
 
-自动检查看的是最近一轮已经完成的对话：
+**上下文压缩之后。** **上下文压缩之后**开着时，压缩次数比这个会话记下的次数更高，就写一份报告。插件第一次见到一个会话时，只记下当前次数，不写这份报告。额外费用已经到顶时，压缩报告仍然会写。同一轮不再另写一份按长度触发的报告。
 
-- **上下文压缩之后。** 这个开关开着时，新的压缩摘要会写一份报告。额外费用已经到顶时，这一份仍然会写，而且这一轮不再另写一份按长度触发的报告。
-- **到达某个长度。** 对话第一次到达长度框里的某个大小时，按这次到达的最大那个大小写一份报告。以后到达更大的大小，可以再写一份。固定大小和百分比算出同一个 token 数时，只算一个大小。额外费用到顶之后，按长度触发的检查会停。
+**到达某个长度。** 这一轮不是新的压缩，而且额外费用还没到顶时，插件看长度框。对话长度是已经发送的字节数除以 4。这个长度第一次到达本会话还没报告过的某个大小时，按其中最大的那个大小写一份报告。以后到达更大的大小，可以再写一份。已经报告过的大小不会再报，到达更大的大小时，较小的那些也算覆盖过了。
 
-插件不会再检查自己的检查对话和回答对话，所以一次检查不会再引出下一次检查。
+`128K` 是 128,000 个 token，`1M` 是 1,000,000。大小写都可以。百分比是当前模型上下文上限的这个比例。读不到上限时，百分比按 1,000,000 个 token 算，所以 80% 是 800,000。固定大小和百分比算出同一个 token 数时，只算一个大小。新安装的起始值是 `128K, 192K, 256K, 512K, 768K, 80%`。
+
+<a id="one-zh"></a>
+## 一次检查的步骤
+
+上面三种触发走的是同一步骤。
+
+1. 打开一个隐藏的检查对话。编号以 `harness-inspector-` 开头。模型用设置里的那个；模型留空时，用这个会话自己的模型。思考深度留空时，跟随服务商的默认值，请求里不带这个字段。
+2. 按设置的数量要问题，每个问题带一句依据。问题写多细、难度、额外要求都来自设置。问题和依据按当前 Web 界面语言来写。客户端还没有报过语言时，用英语。回复不是要的 JSON 时，插件再问一次。仍然没有问题，检查就停，面板上会说没有写出检查问题。
+3. 每个问题打开一个隐藏的回答对话。编号以 `harness-probe-` 开头。自动检查把分叉切在最近一轮已经完成的对话。手动检查切在最近一个已经开始的位置。回答用这个会话的模型。没有回答回来，检查就停。
+4. 把问题和回答送回检查对话，请它写报告：一个状态、发现、结论和下一步建议，语言跟界面一致。回复不是要的 JSON 时再问一次。仍然不是，面板上会说没有写出检查报告。
+5. 报告按下一个编号保存，例如 `#020`，并显示在徽章上。保留方式不是**保留并允许打开**时，活动代理会关掉。已保存的报告两种情况下都还在。
+
+插件记住 Web 客户端最近一次报来的界面语言。手动检测把语言放在这次请求里。自动检查用记住的那个。
 
 <a id="where-zh"></a>
 ## 结果出现在哪里
 
-输入栏用一枚小徽章显示最近一份报告。点开后是一张卡：状态、报告编号、短摘要、这次为什么检查，以及**手动检测**。
+还没有任何报告时，输入栏徽章写着**还没检查**。手动检测进行中时，写着**正在检查**。有报告之后，徽章显示那份报告的状态。
 
 ![输入栏上最近一次检查的徽章。](docs/images/dock-badge.png)
 
 *最近一份报告收成输入栏上的一枚徽章。*
 
+点徽章打开卡片。卡片上有状态和报告编号；这个会话的额外费用已经到顶时，还有那条提示；然后是短摘要、最多两条发现标题、这次为什么检查、问题数量、对照回答里有多少是复用的已有文本，以及估算的额外费用。**手动检测**开始一次手动检查。**查看全部检查记录**打开历史。按 Escape，或点卡片外面，卡片会关上。
+
 ![报告 020 展开后的卡片。](docs/images/dock-card.png)
 
-*同一枚徽章点开之后。这个配置档的额外费用已经到顶，所以卡片写明按长度触发的自动检查先停着。*
+*同一枚徽章点开之后。这个配置档的额外费用已经到顶，所以卡片写明按长度触发的自动检查先停着。手动检测和压缩报告仍然会跑。*
 
-**查看全部检查记录** 打开完整历史。默认历史在「聊天」和「轨迹」旁边的顶部标签里。设置里可以改到右侧边栏。
+历史列出这个会话的每一份报告，新的在前。一行是报告编号和触发原因。点开一行可以看到问题、回答、发现；保留方式留下了代理时，还有打开那些对话的按钮。历史默认在「聊天」和「轨迹」旁边的标签里。设置里可以把同一块面板改到右侧边栏。
 
 <a id="settings-zh"></a>
 ## 设置
@@ -238,24 +276,24 @@ dsh --profile web --dump-config
 
 *历史放在哪里、内部对话和已保存的报告留多久，以及额外费用上限。*
 
-| 设置 | 起始值 | 作用 |
+| 设置 | 起始值 | 检查时怎么用 |
 |---|---|---|
-| 开启检查 | 开 | 关掉之后，自动检查和**手动检测**都不跑。 |
+| 开启检查 | 开 | 关掉之后，自动报告和**手动检测**都不跑。 |
 | 发现问题时 | 只记录 | **只记录**保存报告，对话不变。**给出建议**把建议写进报告，对话仍然不变。**下一轮提醒**在下一轮之前放一条提醒。会话不会被暂停或停掉。 |
-| 检查使用的模型 | 这个会话的模型 | 问题和报告用这里的模型和思考深度。列表与会话的模型选择器相同。 |
-| 对话到达这些大小时 | `128K, 192K, 256K, 512K, 768K, 80%` | `128K` 是 128,000 个 token，`1M` 是 1,000,000。`80%` 是当前模型上下文上限的这个比例。读不到上限时，百分比按 1,000,000 个 token 算，所以 80% 是 800,000。 |
-| 上下文压缩之后 | 开 | 出现新的压缩摘要后写一份报告。 |
-| 手动检测时 | 开 | 按**手动检测**写一份报告。 |
-| 风险升高时再检查 | 关 | 可选。风险升高时再查一次。关掉时，上面的检查照常跑。 |
-| 问题写多细 | 标准 | 标准、简略或严格。问题本身仍来自已加载的说明。 |
+| 检查使用的模型 | 这个会话的模型 | 检查对话用这里的模型和思考深度。列表与会话的模型选择器相同。 |
+| 对话到达这些大小时 | `128K, 192K, 256K, 512K, 768K, 80%` | 可以写出报告的那些大小。见[什么时候会检查](#when-zh)。 |
+| 上下文压缩之后 | 开 | 新的压缩摘要可以写一份报告。 |
+| 手动检测时 | 开 | 这一页会保存这个开关。**开启检查**开着时，**手动检测**会写一份报告。 |
+| 风险升高时再检查 | 关 | 这一页会保存这个可选开关。一次检查写出的报告，仍然是手动检查、压缩报告和按长度触发的报告。 |
+| 问题写多细 | 标准 | 标准、简略或严格。标准覆盖长对话可能丢掉的已加载说明。简略让每个问题保持短。严格盯着最容易偏离的那条说明。 |
 | 额外要求 | 空 | 加在写问题的提示后面。 |
-| 问题难度 | 混合 | 简单、混合或严格。 |
+| 问题难度 | 混合 | 简单偏向短的常规检查。混合把回忆检查和行为检查放在一起。严格偏向冲突检查。 |
 | 问题数量 | 3 | 1 到 8 的整数。 |
-| 风险变化时调整问题 | 关 | 可选。固定的提问方式仍然生效。 |
-| 写报告的说明 | 空 | 留空就用内置的报告说明。 |
+| 风险变化时调整问题 | 关 | 这一页会保存这个可选开关。问题风格仍然来自详细程度、难度、数量和额外要求。 |
+| 写报告的说明 | 空 | 留空时，问的是回答有没有表现出上下文偏离或注意力丢失。填了别的文字，就换掉这一句。状态仍然必须是下面三个标签之一。 |
 | 检查结果显示在哪里 | 顶部会话标签 | 顶部会话标签，或右侧边栏。 |
 | 检查对话保留多久 | 用完即关 | 见[内部对话](#hidden-zh)。 |
-| 删除旧的检查报告 | 开，7 天 | 见[记录保留多久](#keep-zh)。 |
+| 删除旧的检查报告 | 开，7 天 | 见[报告保留多久](#keep-zh)。 |
 | 自动检查的额外用量上限 | 0.05 | 见[额外费用上限](#cap-zh)。 |
 
 设置页还会显示写问题用的提示，以及写报告用的提示。两处都写明：文字跟随当前界面语言，状态仍然是那三个固定标签之一。
@@ -263,51 +301,66 @@ dsh --profile web --dump-config
 <a id="report-zh"></a>
 ## 报告
 
-每份报告有编号、时间、触发原因和状态。存下来的状态是 `正常`、`建议关注`、`存在偏离` 三者之一。界面上显示成**正常**、**建议关注**或**存在偏离**。英文界面则显示成 Normal、Needs attention、Did not follow the instructions。
+每份已保存的报告有编号、时间、触发原因（`manual`、`compaction`，或 `128K`、`80%` 这样的大小）、上下文被压缩过几次，以及一个状态。提示要求状态是 `正常`、`建议关注`、`存在偏离` 三者之一。界面把它们显示成**正常**、**建议关注**或**存在偏离**。英文界面则显示成 Normal、Needs attention、Did not follow the instructions。
 
-正文包括当时的问题和回答、每个问题对照的项目说明、发现了什么、结论，以及下一步。另外记下检查用的模型、问题数量、对照回答里有多少是复用的已有文本，以及估算的额外费用。美元数字是按标价估算的，不是账单。
+每个问题的正文有：
+
+- 问题
+- 当时对话给出的回答
+- 对照的项目说明
+
+然后是发现（每条有标题和说明）、结论，以及下一步。报告还记下会话模型、问题数量、对照回答里复用已有文本的比例、额外 token，以及估算的额外费用。美元数字是按标价估算的，不是账单。没有用量数字时，显示**还没测到**。
 
 报告存在配置档的 `dsh-auto-harness/reports.json`，旁边是 `status.json`。文件写成只有所有者可以读。**导出这一轮**下载一份报告。**导出检查记录**在设置页。
-
-<a id="manual-zh"></a>
-## 手动检测
-
-**手动检测**在输入栏的卡片上，也在还没有报告的历史里。它立刻检查当前对话。它不等到某个长度，也不会因为额外费用上限或自动检查的预算已经用完而停下来。
-
-它会停的情况是：检查被关掉、已经有一次检查在跑，或者这个会话还没有保存过一轮对话。没有项目文件夹的会话，在写出问题之前就会失败。
 
 <a id="hidden-zh"></a>
 ## 内部对话
 
-检查对话和回答对话是 DSH 的子代理会话，不会出现在左侧会话列表里。检查对话的名字是 `harness-inspector-…`。回答对话的名字是 `harness-probe-…`。问题多于一个时，回答按钮会带编号。
+检查对话和回答对话是 DSH 的子代理会话，所以不会出现在左侧会话列表里。检查对话的名字是 `harness-inspector-…`。回答对话的名字是 `harness-probe-…`。
 
 | 保留方式 | 结果 |
 |---|---|
-| 用完即关 | 默认。报告保存后，检查和回答的活动代理会关掉。已保存的报告还在。关掉代理不会删掉会话文件。 |
-| 保留并允许打开 | 代理保持打开。报告上有一句说明，以及打开检查对话的按钮和每个回答对话的按钮。 |
+| 用完即关 | 默认。报告保存后，检查和回答的活动代理会关掉。已保存的报告还在。关掉代理不会删掉会话文件。没有打开按钮。 |
+| 保留并允许打开 | 代理保持打开。报告上有一句说明，以及**打开检查对话**，再加上每个回答的**打开回答对话**。回答多于一个时，这些按钮会带编号。 |
 | 全部保留 | 报告里还会记下快照编号、内部会话编号、检查模型、思考深度和问题数量。活动代理仍然会关掉，所以没有打开按钮。 |
 
 ![调试保留的报告，带说明和两个打开按钮。](docs/images/report-open.png)
 
 *一份可以打开的报告。说明在**打开检查对话**和**打开回答对话**的上面。*
 
-按下按钮会先准备那个内部会话，再把它显示到主对话里。打不开时，历史里会说明打不开这个对话，浏览器控制台会在 `[dsh-auto-harness]` 下面记下原因。
+那句说明是：调试模式下留下的内部对话；检查对话里是这一轮的问题和报告；回答对话里是当时的对照回答。
+
+**打开检查对话**和**打开回答对话**会先准备那个内部会话，再把它显示到主对话里。打不开时，历史里写**打不开这个对话**，并带一句短原因。浏览器控制台会在 `[dsh-auto-harness]` 下面记下同一次失败。
 
 <a id="cap-zh"></a>
 ## 额外费用上限
 
-按长度触发的自动检查，会在检查对话和回答对话上多花 token。上限拿这些已花费的 token，去除以当前对话的长度。长度是已经发送的字节数除以 4，再四舍五入，并且至少为 1。比例达到上限后，后面的长度检查会跳过。
+按长度触发的自动检查，会在检查对话和回答对话上多花 token。上限拿这个会话已经多花的 token，去除以当前对话的长度。长度是已经发送的字节数除以 4，再四舍五入，并且至少为 1。比例达到上限后，后面的长度检查会跳过。
 
 起始上限是 `0.05`，也就是百分之五。`0` 表示不限制自动检查。这个字段可以填 `0` 到 `1`。
 
-因为上下文被压缩而写的报告，在上限用完之后仍然会跑。**手动检测**也仍然会跑。某个会话已经到顶时，输入栏的卡片会写明这一点。上限可以在设置里调高。
+上限用完之后，压缩报告仍然会跑。**手动检测**也仍然会跑。输入栏的卡片和历史会写明：按长度触发的自动检查先停着，压缩检查和手动检查仍会跑。还想按长度检查时，到设置里把上限调高。
 
 <a id="keep-zh"></a>
-## 记录保留多久
+## 报告保留多久
 
 **删除旧的检查报告**默认开启，保留 7 天。插件在启动时，以及大约每小时，删掉比这个天数更旧的已保存报告和状态记录。天数是 1 到 3650 的整数。关掉开关后，这些文件保持原样。
 
-这项清理不删除内部会话文件。那些活动代理开着多久，由上面的保留方式决定。
+这项清理不删除内部会话文件。活动代理开着多久，由上面的保留方式决定。
+
+<a id="install-zh"></a>
+## 安装
+
+在运行 DSH 的机器上，把这份代码加进 Web 配置档。`dsh plugin` 会把参数转给该配置档里的 pnpm。这个包声明了 `dsh.bundle`，所以 DSH 会自己把这个包加进配置档的 bundle 列表：
+
+```sh
+dsh plugin --profile web add /absolute/path/to/dsh-auto-harness
+dsh --profile web --dump-config
+```
+
+导出的配置里应有一层 `# == dsh-auto-harness`。然后启动 Web；如果 Web 已经在跑，重新启动它。打开**设置**，侧栏里有**注意力检测**。同一个插件会在输入栏显示徽章，并在会话里显示报告。
+
+这个包里的 `cordis.patch.yml` 只负责插入插件。不要改配置档自己的补丁文件。
 
 <a id="dev-zh"></a>
 ## 开发
