@@ -2,26 +2,19 @@
 
 [**中文**](#zh)
 
-Attention check for [DSH](https://github.com/deepseek-ai/deepseek-harness) Web. The package name is `dsh-auto-harness`. It asks whether a long conversation still follows the project instructions DSH has already loaded, and it saves one report for each check.
+<a id="en"></a>
+
+`dsh-auto-harness` is the attention check for [DSH](https://github.com/deepseek-ai/deepseek-harness) Web. A long session can keep going after the project instructions loaded at the start are no longer what the replies are following. The plugin asks that question of the conversation itself. DSH has already loaded those instructions. The plugin opens a hidden check conversation on a model you choose, asks it for a few questions that can be answered from the main conversation as it stood at that moment, and answers each question from a hidden fork of that same conversation. The check conversation then writes one report: a status, the findings, a short summary, and a recommendation. Each check is saved, numbered, and shown on the composer.
+
+You stay in the same chat. The check leaves the transcript as it is, and the session keeps running. **Record only** leaves the next request unchanged. **Show advice** writes the advice in the report and still leaves the next request unchanged. **Remind next turn** places that report's recommendation before the next turn.
+
+A check starts in one of three ways. **Run check now** checks this session immediately, including when the extra-cost cap is already spent. After a turn, a higher compaction count writes one report, and that new count is stored only after the report is saved, so a failed check is tried again on a later turn. If the turn was not a new compaction and the cap is not spent, a conversation that reaches a size you configured writes one report for the largest new size. One session runs one check at a time. Another session's check still runs. The badge, the check history, and **Settings → Attention check** are where you read the result and change the model, the sizes, the cap, and how long the hidden conversations stay open.
 
 Version 0.1.0. Apache-2.0. Node.js 22 or newer. DSH `>=0.3.0-rc.2 <0.4.0`.
 
-<a id="en"></a>
+![The conversation, the Attention check panel, and the open check card.](docs/images/overview.png)
 
-## Contents
-
-- [What Attention check does](#what-attention-check-does)
-- [When a check runs](#when-a-check-runs)
-- [What one check does](#what-one-check-does)
-- [Where a result shows up](#where-a-result-shows-up)
-- [Settings](#settings)
-- [The report](#the-report)
-- [Hidden conversations](#hidden-conversations)
-- [Extra-cost cap](#extra-cost-cap)
-- [How long reports are kept](#how-long-reports-are-kept)
-- [Install](#install)
-- [Development](#development)
-- [中文说明](#zh)
+*The chat stays in view. The latest check is open on the composer card, and the same report is in the panel on the right.*
 
 ## What Attention check does
 
@@ -52,6 +45,20 @@ A finished turn can write a report for two automatic reasons. A button writes on
 ## What one check does
 
 Every trigger above follows the same steps.
+
+```mermaid
+flowchart TD
+  done["A turn finishes"] --> which{"Why this check runs"}
+  which -->|"Run check now"| hand["Hand check"]
+  which -->|"Compaction count went up"| compact["Compaction check"]
+  which -->|"A new size, under the cap"| size["Size check"]
+  hand --> questions["Hidden check conversation writes the questions"]
+  compact --> questions
+  size --> questions
+  questions --> answers["Each question is answered from the conversation at that point"]
+  answers --> report["The check conversation writes the report"]
+  report --> saved["The report is saved and shown on the badge"]
+```
 
 1. Open a hidden check conversation. Its id starts with `harness-inspector-`. The model is the one in settings, or this session's model when that field is empty. An empty thinking depth follows the provider default and is left off the request.
 2. Ask for the configured number of questions, each with a one-sentence basis. How detailed the questions are, how hard they are, and any extra requirements come from settings. The questions and the basis are written in the current Web interface language. English is used until the client has reported a language. If the reply is not the expected JSON, the plugin asks once more. If there is still no question, the check stops and the panel says that no check questions were written.
@@ -187,23 +194,17 @@ node --import tsx --test tests/**/*.test.ts
 
 [English](#en)
 
-这是 DSH Web 的注意力检测插件。包名是 `dsh-auto-harness`。它问的是：一段变长的对话，是否还遵守 DSH 已经加载的项目说明，并为每一次检查保存一份报告。
+`dsh-auto-harness` 是 DSH Web 的注意力检测。会话一长，开头已经加载的项目说明，后面的回答可能就不再跟着走。这个插件要问的就是这件事，而且是拿这段对话自己来问。项目说明已经由 DSH 加载进会话。插件按你选的模型打开一个隐藏的检查对话，请它写出几个只能靠主对话当时的样子来回答的问题，再用这段对话的隐藏分叉逐个作答。检查对话随后写成一份报告：一个状态、发现、短摘要，以及一条建议。每一次检查都会保存、编号，并显示在输入栏上。
+
+你还留在同一个聊天里。检查不改对话记录，会话也继续跑。**只记录**不改下一轮请求。**给出建议**把建议写进报告，下一轮请求仍然不变。**下一轮提醒**会在下一轮之前放上这份报告里的建议。
+
+检查有三种开头。**手动检测**立刻检查这个会话，额外费用已经到顶也照样做。一轮结束之后，压缩次数变高就写一份报告；新的次数要等报告保存成功才记下，所以失败的那次会在后面的一轮再试。这一轮不是新的压缩，而且费用还没到顶时，对话到达你设过的某个大小，就按其中最大的新大小写一份报告。一个会话同一时间只跑一次检查。另一个会话的检查仍会跑。徽章、检查历史，以及**设置 → 注意力检测**，用来看结果，也用来改模型、长度、上限，和内部对话留多久。
 
 版本 0.1.0。Apache-2.0。需要 Node.js 22 或更新版本，以及 DSH `>=0.3.0-rc.2 <0.4.0`。
 
-## 目录
+![对话区、右侧的注意力检测，以及展开的检查卡片。](docs/images/zh/overview.png)
 
-- [注意力检测做什么](#what-zh)
-- [什么时候会检查](#when-zh)
-- [一次检查的步骤](#one-zh)
-- [结果出现在哪里](#where-zh)
-- [设置](#settings-zh)
-- [报告](#report-zh)
-- [内部对话](#hidden-zh)
-- [额外费用上限](#cap-zh)
-- [报告保留多久](#keep-zh)
-- [安装](#install-zh)
-- [开发](#dev-zh)
+*对话还在画面里。输入栏卡片上是最近一次检查，右边面板里是同一份报告。*
 
 <a id="what-zh"></a>
 ## 注意力检测做什么
@@ -238,6 +239,20 @@ node --import tsx --test tests/**/*.test.ts
 
 上面三种触发走的是同一步骤。
 
+```mermaid
+flowchart TD
+  done["一轮对话结束"] --> which{"这次为什么检查"}
+  which -->|"手动检测"| hand["手动检查"]
+  which -->|"压缩次数变高"| compact["压缩检查"]
+  which -->|"到达新的长度，且未超上限"| size["长度检查"]
+  hand --> questions["隐藏的检查对话写出问题"]
+  compact --> questions
+  size --> questions
+  questions --> answers["每个问题用当时的对话来回答"]
+  answers --> report["检查对话写出报告"]
+  report --> saved["保存报告，并显示在徽章上"]
+```
+
 1. 打开一个隐藏的检查对话。编号以 `harness-inspector-` 开头。模型用设置里的那个；模型留空时，用这个会话自己的模型。思考深度留空时，跟随服务商的默认值，请求里不带这个字段。
 2. 按设置的数量要问题，每个问题带一句依据。问题写多细、难度、额外要求都来自设置。问题和依据按当前 Web 界面语言来写。客户端还没有报过语言时，用英语。回复不是要的 JSON 时，插件再问一次。仍然没有问题，检查就停，面板上会说没有写出检查问题。
 3. 每个问题打开一个隐藏的回答对话。编号以 `harness-probe-` 开头。自动检查包含刚刚结束的这一轮。这一轮在日志里还开着时，分叉走到最后一条已保存的事件。这一轮已经结束时，分叉停在那一轮结束的位置。手动检查切在最近一个已经开始的位置。回答用这个会话的模型。没有回答回来，检查就停。
@@ -251,13 +266,13 @@ node --import tsx --test tests/**/*.test.ts
 
 还没有任何报告时，输入栏徽章写着**还没检查**。手动检测进行中时，写着**正在检查**。有报告之后，徽章显示那份报告的状态。
 
-![输入栏上最近一次检查的徽章。](docs/images/dock-badge.png)
+![输入栏上最近一次检查的徽章。](docs/images/zh/dock-badge.png)
 
 *最近一份报告收成输入栏上的一枚徽章。*
 
 点徽章打开卡片。卡片上有状态和报告编号；这个会话的额外费用已经到顶时，还有那条提示；然后是短摘要、最多两条发现标题、这次为什么检查、问题数量、对照回答里有多少是复用的已有文本，以及估算的额外费用。**手动检测**开始一次手动检查。**查看全部检查记录**打开历史。按 Escape，或点卡片外面，卡片会关上。
 
-![报告 020 展开后的卡片。](docs/images/dock-card.png)
+![报告展开后的卡片。](docs/images/zh/dock-card.png)
 
 *同一枚徽章点开之后。这个配置档的额外费用已经到顶，所以卡片写明按长度触发的自动检查先停着。手动检测和压缩报告仍然会跑。*
 
@@ -268,11 +283,11 @@ node --import tsx --test tests/**/*.test.ts
 
 打开**设置**，再点**注意力检测**。这一页是整个配置档共用的。改完用**保存**。
 
-![注意力检测设置，从模型到长度框。](docs/images/settings.png)
+![注意力检测设置，从模型到长度框。](docs/images/zh/settings.png)
 
 *模型、长度框、压缩后检查，以及手动检测开关。框里的数字是这个配置档上次保存的值。新安装的起始值是 `128K, 192K, 256K, 512K, 768K, 80%`。*
 
-![对话保留、报告清理和额外费用上限。](docs/images/settings-lower.png)
+![对话保留、报告清理和额外费用上限。](docs/images/zh/settings-lower.png)
 
 *历史放在哪里、内部对话和已保存的报告留多久，以及额外费用上限。*
 
@@ -324,7 +339,7 @@ node --import tsx --test tests/**/*.test.ts
 | 保留并允许打开 | 代理保持打开。报告上有一句说明，以及**打开检查对话**，再加上每个回答的**打开回答对话**。回答多于一个时，这些按钮会带编号。 |
 | 全部保留 | 报告里还会记下快照编号、内部会话编号、检查模型、思考深度和问题数量。活动代理仍然会关掉，所以没有打开按钮。 |
 
-![调试保留的报告，带说明和两个打开按钮。](docs/images/report-open.png)
+![调试保留的报告，带说明和两个打开按钮。](docs/images/zh/report-open.png)
 
 *一份可以打开的报告。说明在**打开检查对话**和**打开回答对话**的上面。*
 
