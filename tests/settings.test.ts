@@ -7,7 +7,7 @@ import { resolveHarnessConfig } from '../src/config.ts'
 import { apply } from '../src/observe/plugin.ts'
 import type { GenerateOptionsLike, LlmStreamListener, ObserveHost, SessionEventListener, StreamChunkLike } from '../src/observe/types.ts'
 import { Config } from '../src/settings/schema.ts'
-import { checkSessionId } from '../src/settings/checkTarget.ts'
+import { checkSessionId, readCheckBody } from '../src/settings/checkTarget.ts'
 import { StatusBoard, publicReason } from '../src/settings/status.ts'
 import { harnessForSurface, readSetting, surfaceOf } from '../src/settings/surface.ts'
 
@@ -384,5 +384,18 @@ describe('settings surface', () => {
     assert.deepEqual(checkSessionId({ sessionId: 'has space' }), { ok: false })
     assert.deepEqual(checkSessionId({ sessionId: 4 }), { ok: false })
     assert.deepEqual(checkSessionId('session-a'), { ok: false })
+  })
+
+  it('reads the check body with the request as this', async () => {
+    const req = {
+      on(this: { on: (event: string, listener: (chunk?: string) => void) => void }, event: string, listener: (chunk?: string) => void) {
+        if (this !== req) throw new Error('listener lost its request')
+        if (event === 'data') listener('{"sessionId":"session-a"}')
+        if (event === 'end') listener()
+      },
+    }
+    const body = await readCheckBody(req)
+    assert.deepEqual(body, { ok: true, text: '{"sessionId":"session-a"}' })
+    assert.deepEqual(await readCheckBody({}), { ok: true, text: '' })
   })
 })

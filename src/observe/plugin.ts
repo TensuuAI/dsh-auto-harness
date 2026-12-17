@@ -3,7 +3,7 @@ import type { ProbeRequest } from '../contracts/probe.ts'
 import type { ProbeResult } from '../contracts/runner.ts'
 import type { ProbeRunner } from '../probeRunner/runner.ts'
 import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfig } from '../config.ts'
-import { checkSessionId } from '../settings/checkTarget.ts'
+import { checkSessionId, readCheckBody } from '../settings/checkTarget.ts'
 import { StatusBoard } from '../settings/status.ts'
 import { harnessForSurface, readSetting, surfaceOf, type SettingSource, type SurfaceMode } from '../settings/surface.ts'
 import { ObserveCapture, type ObserveCaptureOptions } from './capture.ts'
@@ -18,6 +18,7 @@ interface StatusRequest {
 }
 
 interface StatusResponse {
+  headersSent?: boolean
   writeHead(code: number, headers?: Record<string, string>): void
   end(body?: string): void
 }
@@ -168,35 +169,6 @@ function statusFile(ctx: ObserveHost, config: ObservePluginConfig): string | und
   return typeof dir === 'string' && dir.length > 0 ? join(dir, STATUS_FILE) : undefined
 }
 
-function readLimited(req: StatusRequest): Promise<{ ok: true, text: string } | { ok: false }> {
-  const listen = req.on
-  if (typeof listen !== 'function') return Promise.resolve({ ok: true, text: '' })
-  return new Promise((resolve) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    let overflow = false
-    let settled = false
-    const finish = (result: { ok: true, text: string } | { ok: false }): void => {
-      if (settled) return
-      settled = true
-      resolve(result)
-    }
-    listen('data', (chunk) => {
-      const buffer = typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk ?? '')
-      size += buffer.length
-      if (size > 1024) {
-        overflow = true
-        return
-      }
-      chunks.push(buffer)
-    })
-    listen('end', () => {
-      finish(overflow ? { ok: false } : { ok: true, text: Buffer.concat(chunks).toString('utf8') })
-    })
-    listen('error', () => { finish({ ok: false }) })
-  })
-}
-
 function mountStatus(
   ctx: ObserveHost,
   status: StatusBoard,
@@ -235,7 +207,7 @@ function mountStatus(
           res.end('{"error":"method"}')
           return
         }
-        return readLimited(req).then((limited) => {
+        return readCheckBody(req).then((limited) => {
           if (!limited.ok) {
             res.writeHead(400, headers)
             res.end('{"error":"body"}')
@@ -269,9 +241,14 @@ function mountStatus(
             res.writeHead(200, headers)
             res.end(payload)
           }).catch(() => {
+            if (res.headersSent === true) return
             res.writeHead(500, headers)
             res.end('{"error":"check"}')
           })
+        }).catch(() => {
+          if (res.headersSent === true) return
+          res.writeHead(500, headers)
+          res.end('{"error":"check"}')
         })
       },
     }))
