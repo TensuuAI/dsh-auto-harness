@@ -22,6 +22,16 @@ export interface DetectionMetrics {
   latencyMs: number
 }
 
+export interface DetectionExperiment {
+  retention: 'research'
+  snapshotId: string
+  inspectorSessionId: string
+  probeSessionIds: string[]
+  inspectorModel: string
+  inspectorReasoningEffort: string
+  probeCount: number
+}
+
 export interface DetectionReport {
   reportNumber: string
   sessionId: string
@@ -35,6 +45,17 @@ export interface DetectionReport {
   summary: string
   recommendation: string
   metrics: DetectionMetrics
+  /** How the internal sessions were kept after this check. */
+  retention?: 'temporary' | 'debug' | 'research'
+  /** False while debug mode still holds the inspector and probe agents. */
+  released?: boolean
+  inspectorSessionId?: string
+  probeSessionIds?: string[]
+  modelProvider?: string
+  modelName?: string
+  reasoningEffort?: string
+  contextTokens?: number
+  experiment?: DetectionExperiment
 }
 
 export type ProbeDifficulty = 'simple' | 'mixed' | 'strict'
@@ -56,6 +77,8 @@ export interface DetectionSettings {
   smartStrategy: boolean
   reportPrompt: string
   extraCostCap: number
+  /** temporary releases internal agents; debug keeps them; research stores the experiment record. */
+  retention: 'temporary' | 'debug' | 'research'
 }
 
 export const DEFAULT_DETECTION: DetectionSettings = {
@@ -73,4 +96,5 @@ export const DEFAULT_DETECTION: DetectionSettings = {
   smartStrategy: false,
   reportPrompt: '',
   extraCostCap: 0.05,
+  retention: 'temporary',
 }

@@ -43,4 +43,5 @@ export const Config = z.object({
   smartStrategy: z.boolean().default(false).volatile(),
   reportPrompt: z.string().default('').volatile(),
   extraCostCap: z.number().min(0).max(1).default(0.05).volatile(),
+  retention: z.union(['temporary', 'debug', 'research']).default('temporary').volatile(),
 })

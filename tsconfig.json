@@ -9,11 +9,12 @@
     "exactOptionalPropertyTypes": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
+    "jsx": "preserve",
     "noEmit": true,
     "skipLibCheck": true,
     "types": ["node"],
     "rootDir": "."
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts"],
   "exclude": ["tests/dsh-runtime/**", "tests/cache-bench/**", "tests/experiments/live/**"]
 }

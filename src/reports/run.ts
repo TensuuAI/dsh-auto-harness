@@ -38,6 +38,8 @@ export async function runDetection(input: {
   clock: () => number
   openInspector: () => Promise<InspectorTurn>
   answerBranch: (question: string) => Promise<BranchAnswer>
+  /** Debug retention keeps the inspector agent open. Every other mode releases it. */
+  keepInspector?: boolean
 }): Promise<DetectionReport> {
   const inspector = await input.openInspector()
   try {
@@ -78,7 +80,7 @@ export async function runDetection(input: {
       }),
     }
   } finally {
-    await inspector.dispose()
+    if (input.keepInspector !== true) await inspector.dispose()
   }
 }
 

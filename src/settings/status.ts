@@ -75,6 +75,7 @@ export interface StatusSettings {
   smartStrategy?: boolean
   reportPrompt?: string
   extraCostCap?: number
+  retention?: 'temporary' | 'debug' | 'research'
 }
 
 export interface StatusSummary {

@@ -6,6 +6,8 @@ import { DEFAULT_CONTEXT_TOKEN_INTERVAL, resolveHarnessConfig, type HarnessConfi
 import { DetectionError } from '../reports/run.ts'
 import { detectionFrom } from '../reports/settings.ts'
 import { LiveDetection } from '../reports/live.ts'
+import { openProbeFork, type ProbeForkHost } from '../session/forkHost.ts'
+import { inspectorCreateMeta } from '../session/origin.ts'
 import { ReportStore } from '../reports/store.ts'
 import type { DetectionReport } from '../reports/types.ts'
 import { checkSessionId, readCheckBody } from '../settings/checkTarget.ts'
@@ -192,12 +194,12 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     },
   )
   ctx.on('llm/stream', (request, next) => {
-    if (live.claims(request)) return next()
-    if (live.isInspector(request.sessionId)) {
+    if (live.claims(request) || live.isInternalSession(request.sessionId)) {
+      if (!live.isInternalSession(request.sessionId)) return next()
       return (async function* () {
         for await (const chunk of next()) {
           const usage = readTurnUsage(chunk)
-          if (usage !== undefined) live.noteInspectorUsage(usage)
+          if (usage !== undefined) live.noteHiddenUsage(request.sessionId, usage)
           yield chunk
         }
       })()
@@ -243,6 +245,14 @@ function profileDir(ctx: ObserveHost): string | undefined {
   return typeof dir === 'string' && dir.length > 0 ? dir : undefined
 }
 
+interface ForkableSession {
+  header?: { cwd?: unknown }
+  readEvents?: () => Promise<readonly { type: string, seq: number, surfaceOp?: string }[]>
+  snapshotEvents?: () => readonly { type: string, seq: number, surfaceOp?: string }[]
+  readonlyView?: () => { fork?: (childId: string, options: { at: number, meta: object }) => Promise<unknown> }
+  data?: { fork?: (childId: string, options: { at: number, meta: object }) => Promise<unknown> }
+}
+
 function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
   const host = ctx as CordisHost
   if (typeof host.inject === 'function') {
@@ -254,15 +264,19 @@ function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
           listModels?: (provider: string) => Promise<readonly { id?: string }[]>
         }
         agents?: {
-          create?: (input: { sessionId: string, meta: { cwd: string }, agentOptions: { provider: string, model: string, maxTokens: number, reasoningEffort?: string } }) => Promise<{ agent: { id?: string, followup(message: unknown): void, whenIdle(): Promise<void>, cancel(cause: { kind: 'hook', reason: string }): void, session?: { deriveMessages?: () => readonly { role?: string, content?: unknown }[] } }, dispose(): Promise<void> }>
+          create?: (input: { sessionId: string, meta: { cwd?: string, origin: 'subagent', parentSession: string }, agentOptions: { provider: string, model: string, maxTokens: number, reasoningEffort?: string } }) => Promise<{ agent: { id?: string, followup(message: unknown): void, whenIdle(): Promise<void>, cancel(cause: { kind: 'hook', reason: string }): void, session?: { deriveMessages?: () => readonly { role?: string, content?: unknown }[] } }, dispose(): Promise<void> }>
+          createFromData?: (data: unknown, options: { mode: 'create', agentOptions: { provider: string, model: string, maxTokens: number, reasoningEffort?: string }, setup: (scope: unknown, agent: { id?: string }) => Promise<void> }) => Promise<{ agent: { id?: string, followup(message: unknown): void, whenIdle(): Promise<void>, cancel(cause: { kind: 'hook', reason: string }): void, session?: { header?: { origin?: unknown, parentSession?: unknown }, deriveMessages?: () => readonly { role?: string, content?: unknown }[] }, model?: { current?: () => { provider?: string, model?: string } | undefined } }, dispose(): Promise<void> }>
+          composeAgent?: (preset: unknown) => Promise<{ setup?: (scope: unknown, agent: { id?: string }) => Promise<void> }>
+          presetForObservation?: (session: unknown) => unknown
         }
-        sessions?: { get?: (id: string) => { header?: { cwd?: unknown } } | undefined }
+        sessions?: { get?: (id: string) => ForkableSession | undefined }
       }
       const llm = services.llm
       const agents = services.agents
       if (llm?.stream === undefined || agents?.create === undefined) return
       const create = agents.create.bind(agents)
       const stream = llm.stream.bind(llm)
+      const createFromData = agents.createFromData?.bind(agents)
       live.bind({
         cwdFor: (sessionId) => {
           const cwd = services.sessions?.get?.(sessionId)?.header?.cwd
@@ -270,7 +284,7 @@ function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
         },
         createAgent: (input) => create({
           sessionId: input.sessionId,
-          meta: { cwd: input.cwd },
+          meta: inspectorCreateMeta({ cwd: input.cwd, parentSessionId: input.parentSessionId }),
           agentOptions: {
             provider: input.provider,
             model: input.model,
@@ -280,6 +294,38 @@ function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
               : { reasoningEffort: input.reasoningEffort },
           },
         }),
+        ...createFromData === undefined ? {} : {
+          forkSession: (request) => openProbeFork({
+            readEvents: async (parentSessionId) => {
+              const session = services.sessions?.get?.(parentSessionId)
+              if (session === undefined) throw new Error('parent session is not loaded')
+              if (typeof session.readEvents === 'function') return session.readEvents()
+              if (typeof session.snapshotEvents === 'function') return session.snapshotEvents()
+              throw new Error('parent session has no event log')
+            },
+            forkData: async (parentSessionId, childSessionId, at, meta) => {
+              const session = services.sessions?.get?.(parentSessionId)
+              const view = session?.readonlyView?.() ?? session?.data
+              if (view === undefined || typeof view.fork !== 'function') throw new Error('session fork is unavailable')
+              return view.fork(childSessionId, { at, meta })
+            },
+            createFromData: createFromData as ProbeForkHost['createFromData'],
+            mountPreset: async (parentSessionId) => {
+              if (typeof agents.composeAgent !== 'function') return undefined
+              try {
+                const session = services.sessions?.get?.(parentSessionId)
+                const preset = typeof agents.presetForObservation === 'function' ? agents.presetForObservation(session) : undefined
+                const composition = await agents.composeAgent(preset)
+                return typeof composition?.setup === 'function' ? composition.setup : undefined
+              } catch {
+                return undefined
+              }
+            },
+            noteInternal: (sessionId) => { live.claimHidden('probe', sessionId) },
+            track: (sessionId, agent) => { live.trackProbe(sessionId, agent) },
+            takeUsage: (sessionId) => live.takeProbeUsage(sessionId),
+          }, request),
+        },
         stream,
         listModels: async () => {
           const routes: string[] = []
@@ -306,7 +352,7 @@ function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
   try {
     guarded.on('tools/pre-execute', (exec, next) => {
       const id = exec.agent?.id
-      if (typeof id === 'string' && live.isInspector(id)) {
+      if (typeof id === 'string' && live.isInternalSession(id)) {
         live.cancelInspector(id)
         return Promise.resolve({ kind: 'deny', reason: 'This detection session answers in text and does not run tools.' })
       }

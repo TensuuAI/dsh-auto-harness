@@ -175,6 +175,21 @@
     "errorProbes": "检查会话没有返回探针问题。",
     "errorReport": "检查会话没有返回报告。",
     "errorBranch": "分支没有回答。",
-    "errorInspector": "检查会话没有完成。"
+    "errorInspector": "检查会话没有完成。",
+    "monitorStatus": "监控状态",
+    "monitorModel": "模型",
+    "monitorStrategy": "策略",
+    "contextTokens": "当前上下文",
+    "totalChecks": "检测次数",
+    "totalExtraCost": "额外开销",
+    "historyTitle": "检测历史",
+    "modelConfig": "模型配置",
+    "openSession": "打开会话",
+    "modelFollow": "跟随会话",
+    "retentionTitle": "会话保留",
+    "retentionHint": "临时模式保存报告后释放内部会话。调试模式保留检查会话和探针会话，可以打开查看。研究模式同时保留快照、问答、配置和实验记录。",
+    "retentionTemporary": "临时",
+    "retentionDebug": "调试",
+    "retentionResearch": "研究"
   }
 }

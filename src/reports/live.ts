@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { InferenceSnapshot } from '../contracts/snapshot.ts'
+import { normalizeRetention } from '../session/lifecycle.ts'
+import type { ProbeForkRequest, ProbeSession } from '../session/probe.ts'
+import { SessionRegistry } from '../session/registry.ts'
 import type { TurnUsage } from '../usage/turnUsage.ts'
 import { metricsFrom, overCostCap } from './cost.ts'
 import { crossedTokenNode } from './nodes.ts'
@@ -28,12 +31,15 @@ export interface LivePorts {
   cwdFor(sessionId: string): string | undefined
   createAgent(input: {
     sessionId: string
+    parentSessionId: string
     cwd: string
     provider: string
     model: string
     maxTokens: number
     reasoningEffort?: string
   }): Promise<AgentHandleLike>
+  /** Hidden probe fork. When omitted, a branch replays the frozen snapshot through `stream`. */
+  forkSession?(request: ProbeForkRequest): Promise<ProbeSession>
   stream(request: object): AsyncIterable<{ type?: unknown, text?: unknown, usage?: unknown }>
   listModels(): Promise<string[]>
 }
@@ -45,9 +51,16 @@ export interface LivePorts {
 export class LiveDetection {
   private ports: LivePorts | undefined
   private readonly internal = new WeakSet<object>()
+  private readonly registry = new SessionRegistry()
   private readonly inspectors = new Map<string, AgentLike>()
+  private readonly probeAgents = new Map<string, AgentLike>()
+  private readonly hiddenInspectors = new Set<string>()
+  private readonly hiddenProbes = new Set<string>()
+  private readonly probeUsage = new Map<string, TurnUsage[]>()
   private branchUsage: TurnUsage[] = []
   private inspectorUsage: TurnUsage[] = []
+  private lastInspectorId = ''
+  private lastProbeIds: string[] = []
   private busy = false
 
   constructor(
@@ -69,16 +82,41 @@ export class LiveDetection {
     return this.internal.has(request)
   }
 
-  isInspector(sessionId: string | undefined): boolean {
-    return sessionId !== undefined && this.inspectors.has(sessionId)
+  claimHidden(kind: 'inspector' | 'probe', sessionId: string): void {
+    if (kind === 'inspector') this.hiddenInspectors.add(sessionId)
+    else this.hiddenProbes.add(sessionId)
   }
 
-  noteInspectorUsage(usage: TurnUsage): void {
-    this.inspectorUsage.push(usage)
+  /** Inspector and probe sessions never enter the parent capture path. */
+  isInternalSession(sessionId: string | undefined): boolean {
+    return sessionId !== undefined && (this.hiddenInspectors.has(sessionId) || this.hiddenProbes.has(sessionId))
+  }
+
+  isInspector(sessionId: string | undefined): boolean {
+    return this.isInternalSession(sessionId)
+  }
+
+  noteHiddenUsage(sessionId: string | undefined, usage: TurnUsage): void {
+    if (sessionId === undefined) return
+    if (this.hiddenInspectors.has(sessionId)) {
+      this.inspectorUsage.push(usage)
+      return
+    }
+    const rows = this.probeUsage.get(sessionId) ?? []
+    rows.push(usage)
+    this.probeUsage.set(sessionId, rows)
+  }
+
+  takeProbeUsage(sessionId: string): TurnUsage | undefined {
+    return this.probeUsage.get(sessionId)?.at(-1)
+  }
+
+  trackProbe(sessionId: string, agent: AgentLike): void {
+    this.probeAgents.set(sessionId, agent)
   }
 
   cancelInspector(sessionId: string): void {
-    const agent = this.inspectors.get(sessionId)
+    const agent = this.inspectors.get(sessionId) ?? this.probeAgents.get(sessionId)
     if (agent === undefined) return
     try {
       agent.cancel({ kind: 'hook', reason: 'detection session answers in text and does not run tools' })
@@ -134,6 +172,9 @@ export class LiveDetection {
     this.branchUsage = []
     this.inspectorUsage = []
     const started = this.clock()
+    this.lastInspectorId = ''
+    this.lastProbeIds = []
+    const retention = normalizeRetention(settings.retention)
     const report = await runDetection({
       snapshot,
       settings,
@@ -142,21 +183,55 @@ export class LiveDetection {
       createdAt: this.now(),
       startedMs: started,
       clock: this.clock,
-      openInspector: () => this.openInspector(ports, cwd, route.provider, route.model, settings.inspectorReasoningEffort),
-      answerBranch: (question) => this.answerBranch(ports, snapshot, question),
+      keepInspector: retention === 'debug',
+      openInspector: () => this.openInspector(ports, snapshot.sessionId, cwd, route.provider, route.model, settings.inspectorReasoningEffort),
+      answerBranch: (question) => this.answerBranch(ports, snapshot, cwd, question, retention),
     })
     report.metrics = metricsFrom({
       branch: this.branchUsage,
       inspector: this.inspectorUsage,
       latencyMs: this.clock() - started,
     })
+    const released = retention !== 'debug'
+    report.retention = retention
+    report.released = released
+    if (this.lastInspectorId.length > 0) report.inspectorSessionId = this.lastInspectorId
+    if (this.lastProbeIds.length > 0) report.probeSessionIds = [...this.lastProbeIds]
+    report.modelProvider = snapshot.model.provider
+    report.modelName = snapshot.model.model
+    if (snapshot.model.reasoningEffort !== undefined && snapshot.model.reasoningEffort.length > 0) {
+      report.reasoningEffort = snapshot.model.reasoningEffort
+    }
+    report.contextTokens = Math.max(0, Math.round(snapshot.prefixBytes / 4))
+    if (retention === 'research') {
+      report.experiment = {
+        retention: 'research',
+        snapshotId: snapshot.snapshotId,
+        inspectorSessionId: this.lastInspectorId,
+        probeSessionIds: [...this.lastProbeIds],
+        inspectorModel: settings.inspectorModel,
+        inspectorReasoningEffort: settings.inspectorReasoningEffort,
+        probeCount: settings.probeCount,
+      }
+    }
+    this.registry.record({
+      parentSessionId: snapshot.sessionId,
+      inspectorSessionId: this.lastInspectorId,
+      probeSessionIds: this.lastProbeIds,
+      reportNumber: report.reportNumber,
+      retention,
+      released,
+    })
     return report
   }
 
-  private async openInspector(ports: LivePorts, cwd: string, provider: string, model: string, reasoningEffort: string) {
+  private async openInspector(ports: LivePorts, parentSessionId: string, cwd: string, provider: string, model: string, reasoningEffort: string) {
     const sessionId = `harness-inspector-${randomUUID()}`
+    this.claimHidden('inspector', sessionId)
+    this.lastInspectorId = sessionId
     const handle = await ports.createAgent({
       sessionId,
+      parentSessionId,
       cwd,
       provider,
       model,
@@ -182,7 +257,34 @@ export class LiveDetection {
     }
   }
 
-  private async answerBranch(ports: LivePorts, snapshot: InferenceSnapshot, question: string) {
+  private async answerBranch(ports: LivePorts, snapshot: InferenceSnapshot, cwd: string, question: string, retention: DetectionSettings['retention']) {
+    if (ports.forkSession !== undefined) {
+      const childSessionId = `harness-probe-${randomUUID()}`
+      this.claimHidden('probe', childSessionId)
+      const started = this.clock()
+      const effort = snapshot.model.reasoningEffort
+      const probe = await ports.forkSession({
+        parentSessionId: snapshot.sessionId,
+        childSessionId,
+        kind: 'latest-completed',
+        ...cwd.length === 0 ? {} : { cwd },
+        provider: snapshot.model.provider,
+        model: snapshot.model.model,
+        maxTokens: BRANCH_TOKENS,
+        ...effort === undefined || effort.length === 0 ? {} : { reasoningEffort: effort },
+      })
+      try {
+        const read = await probe.ask(question)
+        if (read.usage !== undefined) this.branchUsage.push(read.usage)
+        this.lastProbeIds.push(probe.sessionId)
+        return { text: read.text, usage: read.usage ?? undefined, latencyMs: this.clock() - started }
+      } finally {
+        if (retention !== 'debug') {
+          this.probeAgents.delete(probe.sessionId)
+          await probe.dispose()
+        }
+      }
+    }
     const request = branchRequest(snapshot, question, BRANCH_TOKENS)
     this.internal.add(request)
     const started = this.clock()

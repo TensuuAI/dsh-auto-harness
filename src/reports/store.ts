@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { DetectionReport } from './types.ts'
+import type { DetectionExperiment, DetectionReport } from './types.ts'
 import { redactText } from './redact.ts'
 
 const STORE_VERSION = 1
@@ -149,6 +149,7 @@ function redactReport(report: DetectionReport): DetectionReport {
     summary: redactText(report.summary),
     recommendation: redactText(report.recommendation),
     metrics: report.metrics,
+    ...linkFields(report),
   }
 }
 
@@ -201,6 +202,42 @@ function reportFrom(value: unknown): DetectionReport | undefined {
     summary: row.summary,
     recommendation: row.recommendation,
     metrics,
+    ...linkFields(row),
+  }
+}
+
+function linkFields(row: Partial<DetectionReport>): Partial<DetectionReport> {
+  const extra: Partial<DetectionReport> = {}
+  if (row.retention === 'temporary' || row.retention === 'debug' || row.retention === 'research') extra.retention = row.retention
+  if (typeof row.released === 'boolean') extra.released = row.released
+  if (typeof row.inspectorSessionId === 'string' && row.inspectorSessionId.length > 0) extra.inspectorSessionId = row.inspectorSessionId
+  if (Array.isArray(row.probeSessionIds)) {
+    extra.probeSessionIds = row.probeSessionIds.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 8)
+  }
+  if (typeof row.modelProvider === 'string' && row.modelProvider.length > 0) extra.modelProvider = redactText(row.modelProvider, 80)
+  if (typeof row.modelName === 'string' && row.modelName.length > 0) extra.modelName = redactText(row.modelName, 80)
+  if (typeof row.reasoningEffort === 'string' && row.reasoningEffort.length > 0) extra.reasoningEffort = redactText(row.reasoningEffort, 40)
+  if (typeof row.contextTokens === 'number' && Number.isFinite(row.contextTokens)) extra.contextTokens = row.contextTokens
+  const experiment = experimentFrom(row.experiment)
+  if (experiment !== undefined) extra.experiment = experiment
+  return extra
+}
+
+function experimentFrom(value: unknown): DetectionExperiment | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as Partial<DetectionExperiment>
+  if (row.retention !== 'research' || typeof row.snapshotId !== 'string') return undefined
+  if (typeof row.inspectorSessionId !== 'string' || !Array.isArray(row.probeSessionIds)) return undefined
+  if (typeof row.inspectorModel !== 'string' || typeof row.inspectorReasoningEffort !== 'string') return undefined
+  if (typeof row.probeCount !== 'number') return undefined
+  return {
+    retention: 'research',
+    snapshotId: redactText(row.snapshotId, 80),
+    inspectorSessionId: row.inspectorSessionId,
+    probeSessionIds: row.probeSessionIds.filter((id): id is string => typeof id === 'string').slice(0, 8),
+    inspectorModel: redactText(row.inspectorModel, 120),
+    inspectorReasoningEffort: redactText(row.inspectorReasoningEffort, 40),
+    probeCount: row.probeCount,
   }
 }
 

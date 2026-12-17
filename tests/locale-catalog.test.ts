@@ -66,6 +66,9 @@ describe('locale catalogs', () => {
       assert.equal(client.includes(id), false)
     }
     assert.equal(client.includes('data-harness-report'), true)
+    assert.equal(client.includes('data-harness-monitor'), true)
+    assert.equal(client.includes('data-harness-history-item'), true)
+    assert.equal(client.includes('data-harness-retention-setting'), true)
     assert.equal(client.includes('hardRuleEvidence'), false)
   })
 })

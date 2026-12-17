@@ -192,6 +192,82 @@ describe('context detection reports', () => {
     follow.bind(fakePorts(omitted))
     await follow.run(snapshot(), 'manual')
     assert.equal('reasoningEffort' in (omitted[0] ?? {}), false)
+    assert.equal(omitted[0] && 'parentSessionId' in omitted[0], true)
+  })
+
+  it('collects a hidden probe fork without replaying the branch into the parent stream', async () => {
+    const created: { reasoningEffort?: string }[] = []
+    let streamed = 0
+    let disposed = 0
+    const live = new LiveDetection(new ReportStore(), () => ({
+      ...DEFAULT_DETECTION,
+      inspectorReasoningEffort: 'high',
+    }), () => '2026-12-17T03:00:00.000Z', () => 1_000)
+    live.bind({
+      ...fakePorts(created),
+      forkSession: async (request) => ({
+        sessionId: request.childSessionId,
+        ask: async () => ({ text: 'answer', usage: { inputTokens: 4, outputTokens: 2, cacheReadTokens: 1, cacheWriteTokens: 0, totalTokens: null } }),
+        dispose: async () => { disposed += 1 },
+      }),
+      stream: async function* () {
+        streamed += 1
+        yield { type: 'text-delta', text: 'should-not-run' }
+      },
+    })
+    const report = await live.run(snapshot(), 'manual')
+    assert.equal(streamed, 0)
+    assert.equal(disposed, 1)
+    assert.equal(created.length, 1)
+    assert.equal(report.retention, 'temporary')
+    assert.equal(report.released, true)
+    assert.equal(report.probeSessionIds?.length, 1)
+    assert.equal(report.probeSessionIds?.[0]?.startsWith('harness-probe-'), true)
+    assert.equal(report.inspectorSessionId?.startsWith('harness-inspector-'), true)
+    assert.equal(live.isInternalSession(report.inspectorSessionId), true)
+    assert.equal(live.isInternalSession(report.probeSessionIds?.[0]), true)
+    assert.equal(live.isInternalSession('session-parent'), false)
+  })
+
+  it('keeps inspector and probe agents when retention is debug', async () => {
+    let disposed = 0
+    let turn = 0
+    const live = new LiveDetection(new ReportStore(), () => ({
+      ...DEFAULT_DETECTION,
+      retention: 'debug',
+    }), () => '2026-12-17T03:00:00.000Z', () => 1_000)
+    live.bind({
+      ...fakePorts([]),
+      createAgent: async () => ({
+        agent: {
+          followup() {},
+          async whenIdle() {},
+          cancel() {},
+          session: {
+            deriveMessages: () => [{
+              role: 'assistant',
+              content: [{
+                type: 'text',
+                text: turn++ % 2 === 0
+                  ? '{"probes":[{"question":"Q","ruleBasis":"Loaded rule"}]}'
+                  : '{"statusLabel":"正常","findings":[],"summary":"Held.","recommendation":"Continue."}',
+              }],
+            }],
+          },
+        },
+        async dispose() { disposed += 1 },
+      }),
+      forkSession: async (request) => ({
+        sessionId: request.childSessionId,
+        ask: async () => ({ text: 'answer' }),
+        dispose: async () => { disposed += 1 },
+      }),
+    })
+    const report = await live.run(snapshot(), '128K')
+    assert.equal(disposed, 0)
+    assert.equal(report.released, false)
+    assert.equal(report.retention, 'debug')
+    assert.equal(report.triggerNode, '128K')
   })
 })
 
