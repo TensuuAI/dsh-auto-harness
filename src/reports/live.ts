@@ -5,7 +5,7 @@ import type { ProbeForkRequest, ProbeSession } from '../session/probe.ts'
 import { SessionRegistry } from '../session/registry.ts'
 import type { TurnUsage } from '../usage/turnUsage.ts'
 import { metricsFrom, overCostCap } from './cost.ts'
-import { crossedTokenNode } from './nodes.ts'
+import { crossedContextSize } from './nodes.ts'
 import { branchRequest, DetectionError, readModelText, runDetection } from './run.ts'
 import { splitRoute } from './settings.ts'
 import { manualProbeCut } from './storedContext.ts'
@@ -44,6 +44,11 @@ export interface LivePorts {
   forkSession?(request: ProbeForkRequest): Promise<ProbeSession>
   /** Stored session log for a manual check this process has not streamed. */
   loadStored?(sessionId: string): Promise<{ snapshot: InferenceSnapshot, contextTokens: number } | undefined>
+  /**
+   * Context limit of the model already on this turn.
+   * Undefined means the limit could not be read.
+   */
+  contextWindow?(provider: string, model: string): Promise<number | undefined>
   stream(request: object): AsyncIterable<{ type?: unknown, text?: unknown, usage?: unknown }>
   listModels(): Promise<string[]>
 }
@@ -178,8 +183,20 @@ export class LiveDetection {
       await this.run(snapshot, 'compaction')
       return
     }
-    const token = crossedTokenNode(snapshot.prefixBytes, settings.tokenNodes, this.store.firedNodes(snapshot.sessionId))
+    const contextWindow = await this.contextLimit(snapshot.model.provider, snapshot.model.model)
+    const token = crossedContextSize(snapshot.prefixBytes, contextWindow, this.store.firedNodes(snapshot.sessionId))
     if (token !== undefined) await this.run(snapshot, token)
+  }
+
+  /** The active model's context limit. A failure leaves the 1M fallback in charge. */
+  private async contextLimit(provider: string, model: string): Promise<number | undefined> {
+    if (this.ports?.contextWindow === undefined) return undefined
+    try {
+      const limit = await this.ports.contextWindow(provider, model)
+      return typeof limit === 'number' && Number.isInteger(limit) && limit > 0 ? limit : undefined
+    } catch {
+      return undefined
+    }
   }
 
   private async execute(

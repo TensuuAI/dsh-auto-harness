@@ -263,6 +263,26 @@ interface ForkableSession {
   data?: { fork?: (childId: string, options: { at: number, meta: object }) => Promise<unknown> }
 }
 
+/**
+ * Context limit of the model already selected for this turn.
+ * `llm.resolveModelInfo` reads the adapter's resolved model metadata.
+ * The session's current model is left as it is.
+ */
+async function readContextWindow(
+  llm: { resolveModelInfo?: (provider: string, model: string) => Promise<{ context?: { contextWindow?: number } }> },
+  provider: string,
+  model: string,
+): Promise<number | undefined> {
+  if (typeof llm.resolveModelInfo !== 'function') return undefined
+  try {
+    const info = await llm.resolveModelInfo(provider, model)
+    const limit = info?.context?.contextWindow
+    return typeof limit === 'number' && Number.isInteger(limit) && limit > 0 ? limit : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
   const host = ctx as CordisHost
   if (typeof host.inject === 'function') {
@@ -272,6 +292,7 @@ function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
           stream?: (request: object) => AsyncIterable<{ type?: unknown, text?: unknown, usage?: unknown }>
           listProviders?: () => readonly { id?: string }[]
           listModels?: (provider: string) => Promise<readonly { id?: string }[]>
+          resolveModelInfo?: (provider: string, model: string) => Promise<{ context?: { contextWindow?: number } }>
         }
         agents?: {
           get?: (sessionId: string) => { model?: { current?: () => { provider?: string, model?: string, reasoningEffort?: string } | undefined } } | undefined
@@ -306,6 +327,7 @@ function mountDetection(ctx: ObserveHost, live: LiveDetection): void {
           },
         }),
         loadStored: (sessionId) => loadStoredSession(services.sessions?.get?.(sessionId), services.agents?.get?.(sessionId), sessionId),
+        contextWindow: (provider, model) => readContextWindow(llm, provider, model),
         ...createFromData === undefined ? {} : {
           forkSession: (request) => openProbeFork({
             readEvents: async (parentSessionId) => {

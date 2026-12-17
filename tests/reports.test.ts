@@ -7,7 +7,7 @@ import { snapshot } from './helpers.ts'
 import { metricsFrom, overCostCap } from '../src/reports/cost.ts'
 import { defaultEffort, effortChoices } from '../src/reports/efforts.ts'
 import { LiveDetection } from '../src/reports/live.ts'
-import { crossedTokenNode, parseTokenNodes } from '../src/reports/nodes.ts'
+import { CONTEXT_SIZE_NODE, contextSizeTokens, crossedContextSize, crossedTokenNode, parseTokenNodes } from '../src/reports/nodes.ts'
 import { parseJsonObject, probesFrom, reportFrom } from '../src/reports/parse.ts'
 import { probePrompt, reportPrompt, reportPromptPreview } from '../src/reports/prompts.ts'
 import { branchRequest, DetectionError, runDetection } from '../src/reports/run.ts'
@@ -173,6 +173,13 @@ describe('context detection reports', () => {
     assert.equal(crossedTokenNode(40_000 * 4, '32K, 64K, 128K', []), '32K')
     assert.equal(crossedTokenNode(200_000 * 4, '32K, 64K, 128K', []), '128K')
     assert.equal(crossedTokenNode(200_000 * 4, '32K, 64K, 128K', ['128K']), undefined)
+    assert.equal(contextSizeTokens(undefined), 800_000)
+    assert.equal(contextSizeTokens(1_000_000), 800_000)
+    assert.equal(contextSizeTokens(100_000), 80_000)
+    assert.equal(crossedContextSize(799_999 * 4, undefined, []), undefined)
+    assert.equal(crossedContextSize(800_000 * 4, undefined, []), CONTEXT_SIZE_NODE)
+    assert.equal(crossedContextSize(800_000 * 4, undefined, [CONTEXT_SIZE_NODE]), undefined)
+    assert.equal(crossedContextSize(80_000 * 4, 100_000, []), CONTEXT_SIZE_NODE)
     assert.equal(overCostCap(100, 4_000, 0.05), true)
     assert.equal(overCostCap(10, 4_000, 0.05), false)
   })

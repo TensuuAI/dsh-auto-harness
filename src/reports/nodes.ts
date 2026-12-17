@@ -18,6 +18,34 @@ export function nodeLabel(tokens: number): string {
   return String(tokens)
 }
 
+/** One size check per session, at 80% of the active model's context limit. */
+export const CONTEXT_SIZE_NODE = 'context-80'
+
+/** Used only when the active model's context limit cannot be read. 80% of this is 800K. */
+export const FALLBACK_CONTEXT_TOKENS = 1_000_000
+
+/** Token line for one size check. An unreadable limit uses 80% of 1M. */
+export function contextSizeTokens(contextWindow: number | undefined): number {
+  const limit = typeof contextWindow === 'number' && Number.isInteger(contextWindow) && contextWindow > 0
+    ? contextWindow
+    : FALLBACK_CONTEXT_TOKENS
+  return Math.floor(limit * 0.8)
+}
+
+/**
+ * The size check fires once, when the prefix reaches 80% of the context limit.
+ * `contextWindow` comes from the active model's resolved context. An unreadable limit uses 1M.
+ */
+export function crossedContextSize(
+  prefixBytes: number,
+  contextWindow: number | undefined,
+  fired: readonly string[],
+): string | undefined {
+  if (fired.includes(CONTEXT_SIZE_NODE)) return undefined
+  if (prefixBytes / 4 < contextSizeTokens(contextWindow)) return undefined
+  return CONTEXT_SIZE_NODE
+}
+
 /**
  * Highest configured node the prefix has reached and this session has not already reported.
  * A fired node also covers every smaller node, so a later turn does not walk back down the list.
