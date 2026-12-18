@@ -235,7 +235,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
       throw new Error('prepare')
     },
   }
-  mountDetection(ctx, live, sessionLogs, () => reports.list(), prepareHidden)
+  mountDetection(ctx, live, sessionLogs, () => reports.list(), prepareHidden, status)
   mountStatus(
     ctx,
     status,
@@ -398,6 +398,7 @@ function mountDetection(
   sessionLogs: { read?: (sessionId: string) => SessionLike | undefined },
   reports: () => readonly { inspectorSessionId?: string, probeSessionIds?: readonly string[] }[],
   prepareHidden: { current: (sessionId: string) => Promise<void> },
+  status: StatusBoard,
 ): void {
   const host = ctx as CordisHost
   if (typeof host.inject === 'function') {
@@ -458,7 +459,12 @@ function mountDetection(
           appendLiveDescriptor(descriptorSession(handle.agent.session), 'check')
           return handle
         },
-        loadStored: (sessionId) => loadStoredSession(services.sessions?.get?.(sessionId), services.agents?.get?.(sessionId), sessionId),
+        loadStored: (sessionId) => loadStoredSession(
+          services.sessions?.get?.(sessionId),
+          services.agents?.get?.(sessionId),
+          sessionId,
+          status.latestPrefixBytes(sessionId),
+        ),
         contextWindow: (provider, model) => readContextWindow(llm, provider, model),
         modelPrice: async (provider, model) => {
           if (typeof llm.resolveModelInfo !== 'function') return priceFromModelInfo(undefined, { provider, model })
@@ -536,6 +542,7 @@ async function loadStoredSession(
   session: ForkableSession | undefined,
   agent: { model?: { current?: () => { provider?: string, model?: string, reasoningEffort?: string } | undefined } } | undefined,
   sessionId: string,
+  prefixBytesHint?: number,
 ): Promise<{ snapshot: ReturnType<typeof snapshotFromStoredContext>, contextTokens: number } | undefined> {
   if (session === undefined) return undefined
   const events = await readStoredEvents(session)
@@ -548,7 +555,7 @@ async function loadStoredSession(
       capturedAt: new Date().toISOString(),
       ...model === undefined ? {} : { model },
     })
-    return { snapshot, contextTokens: storedContextTokens(events) }
+    return { snapshot, contextTokens: storedContextTokens(events, prefixBytesHint) }
   } catch {
     return undefined
   }

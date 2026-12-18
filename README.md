@@ -161,7 +161,7 @@ The starting cap is `0.05`, five percent. `0` does not limit automatic checks. T
 
 A compaction report still runs after the cap is spent. **Run check now** still runs. The composer card and the history say so: automatic size checks are paused, and compaction checks and hand checks still run. Raise the limit in settings when you want size checks again.
 
-The report and the status API also show three separate figures. The extra non-cached token share is the cap ratio. The cache hit rate is the share of the comparison answer read from cache. The estimated extra cost is a list price, including cache reads, and it says whether that price came from the model, from the published Flash list, or is unknown. A custom model is not priced as Flash.
+The report and the status API also show three separate figures. On one report, the extra non-cached token share is that check's extra tokens divided by the conversation length (`prefixBytes / 4`). The cache hit rate is the share of the comparison-answer prompt read from cache (`cacheRead / (input + cacheRead + cacheWrite)` on branch calls). The estimated extra cost is a list price for that check, including cache reads, divided by the input price of the same conversation length; it says whether that price came from the model, from the published Flash list, or is unknown. A custom model is not priced as Flash. On the session status row used for the cap banner, the extra non-cached token share is the spent ledger divided by the latest conversation length — the same ratio the cap uses.
 
 ## How long reports are kept
 
@@ -363,7 +363,7 @@ flowchart TD
 
 上限用完之后，压缩报告仍然会跑。**手动检测**也仍然会跑。输入栏的卡片和历史会写明：按长度触发的自动检查先停着，压缩检查和手动检查仍会跑。还想按长度检查时，到设置里把上限调高。
 
-报告和状态接口另外分开展示三项。额外非缓存 token 占比就是这个上限用的比例。实际缓存命中率是对照回答里从缓存读到的比例。估算额外推理费用按标价计算，并且包含缓存读取；它会标明价格来自模型信息、已公布的 Flash 标价，还是未知。自定义模型不会被当成 Flash 来计价。
+报告和状态接口另外分开展示三项。单份报告里，额外非缓存 token 占比是这次检查的额外 token 除以对话长度（`prefixBytes / 4`）。实际缓存命中率是对照回答的提示词里从缓存读到的比例（分支调用上的 `cacheRead / (input + cacheRead + cacheWrite)`）。估算额外推理费用按这次检查的标价计算（含缓存读取），再除以同一对话长度的输入标价；它会标明价格来自模型信息、已公布的 Flash 标价，还是未知。自定义模型不会被当成 Flash 来计价。会话状态行（上限提示用的那一行）里，额外非缓存 token 占比是已花费账本除以最近一次对话长度，也就是上限本身用的那个比例。
 
 <a id="keep-zh"></a>
 ## 报告保留多久

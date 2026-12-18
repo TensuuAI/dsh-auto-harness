@@ -185,6 +185,19 @@ export class StatusBoard {
     }
   }
 
+  /** Newest recorded prefix for a session. Used when a manual check has no live snapshot. */
+  latestPrefixBytes(sessionId: string): number | undefined {
+    if (sessionId.length === 0) return undefined
+    for (let index = this.notes.length - 1; index >= 0; index -= 1) {
+      const tick = this.notes[index]?.tick
+      if (tick === undefined || tick.sessionId !== sessionId) continue
+      if (typeof tick.prefixBytes === 'number' && Number.isFinite(tick.prefixBytes) && tick.prefixBytes >= 0) {
+        return Math.floor(tick.prefixBytes)
+      }
+    }
+    return undefined
+  }
+
   private save(): void {
     if (this.path === undefined) return
     try {

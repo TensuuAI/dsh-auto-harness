@@ -14,7 +14,7 @@ import { metricsFrom, overCostCap, priceFromModelInfo, type ModelPrice } from '.
 import { crossedSizeNode } from './nodes.ts'
 import { branchRequest, DetectionError, readModelText, runDetection } from './run.ts'
 import { splitRoute } from './settings.ts'
-import { manualProbeCut } from './storedContext.ts'
+import { conversationPrefixBytes, manualProbeCut } from './storedContext.ts'
 import type { ReportStore } from './store.ts'
 import { SNAPSHOT_TIMING_NOTE, type DetectionReport, type DetectionSettings } from './types.ts'
 
@@ -289,11 +289,12 @@ export class LiveDetection {
     const inspectorPrice = inspectorRoute.provider === snapshot.model.provider && inspectorRoute.model === snapshot.model.model
       ? branchPrice
       : await this.lookupPrice(inspectorRoute.provider, inspectorRoute.model)
+    const lengthBytes = conversationPrefixBytes(snapshot, contextTokens)
     report.metrics = metricsFrom({
       branch: attempt.branchUsage,
       inspector: attempt.inspectorId.length === 0 ? [] : this.usageBySession.get(attempt.inspectorId) ?? [],
       latencyMs: this.clock() - started,
-      prefixBytes: snapshot.prefixBytes,
+      prefixBytes: lengthBytes,
       branchPrice,
       inspectorPrice,
     })
@@ -307,7 +308,7 @@ export class LiveDetection {
     if (snapshot.model.reasoningEffort !== undefined && snapshot.model.reasoningEffort.length > 0) {
       report.reasoningEffort = snapshot.model.reasoningEffort
     }
-    report.contextTokens = contextTokens ?? Math.max(0, Math.round(snapshot.prefixBytes / 4))
+    report.contextTokens = Math.max(0, Math.round(lengthBytes / 4))
     if (retention === 'research') {
       report.experiment = {
         retention: 'research',

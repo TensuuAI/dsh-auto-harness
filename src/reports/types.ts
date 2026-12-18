@@ -40,15 +40,16 @@ export interface DetectionMetrics {
    */
   extraTokens: number
   /**
-   * This check's `extraTokens` divided by `prefixBytes / 4`.
-   * Null when the conversation length was not passed in. This is not a dollar share.
+   * This check's `extraTokens` divided by the conversation length (`prefixBytes / 4`, at least 1).
+   * Same length as `contextTokens` on the report. Null when that length was not passed in.
+   * This is not a dollar share and not the session spend ledger.
    */
   extraUncachedTokenRatio?: number | null
   /** List-price estimate of this check, including cache reads. Null when the price is unknown. */
   estimatedCostUsd: number | null
   /**
-   * Estimated dollar cost of this check divided by the input price of the current conversation length.
-   * Null when the price or the length is unknown.
+   * Estimated dollar cost of this check divided by (conversation length × input USD/token).
+   * Conversation length matches `extraUncachedTokenRatio`. Null when the price or length is unknown.
    */
   estimatedCostRatio?: number | null
   /** `unknown` when model info had no price and the route is not the published Flash list. */
