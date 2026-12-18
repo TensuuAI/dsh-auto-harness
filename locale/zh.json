@@ -44,6 +44,7 @@
     "no": "否",
     "level": "程度",
     "empty": "这个会话还没有检查报告。",
+    "emptyFindings": "本次未发现异常",
     "sidebarLead": "这里是这个会话每一次检查的结果。",
     "session": "会话",
     "action": "动作",

@@ -79,6 +79,8 @@ export interface DetectionReport {
   triggerNode: string
   compactionCount: number
   probeCount: number
+  /** Probe question style used for this check. Older rows may omit it. */
+  probeTemplate?: ProbeTemplateId
   qaPairs: DetectionQa[]
   findings: DetectionFinding[]
   summary: string

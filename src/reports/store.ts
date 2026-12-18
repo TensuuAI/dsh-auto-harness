@@ -298,6 +298,9 @@ function linkFields(row: Partial<DetectionReport>): Partial<DetectionReport> {
   if (Array.isArray(row.probeSessionIds)) {
     extra.probeSessionIds = row.probeSessionIds.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 8)
   }
+  if (row.probeTemplate === 'standard' || row.probeTemplate === 'lightweight' || row.probeTemplate === 'strict') {
+    extra.probeTemplate = row.probeTemplate
+  }
   if (typeof row.modelProvider === 'string' && row.modelProvider.length > 0) extra.modelProvider = redactText(row.modelProvider, 80)
   if (typeof row.modelName === 'string' && row.modelName.length > 0) extra.modelName = redactText(row.modelName, 80)
   if (typeof row.reasoningEffort === 'string' && row.reasoningEffort.length > 0) extra.reasoningEffort = redactText(row.reasoningEffort, 40)

@@ -90,6 +90,7 @@ export async function runDetection(input: {
       triggerNode: input.triggerNode,
       compactionCount: input.snapshot.compaction.summaryCount,
       probeCount: qaPairs.length,
+      probeTemplate: input.settings.probeTemplate,
       qaPairs,
       findings: written.findings,
       summary: written.summary,
