@@ -191,7 +191,7 @@ export class StatusBoard {
     for (let index = this.notes.length - 1; index >= 0; index -= 1) {
       const tick = this.notes[index]?.tick
       if (tick === undefined || tick.sessionId !== sessionId) continue
-      if (typeof tick.prefixBytes === 'number' && Number.isFinite(tick.prefixBytes) && tick.prefixBytes >= 0) {
+      if (typeof tick.prefixBytes === 'number' && Number.isFinite(tick.prefixBytes) && tick.prefixBytes > 0) {
         return Math.floor(tick.prefixBytes)
       }
     }

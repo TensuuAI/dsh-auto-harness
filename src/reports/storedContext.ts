@@ -86,7 +86,8 @@ export function storedContextTokens(
   events: readonly StoredEvent[],
   prefixBytesHint?: number,
 ): number {
-  if (typeof prefixBytesHint === 'number' && Number.isFinite(prefixBytesHint) && prefixBytesHint >= 0) {
+  // A zero hint is "unknown", not a one-token conversation — fall through.
+  if (typeof prefixBytesHint === 'number' && Number.isFinite(prefixBytesHint) && prefixBytesHint > 0) {
     return Math.max(1, Math.round(prefixBytesHint / 4))
   }
   const fromUsage = promptTokensFromUsage(events)
@@ -121,7 +122,7 @@ export function latestPrefixBytes(
   for (let index = ticks.length - 1; index >= 0; index -= 1) {
     const tick = ticks[index]
     if (tick === undefined || tick.sessionId !== sessionId) continue
-    if (typeof tick.prefixBytes === 'number' && Number.isFinite(tick.prefixBytes) && tick.prefixBytes >= 0) {
+    if (typeof tick.prefixBytes === 'number' && Number.isFinite(tick.prefixBytes) && tick.prefixBytes > 0) {
       return Math.floor(tick.prefixBytes)
     }
   }

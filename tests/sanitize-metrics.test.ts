@@ -49,8 +49,35 @@ describe('legacy report sanitization', () => {
     assert.equal(isBogusRatio(LEGACY_RATIO_CEILING), false)
     assert.equal(isBogusRatio(LEGACY_RATIO_CEILING + 0.01), true)
     assert.equal(isBogusRatio(81.6), true)
+    // Short sessions can legitimately land past 2× (and higher for cost share).
+    assert.equal(isBogusRatio(2.5), false)
+    assert.equal(isBogusRatio(7.8), false)
     assert.equal(isBogusContextTokens(LEGACY_CONTEXT_CEILING - 1), false)
     assert.equal(isBogusContextTokens(LEGACY_CONTEXT_CEILING), true)
+  })
+
+  it('keeps a legitimate short-session ratio that is above 200%', () => {
+    const short = sample({
+      reportNumber: '#040',
+      contextTokens: 1_000,
+      metrics: {
+        branchCacheHitRate: 0.5,
+        inputTokens: 800,
+        cacheReadTokens: 200,
+        outputTokens: 400,
+        extraTokens: 2_330,
+        extraUncachedTokenRatio: 2.33,
+        estimatedCostUsd: 0.0005,
+        estimatedCostRatio: 3.89,
+        pricingSource: 'published-fallback',
+        latencyMs: 10,
+      },
+    })
+    const { report, changed } = sanitizeDetectionReport(short as never)
+    assert.equal(changed, false)
+    assert.equal(report.metrics.extraUncachedTokenRatio, 2.33)
+    assert.equal(report.metrics.estimatedCostRatio, 3.89)
+    assert.equal(report.contextTokens, 1_000)
   })
 
   it('nulls impossible ratios and drops JSONL contextTokens without touching extraTokens', () => {

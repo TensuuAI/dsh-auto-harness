@@ -2,9 +2,14 @@ import type { DetectionMetrics, DetectionReport } from './types.ts'
 
 /**
  * Single-check ratios above this are treated as the old stub-denominator bug
- * (tiny prefixBytes ≈ 18 tokens → thousands of percent).
+ * (tiny prefixBytes ≈ 18 tokens → thousands of percent, e.g. 81× / 8161%).
+ *
+ * Keep this well above legitimate short-session checks: a few thousand extra
+ * tokens against a ~1K conversation can already land past 2×, and the cost
+ * share is often higher than the uncached-token share because output is priced
+ * at 2× input. Legacy stubs were ~80× and up.
  */
-export const LEGACY_RATIO_CEILING = 2
+export const LEGACY_RATIO_CEILING = 20
 
 /**
  * Stored context lengths at or above this look like JSON.stringify(events)/4,

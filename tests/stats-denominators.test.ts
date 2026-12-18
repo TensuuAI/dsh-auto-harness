@@ -59,7 +59,10 @@ describe('conversation length denominators', () => {
     assert.equal(jsonlTokens > 5_000, true)
     assert.equal(storedContextTokens(events), 1_000)
     assert.equal(storedContextTokens(events, 8_000), 2_000)
+    // Zero is not a one-token conversation — fall through to usage.
+    assert.equal(storedContextTokens(events, 0), 1_000)
     assert.equal(latestPrefixBytes([{ sessionId: 's', prefixBytes: 4_000 }, { sessionId: 's', prefixBytes: 8_000 }], 's'), 8_000)
+    assert.equal(latestPrefixBytes([{ sessionId: 's', prefixBytes: 0 }], 's'), undefined)
   })
 
   it('rebuilds stored snapshots with prompt material instead of an empty stub', () => {
