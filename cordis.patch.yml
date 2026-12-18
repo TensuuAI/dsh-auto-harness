@@ -1,4 +1,4 @@
 # Installed bundle layer. The profile's own cordis.patch.yml still wins after this.
 - insert:
     - id: dsh-auto-harness
-      name: dsh-auto-harness
+      name: "@tensuuai/dsh-auto-harness"

@@ -1,7 +1,10 @@
 {
-  "name": "dsh-auto-harness",
-  "version": "0.1.0",
-  "private": true,
+  "name": "@tensuuai/dsh-auto-harness",
+  "version": "0.1.5",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "description": "Adaptive agent runtime supervision. Session-branch probes detect instruction-following drift, the detection policy adapts, and risk draws an active intervention. Automatic brakes on the harness, so Harness can move toward autopilot. From Harness to Autopilot.",
   "license": "Apache-2.0",
   "type": "module",
@@ -10,13 +13,17 @@
     "dsh": ">=0.3.0-rc.2 <0.4.0"
   },
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./client": "./client.js"
   },
   "files": [
+    "dist",
     "src",
     "locale",
     "client.js",
@@ -29,11 +36,15 @@
     },
     "client": {
       "platform": "web",
-      "inject": ["@deepseek-ai/dsh-client-ui-settings"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "test": "node --import tsx --test tests/**/*.test.ts",
     "test:dsh-runtime": "node --import tsx --test tests/dsh-runtime.integration.test.ts",
     "test:cache-bench": "node --import tsx tests/cache-bench.command.ts",
@@ -48,7 +59,11 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@deepseek-ai/cosmokit": "file:../dsh/vendor/cosmokit",
-    "@deepseek-ai/schemastery": "file:../dsh/vendor/schemastery"
+    "@deepseek-ai/cosmokit": "1.10.0",
+    "@deepseek-ai/schemastery": "3.20.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TensuuAI/dsh-auto-harness.git"
   }
 }

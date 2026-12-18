@@ -28,9 +28,14 @@ export interface HiddenSessionMeta {
   parentSession: string
 }
 
+export function sessionDirectory(cwd: unknown): { cwd?: string } {
+  if (typeof cwd !== 'string' || cwd.includes('\0')) return {}
+  return /^(?:\/|[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/.test(cwd) ? { cwd } : {}
+}
+
 export function inspectorCreateMeta(input: { cwd?: string, parentSessionId: string }): HiddenSessionMeta {
   return {
-    ...input.cwd === undefined || input.cwd.length === 0 ? {} : { cwd: input.cwd },
+    ...sessionDirectory(input.cwd),
     origin: HIDDEN_SESSION_ORIGIN,
     parentSession: input.parentSessionId,
   }

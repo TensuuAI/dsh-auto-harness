@@ -3,6 +3,8 @@ import type { InferenceSnapshot } from '../contracts/snapshot.ts'
 import { normalizeRetention, releaseInternalAgents, type AgentHandle, type RetentionMode } from '../session/lifecycle.ts'
 import { resolveProbeCut, type ProbeCutEvent } from '../session/cuts.ts'
 import { ProbeTurnError } from '../session/forkHost.ts'
+import type { InspectorSessionInput } from '../session/inspector.ts'
+import { sessionDirectory } from '../session/origin.ts'
 import type { ProbeForkRequest, ProbeSession } from '../session/probe.ts'
 import { OwnedSessionLedger, isHarnessSessionId } from '../session/owned.ts'
 import { SessionRegistry } from '../session/registry.ts'
@@ -34,15 +36,7 @@ interface AgentHandleLike {
 
 export interface LivePorts {
   cwdFor(sessionId: string): string | undefined
-  createAgent(input: {
-    sessionId: string
-    parentSessionId: string
-    cwd: string
-    provider: string
-    model: string
-    maxTokens: number
-    reasoningEffort?: string
-  }): Promise<AgentHandleLike>
+  createAgent(input: InspectorSessionInput): Promise<AgentHandleLike>
   /** Hidden probe fork. When omitted, a branch replays the frozen snapshot through `stream`. */
   forkSession?(request: ProbeForkRequest): Promise<ProbeSession>
   /** Main-session log. Read once when a check starts so every probe shares one checkpoint. */
@@ -257,8 +251,7 @@ export class LiveDetection {
   ): Promise<DetectionReport> {
     const ports = this.ports
     if (ports === undefined) throw new DetectionError('inspector')
-    const cwd = ports.cwdFor(snapshot.sessionId)
-    if (cwd === undefined) throw new DetectionError('workspace')
+    const directory = sessionDirectory(ports.cwdFor(snapshot.sessionId))
     const route = splitRoute(settings.inspectorModel, { provider: snapshot.model.provider, model: snapshot.model.model })
     const attempt: CheckAttempt = { branchUsage: [], inspectorId: '', probeIds: [], branchInput: undefined }
     const started = this.clock()
@@ -274,11 +267,11 @@ export class LiveDetection {
       clock: this.clock,
       keepInspector: true,
       language: this.language(),
-      openInspector: () => this.openInspector(ports, snapshot.sessionId, cwd, route.provider, route.model, settings.inspectorReasoningEffort, attempt),
+      openInspector: () => this.openInspector(ports, snapshot.sessionId, directory, route.provider, route.model, settings.inspectorReasoningEffort, attempt),
       answerBranch: (question) => this.answerBranch(
         ports,
         snapshot,
-        cwd,
+        directory,
         question,
         checkpointSeq,
         started,
@@ -340,7 +333,7 @@ export class LiveDetection {
   private async openInspector(
     ports: LivePorts,
     parentSessionId: string,
-    cwd: string,
+    directory: { cwd?: string },
     provider: string,
     model: string,
     reasoningEffort: string,
@@ -352,7 +345,7 @@ export class LiveDetection {
     const handle = await ports.createAgent({
       sessionId,
       parentSessionId,
-      cwd,
+      ...directory,
       provider,
       model,
       maxTokens: INSPECTOR_TOKENS,
@@ -420,7 +413,7 @@ export class LiveDetection {
   private async answerBranch(
     ports: LivePorts,
     snapshot: InferenceSnapshot,
-    cwd: string,
+    directory: { cwd?: string },
     question: string,
     checkpointSeq: number | undefined,
     checkStarted: number,
@@ -439,7 +432,7 @@ export class LiveDetection {
         childSessionId,
         kind: 'exact',
         atSeq: checkpointSeq,
-        ...cwd.length === 0 ? {} : { cwd },
+        ...directory,
         provider: snapshot.model.provider,
         model: snapshot.model.model,
         maxTokens: BRANCH_TOKENS,

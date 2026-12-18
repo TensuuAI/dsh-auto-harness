@@ -20,7 +20,7 @@ import {
   type LiveDescriptorSession,
 } from '../session/descriptor.ts'
 import { openProbeFork, type ProbeForkHost } from '../session/forkHost.ts'
-import { inspectorCreateMeta } from '../session/origin.ts'
+import { inspectorCreateOptions } from '../session/inspector.ts'
 import { ReportStore } from '../reports/store.ts'
 import { readSessionTranscript, roundDocument } from '../reports/transcript.ts'
 import type { DetectionReport } from '../reports/types.ts'
@@ -451,21 +451,10 @@ function mountDetection(
       live.bind({
         cwdFor: (sessionId) => {
           const cwd = services.sessions?.get?.(sessionId)?.header?.cwd
-          return typeof cwd === 'string' && cwd.startsWith('/') ? cwd : undefined
+          return typeof cwd === 'string' ? cwd : undefined
         },
         createAgent: async (input) => {
-          const handle = await create({
-            sessionId: input.sessionId,
-            meta: inspectorCreateMeta({ cwd: input.cwd, parentSessionId: input.parentSessionId }),
-            agentOptions: {
-              provider: input.provider,
-              model: input.model,
-              maxTokens: input.maxTokens,
-              ...input.reasoningEffort === undefined || input.reasoningEffort.length === 0
-                ? {}
-                : { reasoningEffort: input.reasoningEffort },
-            },
-          })
+          const handle = await create(inspectorCreateOptions(input))
           appendLiveDescriptor(descriptorSession(handle.agent.session), 'check')
           return handle
         },

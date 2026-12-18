@@ -171,10 +171,10 @@ This cleanup does not delete hidden session files or session directories. DSH's 
 
 ## Install
 
-From the machine that runs DSH, add this checkout to the Web profile. `dsh plugin` forwards the arguments to pnpm in that profile, and because this package declares `dsh.bundle`, DSH appends the bundle for you:
+On the machine running DSH, install the plugin directly from npm into the Web profile, then check the configuration:
 
 ```sh
-dsh plugin --profile web add /absolute/path/to/dsh-auto-harness
+dsh plugin --profile web add @tensuuai/dsh-auto-harness
 dsh --profile web --dump-config
 ```
 
@@ -184,7 +184,7 @@ The dump should include a `# == dsh-auto-harness` layer. Start Web, or restart i
 
 ## Development
 
-The package is private and links `@deepseek-ai/cosmokit` and `@deepseek-ai/schemastery` from a sibling `dsh` checkout. From this directory, with Node.js 22:
+From the repository root, run the following commands with Node.js 22:
 
 ```sh
 npx tsc --noEmit
@@ -375,10 +375,10 @@ flowchart TD
 <a id="install-zh"></a>
 ## 安装
 
-在运行 DSH 的机器上，把这份代码加进 Web 配置档。`dsh plugin` 会把参数转给该配置档里的 pnpm。这个包声明了 `dsh.bundle`，所以 DSH 会自己把这个包加进配置档的 bundle 列表：
+在运行 DSH 的机器上，直接从 npm 将插件安装到 Web 配置档，然后检查配置：
 
 ```sh
-dsh plugin --profile web add /absolute/path/to/dsh-auto-harness
+dsh plugin --profile web add @tensuuai/dsh-auto-harness
 dsh --profile web --dump-config
 ```
 
@@ -389,7 +389,7 @@ dsh --profile web --dump-config
 <a id="dev-zh"></a>
 ## 开发
 
-这个包是私有的。`@deepseek-ai/cosmokit` 和 `@deepseek-ai/schemastery` 从旁边的 `dsh` 检出目录链接进来。在本目录、Node.js 22 下：
+在仓库根目录下使用 Node.js 22 运行以下命令：
 
 ```sh
 npx tsc --noEmit
