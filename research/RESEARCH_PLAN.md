@@ -8,6 +8,8 @@ Attention dilution is a possible mechanism. A black-box probe result is not an a
 
 ## Instruments
 
+The product Web check is separate from this plan. It runs through `src/reports/live.ts` with AI questions, an open report, and a native hidden fork. This research stack (`src/probeRunner/`, fixed probes, Pass / Fail scoring, snapshot replay) stays an evaluation tool. See [docs/product-and-research.md](../docs/product-and-research.md).
+
 The default instrument is Snapshot Replay of an InferenceSnapshot captured from `llm/stream`. The request keeps its full tool schemas. Tool-call chunks are removed before the parent loop can log `tool/call`, so a behavioral probe can expose tool intent without a side effect.
 
 Native Fork is a separate measurement labeled `prefix-extension`. On DSH `0.3.0-rc.2` a child seeded through the last `turn/end` does not receive the parent's in-flight request. Provider, model, system prompt, tools, or a later compaction can break the shared prefix. Reports from that path record `diffSnapshots` and keep `inputEqual` false. A paper claim that a fork saw the same effective input has to come from `verifyPrefixFidelity` on a captured child snapshot, not from the fact that `ctx.agents.create` was called.
