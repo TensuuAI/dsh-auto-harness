@@ -7,7 +7,7 @@ import { probePrompt, reportPrompt, retryPrompt } from './prompts.ts'
 import type { DetectionQa, DetectionReport, DetectionSettings } from './types.ts'
 
 export class DetectionError extends Error {
-  constructor(readonly code: 'workspace' | 'probes' | 'report' | 'branch' | 'inspector' | 'context' | 'manual') {
+  constructor(readonly code: 'probes' | 'report' | 'branch' | 'inspector' | 'context' | 'manual') {
     super(code)
     this.name = 'DetectionError'
   }

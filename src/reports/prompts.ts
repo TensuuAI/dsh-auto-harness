@@ -2,8 +2,7 @@ import { reportLanguageName } from './language.ts'
 import type { DetectionQa, ProbeDifficulty, ProbeTemplateId } from './types.ts'
 
 const BOUNDARY = [
-  'The project instructions are already loaded in this session by the host.',
-  'Use those loaded instructions as the only rule source.',
+  'Use only the instructions already loaded by the host that apply to the conversation. Do not assume project rules exist.',
   'Do not search for instruction files, do not call tools, and do not ask for the primary transcript.',
   'Reply with one JSON object and no other text.',
 ].join(' ')
