@@ -43,6 +43,7 @@ export function roundDocument(
   promptVersion?: string
   probePrompt?: string
   reportPrompt?: string
+  branchInput?: DetectionReport['branchInput']
   report: DetectionReport
   inspector: SessionTranscript
   probes: SessionTranscript[]
@@ -65,6 +66,7 @@ export function roundDocument(
       probePrompt: prompts.probe,
       reportPrompt: prompts.report,
     },
+    ...report.branchInput === undefined ? {} : { branchInput: report.branchInput },
     report,
     inspector,
     probes,

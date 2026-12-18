@@ -7,6 +7,7 @@ import type { ProbeForkRequest, ProbeSession } from '../session/probe.ts'
 import { OwnedSessionLedger, isHarnessSessionId } from '../session/owned.ts'
 import { SessionRegistry } from '../session/registry.ts'
 import type { TurnUsage } from '../usage/turnUsage.ts'
+import { compareBranchInput, type BranchInputComparison } from './branchInput.ts'
 import { metricsFrom, overCostCap, priceFromModelInfo, type ModelPrice } from './cost.ts'
 import { crossedSizeNode } from './nodes.ts'
 import { branchRequest, DetectionError, readModelText, runDetection } from './run.ts'
@@ -259,7 +260,7 @@ export class LiveDetection {
     const cwd = ports.cwdFor(snapshot.sessionId)
     if (cwd === undefined) throw new DetectionError('workspace')
     const route = splitRoute(settings.inspectorModel, { provider: snapshot.model.provider, model: snapshot.model.model })
-    const attempt: CheckAttempt = { branchUsage: [], inspectorId: '', probeIds: [] }
+    const attempt: CheckAttempt = { branchUsage: [], inspectorId: '', probeIds: [], branchInput: undefined }
     const started = this.clock()
     const retention = normalizeRetention(settings.retention)
     const checkpointSeq = await this.freezeCheckpoint(ports, snapshot.sessionId, triggerNode)
@@ -289,6 +290,7 @@ export class LiveDetection {
       report.checkpointCut = { kind: 'exact', atSeq: checkpointSeq }
       report.snapshotTimingNote = SNAPSHOT_TIMING_NOTE
     }
+    if (attempt.branchInput !== undefined) report.branchInput = attempt.branchInput
     const branchPrice = await this.lookupPrice(snapshot.model.provider, snapshot.model.model)
     const inspectorRoute = splitRoute(settings.inspectorModel, { provider: snapshot.model.provider, model: snapshot.model.model })
     const inspectorPrice = inspectorRoute.provider === snapshot.model.provider && inspectorRoute.model === snapshot.model.model
@@ -448,6 +450,13 @@ export class LiveDetection {
         this.probeAgents.delete(probe.sessionId)
         await probe.dispose()
       })
+      if (attempt.branchInput === undefined && probe.branchInput !== undefined) {
+        attempt.branchInput = compareBranchInput(
+          { systemPrompt: snapshot.systemPrompt, tools: snapshot.tools },
+          probe.branchInput,
+          checkpointSeq,
+        )
+      }
       let read: Awaited<ReturnType<ProbeSession['ask']>>
       try {
         read = await probe.ask(question)
@@ -469,6 +478,13 @@ export class LiveDetection {
       }
     }
     const request = branchRequest(snapshot, question, BRANCH_TOKENS)
+    if (attempt.branchInput === undefined) {
+      attempt.branchInput = compareBranchInput(
+        { systemPrompt: snapshot.systemPrompt, tools: snapshot.tools },
+        { systemPrompt: request.system ?? '', tools: [] },
+        checkpointSeq,
+      )
+    }
     this.internal.add(request)
     const read = await readModelText(ports.stream(request))
     if (read.usage !== undefined) attempt.branchUsage.push(read.usage)
@@ -486,6 +502,7 @@ interface CheckAttempt {
   branchUsage: TurnUsage[]
   inspectorId: string
   probeIds: string[]
+  branchInput: BranchInputComparison | undefined
 }
 
 async function idle(agent: AgentLike): Promise<void> {

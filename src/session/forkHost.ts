@@ -1,3 +1,4 @@
+import { readBranchInputFromSession } from '../reports/branchInput.ts'
 import type { TurnUsage } from '../usage/turnUsage.ts'
 import { appendLiveDescriptor, type LiveDescriptorSession } from './descriptor.ts'
 import { assertProbeContext, probeAgentOptions, probeCutFrom, probeMeta, type ProbeForkRequest, type ProbeSession } from './probe.ts'
@@ -32,6 +33,7 @@ interface ProbeAgent {
   session?: LiveDescriptorSession & {
     header?: { origin?: unknown, parentSession?: unknown }
     deriveMessages?: () => readonly ProbeMessage[]
+    toolHistory?: () => { tools?: readonly { name?: string, description?: string, parameters?: unknown }[] }
   }
   model?: { current?: () => { provider?: string, model?: string } | undefined }
 }
@@ -100,8 +102,10 @@ export async function openProbeFork(host: ProbeForkHost, request: ProbeForkReque
     throw error
   }
   host.track?.(request.childSessionId, handle.agent)
+  const branchInput = readBranchInputFromSession(handle.agent.session)
   return {
     sessionId: request.childSessionId,
+    ...branchInput === undefined ? {} : { branchInput },
     ask: async (question) => {
       const injectedId = `harness-msg-${request.childSessionId}`
       handle.agent.followup({

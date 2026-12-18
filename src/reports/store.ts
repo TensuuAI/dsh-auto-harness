@@ -308,6 +308,8 @@ function linkFields(row: Partial<DetectionReport>): Partial<DetectionReport> {
   }
   const prompts = promptsFrom(row.prompts)
   if (prompts !== undefined) extra.prompts = prompts
+  const branchInput = branchInputFrom(row.branchInput)
+  if (branchInput !== undefined) extra.branchInput = branchInput
   const experiment = experimentFrom(row.experiment)
   if (experiment !== undefined) extra.experiment = experiment
   return extra
@@ -351,6 +353,37 @@ function promptsFrom(value: unknown): DetectionReport['prompts'] | undefined {
     version: row.version,
     probe: redactText(row.probe, PROMPT_TEXT_LIMIT),
     report: redactText(row.report, PROMPT_TEXT_LIMIT),
+  }
+}
+
+function branchInputFrom(value: unknown): DetectionReport['branchInput'] | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const row = value as {
+    systemPromptMatch?: unknown
+    toolsMatch?: unknown
+    inputEqual?: unknown
+    differences?: unknown
+    checkpointSeq?: unknown
+  }
+  if (typeof row.systemPromptMatch !== 'boolean' || typeof row.toolsMatch !== 'boolean') return undefined
+  if (row.inputEqual !== false) return undefined
+  if (!Array.isArray(row.differences)) return undefined
+  const differences: { path: 'systemPrompt' | 'tools', detail: string }[] = []
+  for (const item of row.differences.slice(0, 8)) {
+    if (typeof item !== 'object' || item === null) continue
+    const diff = item as { path?: unknown, detail?: unknown }
+    if (diff.path !== 'systemPrompt' && diff.path !== 'tools') continue
+    if (typeof diff.detail !== 'string' || diff.detail.length === 0) continue
+    differences.push({ path: diff.path, detail: redactText(diff.detail, 800) })
+  }
+  return {
+    systemPromptMatch: row.systemPromptMatch,
+    toolsMatch: row.toolsMatch,
+    inputEqual: false,
+    differences,
+    ...typeof row.checkpointSeq === 'number' && Number.isSafeInteger(row.checkpointSeq) && row.checkpointSeq >= 0
+      ? { checkpointSeq: row.checkpointSeq }
+      : {},
   }
 }
 

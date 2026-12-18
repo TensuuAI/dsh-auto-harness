@@ -1,3 +1,4 @@
+import type { SnapshotTool } from '../contracts/snapshot.ts'
 import type { TurnUsage } from '../usage/turnUsage.ts'
 import { probeForkMeta, type HiddenSessionMeta } from './origin.ts'
 import { resolveProbeCut, type ProbeCutEvent, type ProbeCutKind } from './cuts.ts'
@@ -69,6 +70,8 @@ export function probeMeta(request: ProbeForkRequest): HiddenSessionMeta {
  */
 export interface ProbeSession {
   readonly sessionId: string
+  /** System prompt and tools read from the fork before the probe question is asked. */
+  readonly branchInput?: { systemPrompt: string, tools: readonly SnapshotTool[] }
   ask(question: string): Promise<{ text: string, usage?: TurnUsage, inheritedEventCount?: number }>
   dispose(): Promise<void>
 }

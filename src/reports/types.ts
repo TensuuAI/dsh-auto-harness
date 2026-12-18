@@ -108,6 +108,17 @@ export interface DetectionReport {
     probe: string
     report: string
   }
+  /**
+   * System prompt and tools of the probe fork versus the parent at the frozen checkpoint.
+   * `inputEqual` stays false: a native fork is not treated as the same effective input.
+   */
+  branchInput?: {
+    systemPromptMatch: boolean
+    toolsMatch: boolean
+    inputEqual: false
+    differences: { path: 'systemPrompt' | 'tools', detail: string }[]
+    checkpointSeq?: number
+  }
   experiment?: DetectionExperiment
 }
 
