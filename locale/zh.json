@@ -157,6 +157,8 @@
     "extraCostCap": "自动长度检查的额外非缓存 token 占比",
     "costCapTitle": "额外非缓存 token 已经到上限",
     "costCapNotice": "这是额外非缓存 token 的占比，不是美元预算。按长度的自动检查先停一下。上下文被压缩后的检查和手动检测仍然会做。可以在设置里把上限调高。",
+    "sessionTotal": "本会话累计：{checks} 次 · {ratio}（上限 {cap}）",
+    "sessionTotalHint": "本会话累计是已花费的检查 token 除以当前对话长度。上面三项只来自最近一次检查。",
     "exportHistory": "导出检查记录",
     "exportRound": "导出这一轮",
     "exportRoundFailed": "这一轮没有导出",

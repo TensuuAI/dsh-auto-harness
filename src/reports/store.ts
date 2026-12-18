@@ -1,5 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { sanitizeDetectionReports } from './sanitize.ts'
 import type { DetectionExperiment, DetectionQa, DetectionReport, PricingSource } from './types.ts'
 import { redactText } from './redact.ts'
 
@@ -180,9 +181,12 @@ export class ReportStore {
       this.keepUnreadable()
       return
     }
-    this.reports = file.reports
+    const sanitized = sanitizeDetectionReports(file.reports)
+    this.reports = sanitized.reports
     this.fired = file.fired
     this.spent = file.spent
+    // Persist scrubbed ratios/context once so history and exports stay clean.
+    if (sanitized.changed) this.save()
   }
 
   private keepUnreadable(): void {

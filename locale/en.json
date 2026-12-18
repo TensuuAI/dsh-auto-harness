@@ -157,6 +157,8 @@
     "extraCostCap": "Extra non-cached token share for automatic size checks",
     "costCapTitle": "Extra non-cached tokens reached the limit",
     "costCapNotice": "This limit counts extra non-cached tokens, not dollars. Automatic size checks are paused. Checks after the context is compacted, and checks you start by hand, still run. You can raise the limit in settings.",
+    "sessionTotal": "Session total: {checks} checks · {ratio} (cap {cap})",
+    "sessionTotalHint": "Session total is spent check tokens divided by the current conversation length. The three figures above are from the latest check only.",
     "exportHistory": "Export the check records",
     "exportRound": "Export this round",
     "exportRoundFailed": "This round was not exported",

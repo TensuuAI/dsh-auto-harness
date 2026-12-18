@@ -1,5 +1,9 @@
 # dsh-auto-harness
 
+<p align="center">
+  <img src="docs/images/mascot.jpg" alt="dsh-auto-harness" width="360" />
+</p>
+
 [**中文**](#zh)
 
 <a id="en"></a>
@@ -161,7 +165,7 @@ The starting cap is `0.05`, five percent. `0` does not limit automatic checks. T
 
 A compaction report still runs after the cap is spent. **Run check now** still runs. The composer card and the history say so: automatic size checks are paused, and compaction checks and hand checks still run. Raise the limit in settings when you want size checks again.
 
-The report and the status API also show three separate figures. On one report, the extra non-cached token share is that check's extra tokens divided by the conversation length (`prefixBytes / 4`). The cache hit rate is the share of the comparison-answer prompt read from cache (`cacheRead / (input + cacheRead + cacheWrite)` on branch calls). The estimated extra cost is a list price for that check, including cache reads, divided by the input price of the same conversation length; it says whether that price came from the model, from the published Flash list, or is unknown. A custom model is not priced as Flash. On the session status row used for the cap banner, the extra non-cached token share is the spent ledger divided by the latest conversation length — the same ratio the cap uses.
+The report, the composer card, and the session panel's top figures show the **latest check**: extra non-cached tokens for that check divided by the conversation length (`prefixBytes / 4`), the cache hit rate on comparison-answer prompts (`cacheRead / (input + cacheRead + cacheWrite)`), and a list-price estimate for that check (including cache reads) divided by the input price of the same length. The estimate says whether the price came from the model, from the published Flash list, or is unknown. A custom model is not priced as Flash. Because cache reads and output use different list prices, the cost share can be higher than the non-cached token share. Separately, the cap / budget line shows the **session total**: spent check tokens on this session divided by the current conversation length, with the configured cap — the same ratio automatic size checks use.
 
 ## How long reports are kept
 
@@ -363,7 +367,7 @@ flowchart TD
 
 上限用完之后，压缩报告仍然会跑。**手动检测**也仍然会跑。输入栏的卡片和历史会写明：按长度触发的自动检查先停着，压缩检查和手动检查仍会跑。还想按长度检查时，到设置里把上限调高。
 
-报告和状态接口另外分开展示三项。单份报告里，额外非缓存 token 占比是这次检查的额外 token 除以对话长度（`prefixBytes / 4`）。实际缓存命中率是对照回答的提示词里从缓存读到的比例（分支调用上的 `cacheRead / (input + cacheRead + cacheWrite)`）。估算额外推理费用按这次检查的标价计算（含缓存读取），再除以同一对话长度的输入标价；它会标明价格来自模型信息、已公布的 Flash 标价，还是未知。自定义模型不会被当成 Flash 来计价。会话状态行（上限提示用的那一行）里，额外非缓存 token 占比是已花费账本除以最近一次对话长度，也就是上限本身用的那个比例。
+报告、输入栏卡片，以及会话面板上方三项，都显示**最近一次检查**：这次的额外非缓存 token 除以对话长度（`prefixBytes / 4`）、对照回答提示词的缓存命中率（`cacheRead / (input + cacheRead + cacheWrite)`），以及这次检查的标价估算（含缓存读取）再除以同一长度的输入标价。估算会标明价格来自模型信息、已公布的 Flash 标价，还是未知。自定义模型不会被当成 Flash 来计价。缓存读取和输出的标价不同，所以费用占比可以高于非缓存 token 占比。上限/预算那一行另外显示**本会话累计**：这个会话已花费的检查 token 除以当前对话长度，并带上设定的上限——也就是按长度自动检查用的那个比例。
 
 <a id="keep-zh"></a>
 ## 报告保留多久
