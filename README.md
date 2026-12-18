@@ -80,7 +80,7 @@ Before any report, the composer badge says **No check yet**. While a hand check 
 
 Select the badge to open the card. The card has the status and the report number, the token-cap notice when this session has reached the cap, a short summary, up to two finding titles, why the check ran, the question count, the extra non-cached token share, the cache hit rate, and the estimated extra cost. **Run check now** starts a hand check. **View all check records** opens the history. Escape, or a click outside the card, closes it.
 
-![The expanded composer card for report 020.](docs/images/dock-card.png)
+![The expanded composer card for report 024.](docs/images/dock-card.png)
 
 *The same badge opened. This profile had already reached the extra non-cached token cap, so the card says automatic size checks are paused. A hand check and a compaction report still run.*
 
