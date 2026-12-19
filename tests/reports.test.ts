@@ -222,7 +222,7 @@ describe('context detection reports', () => {
     assert.equal(crossedSizeNode(900_000 * 4, list, 1_000_000, []), '80%')
     assert.equal(crossedSizeNode(900_000 * 4, list, 1_000_000, ['80%']), undefined)
     assert.equal(crossedSizeNode(200_000 * 4, list, 1_000_000, ['128K']), '192K')
-    assert.equal(overCostCap(100, 4_000, 0.05), true)
+    assert.equal(overCostCap(200, 4_000, 0.05), true)
     assert.equal(overCostCap(10, 4_000, 0.05), false)
   })
 

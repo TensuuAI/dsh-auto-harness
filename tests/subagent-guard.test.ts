@@ -41,7 +41,7 @@ describe('subagent detection and the anti-loop guard', () => {
     try {
       const created: string[] = []
       const store = new ReportStore()
-      const settings = () => ({ ...DEFAULT_DETECTION, tokenNodes: '1', probeCount: 1, detectCompaction: false })
+      const settings = () => ({ ...DEFAULT_DETECTION, extraCostCap: 0, tokenNodes: '1', probeCount: 1, detectCompaction: false })
       const live = new LiveDetection(store, settings, () => '2026-12-17T03:00:00.000Z', () => 1_000, new OwnedSessionLedger(ledgerPath))
       live.bind(ports(created, async (sessionId) => {
         await live.runAutomatic(snapshot({ sessionId }))

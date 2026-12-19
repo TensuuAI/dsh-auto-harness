@@ -101,7 +101,7 @@ describe('locale catalogs', () => {
     assert.equal(enNotice.includes('Automatic size checks are paused'), true)
     assert.equal(enNotice.includes('still run'), true)
     assert.equal(enNotice.includes('raise the limit'), true)
-    assert.equal(zhNotice.includes('自动检查先停一下'), true)
+    assert.match(zhNotice, /档位检测已暂停.*低于上限后自动恢复/)
     assert.equal(zhNotice.includes('手动检测'), true)
     assert.equal(zhNotice.includes('上限调高'), true)
     assert.equal(client.includes('costCapNotice(t, status, sessionId, reports.length)'), true)

@@ -58,7 +58,7 @@ describe('conversation length denominators', () => {
     const jsonlTokens = Math.round(Buffer.byteLength(JSON.stringify(events), 'utf8') / 4)
     assert.equal(jsonlTokens > 5_000, true)
     assert.equal(storedContextTokens(events), 1_000)
-    assert.equal(storedContextTokens(events, 8_000), 2_000)
+    assert.equal(storedContextTokens(events, 8_000), 1_000)
     // Zero is not a one-token conversation — fall through to usage.
     assert.equal(storedContextTokens(events, 0), 1_000)
     assert.equal(latestPrefixBytes([{ sessionId: 's', prefixBytes: 4_000 }, { sessionId: 's', prefixBytes: 8_000 }], 's'), 8_000)
@@ -111,7 +111,7 @@ describe('conversation length denominators', () => {
     assert.equal(storedContextTokens(events), 100)
   })
 
-  it('keeps metrics and contextTokens on one denominator for every trigger path', async () => {
+  it('keeps context length independent of unavailable primary totals for every trigger path', async () => {
     const cases: { trigger: string, contextTokens?: number, prefixBytes: number }[] = [
       { trigger: 'manual', prefixBytes: 40_000 },
       { trigger: 'manual', contextTokens: 10_000, prefixBytes: 72 },
@@ -164,19 +164,16 @@ describe('conversation length denominators', () => {
         : await live.run(parent, row.trigger, row.contextTokens)
       const lengthBytes = conversationPrefixBytes(parent, row.contextTokens)
       const prefixTokens = Math.max(1, Math.round(lengthBytes / 4))
-      const inputRate = listed.rates?.inputUsdPerToken ?? 1
       assert.equal(report.contextTokens, prefixTokens)
       assert.equal(report.metrics.extraTokens, 120)
-      assert.equal(report.metrics.extraUncachedTokenRatio, 120 / prefixTokens)
+      assert.equal(report.metrics.extraUncachedTokenRatio, null)
       assert.equal(report.metrics.branchCacheHitRate, 400 / 500)
       assert.equal(typeof report.metrics.estimatedCostUsd, 'number')
-      assert.equal(report.metrics.estimatedCostRatio, (report.metrics.estimatedCostUsd ?? 0) / (prefixTokens * inputRate))
-      assert.equal((report.metrics.extraUncachedTokenRatio ?? 0) < 2, true)
-      assert.equal((report.metrics.estimatedCostRatio ?? 0) < 2, true)
+      assert.equal(report.metrics.estimatedCostRatio, null)
     }
   })
 
-  it('prices cache, cost ratio, and the session cap ledger against the same length', () => {
+  it('prices cache and uses the complete session ledger for the cap', () => {
     const prefixBytes = 40_000
     const prefixTokens = 10_000
     const priced = metricsFrom({
@@ -189,7 +186,7 @@ describe('conversation length denominators', () => {
     })
     const extraTokens = 100 + 20 + 50 + 10
     assert.equal(priced.extraTokens, extraTokens)
-    assert.equal(priced.extraUncachedTokenRatio, extraTokens / prefixTokens)
+    assert.equal(priced.extraUncachedTokenRatio, null)
     assert.equal(priced.branchCacheHitRate, 400 / 500)
     const inputRate = flashPrice.rates?.inputUsdPerToken ?? 0
     const usd = 100 * inputRate
@@ -198,7 +195,7 @@ describe('conversation length denominators', () => {
       + 50 * inputRate
       + 10 * (flashPrice.rates?.outputUsdPerToken ?? 0)
     assert.equal(priced.estimatedCostUsd, usd)
-    assert.equal(priced.estimatedCostRatio, usd / (prefixTokens * inputRate))
+    assert.equal(priced.estimatedCostRatio, null)
 
     const rows = sessionCostStatuses({
       cap: 0.05,
@@ -215,15 +212,16 @@ describe('conversation length denominators', () => {
       }],
       ticks: [{ sessionId: 'session-a', prefixBytes }],
       spentBySession: { 'session-a': 2_000 },
+      primaryBySession: new Map([['session-a', { uncachedTokens: 20_000, totalTokens: 50_000, complete: true, estimatedCostUsd: 1 }]]),
     })
     assert.equal(rows[0]?.prefixBytes, prefixBytes)
     assert.equal(rows[0]?.spentExtraTokens, 2_000)
-    assert.equal(rows[0]?.extraUncachedTokenRatio, 2_000 / prefixTokens)
-    assert.equal(rows[0]?.extraCostRatio, 2_000 / prefixTokens)
-    assert.equal(rows[0]?.costCapReached, overCostCap(2_000, prefixBytes, 0.05))
+    assert.equal(rows[0]?.extraUncachedTokenRatio, 2_000 / 20_000)
+    assert.equal(rows[0]?.extraCostRatio, 2_000 / 20_000)
+    assert.equal(rows[0]?.costCapReached, overCostCap(2_000, 20_000, 0.05))
     assert.equal(rows[0]?.costCapReached, true)
-    assert.equal(rows[0]?.estimatedExtraCostUsd, priced.estimatedCostUsd)
-    assert.equal(rows[0]?.estimatedExtraCostRatio, (priced.estimatedCostUsd ?? 0) / (prefixTokens * inputRate))
+    assert.equal(rows[0]?.estimatedExtraCostUsd, null)
+    assert.equal(rows[0]?.estimatedExtraCostRatio, null)
     assert.equal(rows[0]?.cacheHitRate, 400 / 500)
   })
 
@@ -239,7 +237,7 @@ describe('conversation length denominators', () => {
       spentBySession: { 'session-a': 1_855 },
     })
     assert.equal(rows[0]?.prefixBytes, 46_665)
-    assert.equal(rows[0]?.extraUncachedTokenRatio, 1_855 / Math.round(46_665 / 4))
-    assert.equal((rows[0]?.extraUncachedTokenRatio ?? 99) < 1, true)
+    assert.equal(rows[0]?.extraUncachedTokenRatio, null)
+    assert.equal(rows[0]?.budgetState, 'unknown')
   })
 })

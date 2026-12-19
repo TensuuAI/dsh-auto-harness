@@ -19,6 +19,7 @@ describe('manual check over the cap', () => {
     store.append(spentReport())
     const shot = snapshot({ sessionId: SESSION })
     const reached = sessionCostStatuses({
+      primaryBySession: new Map([[SESSION, { uncachedTokens: 100, totalTokens: 10_000, complete: true, estimatedCostUsd: null }]]),
       cap: 0.05,
       reports: store.list(),
       ticks: [{ sessionId: SESSION, prefixBytes: shot.prefixBytes }],
@@ -111,7 +112,7 @@ describe('manual check over the cap', () => {
     assert.equal(check.includes('overCostCap'), false)
     assert.equal(plugin.includes('selectModel'), false)
     const turn = plugin.slice(plugin.indexOf('onTurnComplete:'), plugin.indexOf('mountDetection'))
-    assert.equal(turn.includes("live.run(snapshot, 'manual')"), true)
+    assert.equal(turn.includes("live.run(snapshot, 'manual', contextTokens)"), true)
     assert.equal(turn.includes('overCostCap'), false)
     assert.equal(turn.includes('!detection.enabled || !detection.detectManual'), true)
   })

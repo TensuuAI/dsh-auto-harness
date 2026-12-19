@@ -28,29 +28,29 @@ export interface DetectionFinding {
 /** Where an estimated dollar figure came from. `unknown` means no price was applied. */
 export type PricingSource = 'model-info' | 'published-fallback' | 'mixed' | 'unknown'
 
+export interface AutomaticStatus {
+  cycle: number
+  nextNode: string | null
+  contextTokens: number
+  contextWindow: number | null
+  reason: 'below-threshold' | 'already-fired' | 'covered-by-higher-node' | 'covered-by-compaction'
+    | 'budget-reached' | 'usage-unavailable' | 'busy' | 'retry-pending' | 'disabled'
+    | 'context-unavailable' | 'fired'
+}
+
 export interface DetectionMetrics {
   /** Cache-read share of the branch calls. Null when those calls reported no usage. */
   branchCacheHitRate: number | null
   inputTokens: number
   cacheReadTokens: number
   outputTokens: number
-  /**
-   * Non-cached input, cache writes, and output. Cache reads are not included.
-   * The extra-usage cap compares the sum of this field with the conversation length.
-   */
+  /** Non-cached input, cache writes, and output. */
   extraTokens: number
-  /**
-   * This check's `extraTokens` divided by the conversation length (`prefixBytes / 4`, at least 1).
-   * Same length as `contextTokens` on the report. Null when that length was not passed in.
-   * This is not a dollar share and not the session spend ledger.
-   */
+  /** Cumulative uncached share at completion. */
   extraUncachedTokenRatio?: number | null
   /** List-price estimate of this check, including cache reads. Null when the price is unknown. */
   estimatedCostUsd: number | null
-  /**
-   * Estimated dollar cost of this check divided by (conversation length × input USD/token).
-   * Conversation length matches `extraUncachedTokenRatio`. Null when the price or length is unknown.
-   */
+  /** Cumulative cost share at completion. */
   estimatedCostRatio?: number | null
   /** `unknown` when model info had no price and the route is not the published Flash list. */
   pricingSource?: PricingSource

@@ -8,15 +8,15 @@ import { sessionDirectory } from '../session/origin.ts'
 import type { ProbeForkRequest, ProbeSession } from '../session/probe.ts'
 import { OwnedSessionLedger, isHarnessSessionId } from '../session/owned.ts'
 import { SessionRegistry } from '../session/registry.ts'
-import type { TurnUsage } from '../usage/turnUsage.ts'
+import { readTurnUsage, type TurnUsage } from '../usage/turnUsage.ts'
 import { compareBranchInput, type BranchInputComparison } from './branchInput.ts'
-import { metricsFrom, overCostCap, priceFromModelInfo, type ModelPrice } from './cost.ts'
-import { crossedSizeNode } from './nodes.ts'
+import { budgetStatus, metricsFrom, usageRatios, priceFromModelInfo, type ModelPrice, type PrimaryUsage } from './cost.ts'
+import { evaluateNodes } from './nodes.ts'
 import { branchRequest, DetectionError, readModelText, runDetection } from './run.ts'
 import { splitRoute } from './settings.ts'
 import { conversationPrefixBytes, manualProbeCut } from './storedContext.ts'
-import type { ReportStore } from './store.ts'
-import { SNAPSHOT_TIMING_NOTE, type DetectionReport, type DetectionSettings } from './types.ts'
+import { withDetection, type ReportStore } from './store.ts'
+import { SNAPSHOT_TIMING_NOTE, type AutomaticStatus, type DetectionReport, type DetectionSettings } from './types.ts'
 
 const BRANCH_TOKENS = 1024
 const INSPECTOR_TOKENS = 1536
@@ -35,6 +35,7 @@ interface AgentHandleLike {
 }
 
 export interface LivePorts {
+  primaryUsage?(sessionId: string): PrimaryUsage | undefined
   cwdFor(sessionId: string): string | undefined
   createAgent(input: InspectorSessionInput): Promise<AgentHandleLike>
   /** Hidden probe fork. When omitted, a branch replays the frozen snapshot through `stream`. */
@@ -71,6 +72,11 @@ export class LiveDetection {
   private readonly hiddenProbes = new Set<string>()
   private readonly usageBySession = new Map<string, TurnUsage[]>()
   private readonly busySessions = new Set<string>()
+  private readonly evaluating = new Set<string>()
+  private readonly pending = new Map<string, AutomaticInput[]>()
+  private readonly automatic = new Map<string, AutomaticStatus>()
+  private readonly latest = new Map<string, Pick<InferenceSnapshot, 'turn' | 'step' | 'snapshotId'> & { cycle: number }>()
+  private readonly retries = new Map<string, { cycle: number, node: string, count: number, after: number }>()
   /** Live agents for the check now running in a session. Released after the report is stored. */
   private readonly holds = new Map<string, AgentHandle[]>()
 
@@ -164,7 +170,11 @@ export class LiveDetection {
     if (!settings.enabled) throw new DetectionError('inspector')
     if (!settings.detectManual) throw new DetectionError('manual')
     if (this.isInternalSession(sessionId) || this.isInternalSession(known?.sessionId)) throw new DetectionError('inspector')
-    if (known !== undefined) return this.run(known, 'manual')
+    if (known !== undefined) {
+      const status = this.automatic.get(known.sessionId)
+      const same = this.latest.get(known.sessionId)?.snapshotId === known.snapshotId && !this.pending.has(known.sessionId)
+      return this.run(known, 'manual', same ? status?.contextTokens : undefined)
+    }
     if (sessionId === undefined || sessionId.length === 0 || this.ports?.loadStored === undefined) {
       throw new DetectionError('context')
     }
@@ -180,46 +190,126 @@ export class LiveDetection {
     const settings = this.settings()
     this.busySessions.add(snapshot.sessionId)
     const retention = normalizeRetention(settings.retention)
+    const attempt: CheckAttempt = { branchUsage: [], inspectorId: '', inspectorCalls: 0, branchCalls: 0, probeIds: [], branchInput: undefined }
     try {
-      const report = await this.execute(snapshot, triggerNode, settings, contextTokens)
-      this.store.append(report)
-      this.store.markNode(snapshot.sessionId, triggerNode)
-      if (triggerNode === 'compaction') this.store.commitCompaction(snapshot.sessionId, snapshot.compaction.summaryCount)
+      const report = await this.execute(snapshot, triggerNode, settings, attempt, contextTokens).catch(async error => {
+        if (attempt.inspectorCalls || attempt.branchCalls) {
+          const metrics = await this.checkMetrics(snapshot, settings, attempt, 0)
+          this.store.recordFailure(snapshot.sessionId, metrics, this.hasUsage(attempt))
+        }
+        throw error
+      })
+      const complete = this.hasUsage(attempt)
+      const primary = this.ports.primaryUsage?.(snapshot.sessionId)
+      const detection = withDetection(this.store.detectionUsage(snapshot.sessionId), report.metrics, complete)
+      report.metrics.extraUncachedTokenRatio = budgetStatus(primary, detection, settings.extraCostCap).ratio
+      report.metrics.estimatedCostRatio = usageRatios(primary, detection).estimatedExtraCostRatio
+      this.store.append(report, complete)
       this.onReport(report)
       return report
     } finally {
       try {
         await this.finishHold(snapshot.sessionId, retention)
       } finally {
+        this.usageBySession.delete(attempt.inspectorId)
+        for (const id of attempt.probeIds) this.usageBySession.delete(id)
         this.busySessions.delete(snapshot.sessionId)
+        if (!this.evaluating.has(snapshot.sessionId) && this.pending.has(snapshot.sessionId)) {
+          void this.drain(snapshot.sessionId).catch(() => undefined)
+        }
       }
     }
   }
 
-  /**
-   * Automatic checks. A new compaction summary is applied before the extra-cost
-   * cap. Compaction shrinks the prefix, so earlier checks can already be over
-   * the cap, and that summary still writes one report. Size checks stay behind
-   * the cap. Manual checks call {@link run} even when the cap is spent.
-   */
-  async runAutomatic(snapshot: InferenceSnapshot): Promise<void> {
-    if (this.isInternalSession(snapshot.sessionId)) return
-    if (this.ports === undefined || this.busySessions.has(snapshot.sessionId)) return
+  automaticStatus(sessionId: string): AutomaticStatus | undefined {
+    const status = this.automatic.get(sessionId)
+    return status && { ...status, reason: this.busySessions.has(sessionId) ? 'busy' : status.reason }
+  }
+
+  async runAutomatic(snapshot: InferenceSnapshot, contextTokens?: number): Promise<void> {
+    const { sessionId } = snapshot
+    if (this.isInternalSession(sessionId) || !this.ports) return
+    const tokens = contextTokens !== undefined && Number.isFinite(contextTokens) && contextTokens > 0
+      ? Math.round(contextTokens) : Math.round(snapshot.prefixBytes / 4)
+    const queue = this.pending.get(sessionId) ?? []
+    const previous = queue.at(-1)
+    const cycle = snapshot.compaction.summaryCount
+    const last = this.latest.get(sessionId)
+    if (last && (last.cycle > cycle || (last.cycle === cycle && (last.turn > snapshot.turn
+      || (last.turn === snapshot.turn && last.step > snapshot.step))))) return
+    this.latest.set(sessionId, { cycle, turn: snapshot.turn, step: snapshot.step, snapshotId: snapshot.snapshotId })
+    if (previous?.snapshot.compaction.summaryCount === cycle) {
+      previous.snapshot = snapshot
+      previous.tokens = tokens
+    } else queue.push({ snapshot, tokens, baseline: tokens })
+    this.pending.set(sessionId, queue)
+    if (!this.evaluating.has(sessionId) && !this.busySessions.has(sessionId)) await this.drain(sessionId)
+  }
+
+  private async drain(sessionId: string): Promise<void> {
+    this.evaluating.add(sessionId)
+    let failure: unknown
+    try {
+      const queue = this.pending.get(sessionId)
+      while (queue?.length && !this.busySessions.has(sessionId)) {
+        const input = queue.shift()!
+        try {
+          await this.evaluate(input)
+        } catch (error) {
+          failure = error
+        }
+      }
+      if (!queue?.length) this.pending.delete(sessionId)
+    } finally {
+      this.evaluating.delete(sessionId)
+    }
+    if (failure !== undefined) throw failure
+  }
+
+  private async evaluate(input: AutomaticInput): Promise<void> {
+    const { snapshot, tokens, baseline } = input
+    const { sessionId, compaction: { summaryCount: cycle } } = snapshot
+    const contextWindow = await this.contextLimit(snapshot.model.provider, snapshot.model.model)
     const settings = this.settings()
-    if (!settings.enabled) return
-    if (settings.detectCompaction && this.store.compactionEdge(snapshot.sessionId, snapshot.compaction.summaryCount)) {
-      await this.run(snapshot, 'compaction')
+    const state = this.store.observeCycle(sessionId, cycle, baseline, settings.enabled && settings.detectCompaction)
+    if (!state) return
+    if (!state.pending && this.pending.get(sessionId)?.length) return
+    const nodes = evaluateNodes(tokens, settings.tokenNodes, contextWindow, state.nodes, state.baseline)
+    const status: AutomaticStatus = {
+      cycle, contextWindow: contextWindow ?? null, contextTokens: tokens,
+      nextNode: nodes.candidate ?? nodes.next, reason: nodes.reason,
+    }
+    this.automatic.set(sessionId, status)
+    if (!settings.enabled) { status.reason = 'disabled'; return }
+    if (!state.pending && tokens <= 0) { status.reason = 'context-unavailable'; return }
+    const node = state.pending ? 'compaction' : nodes.candidate
+    if (!node) return
+    if (!state.pending) {
+      const budget = budgetStatus(this.ports?.primaryUsage?.(sessionId), this.store.detectionUsage(sessionId), settings.extraCostCap)
+      if (budget.state === 'reached') { status.reason = 'budget-reached'; return }
+      if (budget.state === 'unknown') { status.reason = 'usage-unavailable'; return }
+    }
+    const retry = this.retries.get(sessionId)
+    const prior = retry?.cycle === cycle && retry.node === node ? retry : undefined
+    if (prior && this.clock() < prior.after) { status.reason = 'retry-pending'; return }
+    if (this.busySessions.has(sessionId)) {
+      const queue = this.pending.get(sessionId)
+      if (queue && !queue.length) queue.push(input)
       return
     }
-    if (overCostCap(this.store.spentExtraTokens(snapshot.sessionId), snapshot.prefixBytes, settings.extraCostCap)) return
-    const contextWindow = await this.contextLimit(snapshot.model.provider, snapshot.model.model)
-    const token = crossedSizeNode(
-      snapshot.prefixBytes,
-      settings.tokenNodes,
-      contextWindow,
-      this.store.firedNodes(snapshot.sessionId),
-    )
-    if (token !== undefined) await this.run(snapshot, token)
+    try {
+      await this.run(snapshot, node, tokens)
+      this.retries.delete(sessionId)
+      status.reason = 'fired'
+      status.nextNode = state.pending ? status.nextNode : nodes.next
+      if (state.pending && nodes.candidate && !this.pending.get(sessionId)?.length) this.pending.get(sessionId)?.push(input)
+    } catch (error) {
+      const count = (prior?.count ?? 0) + 1
+      const backoff = count === 1 ? 0 : Math.min(60_000, 1000 * 2 ** (count - 2))
+      this.retries.set(sessionId, { cycle, node, count, after: this.clock() + backoff })
+      status.reason = 'retry-pending'
+      throw error
+    }
   }
 
   /** List price for a route. A missing catalog still labels Flash, and leaves every other model unknown. */
@@ -243,17 +333,34 @@ export class LiveDetection {
     }
   }
 
+  private hasUsage(attempt: CheckAttempt): boolean {
+    return (this.usageBySession.get(attempt.inspectorId)?.length ?? 0) >= attempt.inspectorCalls
+      && attempt.branchUsage.length >= attempt.branchCalls
+  }
+
+  private async checkMetrics(snapshot: InferenceSnapshot, settings: DetectionSettings, attempt: CheckAttempt, latencyMs: number) {
+    const branchPrice = await this.lookupPrice(snapshot.model.provider, snapshot.model.model)
+    const route = splitRoute(settings.inspectorModel, { provider: snapshot.model.provider, model: snapshot.model.model })
+    const inspectorPrice = route.provider === snapshot.model.provider && route.model === snapshot.model.model
+      ? branchPrice : await this.lookupPrice(route.provider, route.model)
+    return metricsFrom({
+      branch: attempt.branchUsage,
+      inspector: this.usageBySession.get(attempt.inspectorId) ?? [],
+      latencyMs, branchPrice, inspectorPrice,
+    })
+  }
+
   private async execute(
     snapshot: InferenceSnapshot,
     triggerNode: string,
     settings: DetectionSettings,
+    attempt: CheckAttempt,
     contextTokens?: number,
   ): Promise<DetectionReport> {
     const ports = this.ports
     if (ports === undefined) throw new DetectionError('inspector')
     const directory = sessionDirectory(ports.cwdFor(snapshot.sessionId))
     const route = splitRoute(settings.inspectorModel, { provider: snapshot.model.provider, model: snapshot.model.model })
-    const attempt: CheckAttempt = { branchUsage: [], inspectorId: '', probeIds: [], branchInput: undefined }
     const started = this.clock()
     const retention = normalizeRetention(settings.retention)
     const checkpointSeq = await this.freezeCheckpoint(ports, snapshot.sessionId, triggerNode)
@@ -284,20 +391,8 @@ export class LiveDetection {
       report.snapshotTimingNote = SNAPSHOT_TIMING_NOTE
     }
     if (attempt.branchInput !== undefined) report.branchInput = attempt.branchInput
-    const branchPrice = await this.lookupPrice(snapshot.model.provider, snapshot.model.model)
-    const inspectorRoute = splitRoute(settings.inspectorModel, { provider: snapshot.model.provider, model: snapshot.model.model })
-    const inspectorPrice = inspectorRoute.provider === snapshot.model.provider && inspectorRoute.model === snapshot.model.model
-      ? branchPrice
-      : await this.lookupPrice(inspectorRoute.provider, inspectorRoute.model)
     const lengthBytes = conversationPrefixBytes(snapshot, contextTokens)
-    report.metrics = metricsFrom({
-      branch: attempt.branchUsage,
-      inspector: attempt.inspectorId.length === 0 ? [] : this.usageBySession.get(attempt.inspectorId) ?? [],
-      latencyMs: this.clock() - started,
-      prefixBytes: lengthBytes,
-      branchPrice,
-      inspectorPrice,
-    })
+    report.metrics = await this.checkMetrics(snapshot, settings, attempt, this.clock() - started)
     const released = retention !== 'debug'
     report.retention = retention
     report.released = released
@@ -359,6 +454,7 @@ export class LiveDetection {
     })
     return {
       ask: async (prompt: string): Promise<string> => {
+        attempt.inspectorCalls++
         handle.agent.followup({
           id: `harness-msg-${randomUUID()}`,
           role: 'user',
@@ -452,16 +548,20 @@ export class LiveDetection {
         )
       }
       let read: Awaited<ReturnType<ProbeSession['ask']>>
+      attempt.probeIds.push(probe.sessionId)
+      attempt.branchCalls++
       try {
         read = await probe.ask(question)
       } catch (error) {
+        attempt.branchUsage.push(...this.usageBySession.get(probe.sessionId) ?? [])
         if (error instanceof ProbeTurnError) throw new DetectionError('probe')
         throw error
       }
+      const recorded = this.usageBySession.get(probe.sessionId)
+      if (recorded?.length) attempt.branchUsage.push(...recorded)
+      else if (read.usage !== undefined) attempt.branchUsage.push(read.usage)
       const text = read.text.trim()
       if (text.length === 0) throw new DetectionError('probe')
-      if (read.usage !== undefined) attempt.branchUsage.push(read.usage)
-      attempt.probeIds.push(probe.sessionId)
       return {
         text,
         usage: read.usage,
@@ -480,8 +580,8 @@ export class LiveDetection {
       )
     }
     this.internal.add(request)
-    const read = await readModelText(ports.stream(request))
-    if (read.usage !== undefined) attempt.branchUsage.push(read.usage)
+    attempt.branchCalls++
+    const read = await readModelText(trackUsage(ports.stream(request), attempt))
     return {
       text: read.text,
       usage: read.usage,
@@ -492,8 +592,28 @@ export class LiveDetection {
   }
 }
 
+async function* trackUsage(source: ReturnType<LivePorts['stream']>, attempt: CheckAttempt) {
+  let usage: TurnUsage | undefined
+  try {
+    for await (const chunk of source) {
+      usage = readTurnUsage(chunk) ?? usage
+      yield chunk
+    }
+  } finally {
+    if (usage) attempt.branchUsage.push(usage)
+  }
+}
+
+interface AutomaticInput {
+  snapshot: InferenceSnapshot
+  tokens: number
+  baseline: number
+}
+
 interface CheckAttempt {
   branchUsage: TurnUsage[]
+  branchCalls: number
+  inspectorCalls: number
   inspectorId: string
   probeIds: string[]
   branchInput: BranchInputComparison | undefined

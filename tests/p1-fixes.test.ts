@@ -114,6 +114,7 @@ describe('P1 fixes', () => {
     const rows = sessionCostStatuses({
       cap: 0.05,
       reports: reloaded.list(),
+      primaryBySession: new Map([['session-parent', { uncachedTokens: 100, totalTokens: 10_000, complete: true, estimatedCostUsd: null }]]),
       ticks: [{ sessionId: 'session-parent', prefixBytes: 400 }],
       spentBySession: reloaded.spentBySession(),
     })

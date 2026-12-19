@@ -30,6 +30,7 @@ import { StatusBoard, type StatusSettings } from '../settings/status.ts'
 import { fixedProbePolicy, type FixedRuleToggles, type FixedTriggerToggles } from '../settings/fixedProbes.ts'
 import { harnessForSurface, panelPlacementOf, readSetting, surfaceOf, type PanelPlacement, type SettingSource, type SurfaceMode } from '../settings/surface.ts'
 import { readTurnUsage } from '../usage/turnUsage.ts'
+import { SessionUsage } from '../usage/sessionUsage.ts'
 import { ObserveCapture, type ObserveCaptureOptions } from './capture.ts'
 import { HarnessRuntime, type HarnessNotice } from './runtime.ts'
 import type { ObserveHost, SessionLike } from './types.ts'
@@ -182,7 +183,9 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
     ...config.onNotice === undefined ? {} : { onNotice: config.onNotice },
   }
   const traced = tracePath(config)
-  const reports = new ReportStore(reportsFile(ctx, config))
+  const reportPath = reportsFile(ctx, config)
+  const reports = new ReportStore(reportPath)
+  const primary = new SessionUsage(reportPath && join(dirname(reportPath), 'primary-usage.json'))
   const ledger = new OwnedSessionLedger(ownedFile(ctx, config))
   const languages = new ReportLanguage(languageFile(ctx, config))
   const attention: { remind: (text: string) => void } = { remind: () => undefined }
@@ -218,15 +221,17 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
   const runtime = new HarnessRuntime({
     ...runtimeOptions,
     ...traced === undefined ? {} : { tracePath: traced },
-    onTurnComplete: (snapshot, manual) => {
+    onTurnComplete: async (snapshot, manual, usage) => {
       if (live.isInternalSession(snapshot.sessionId)) return
+      await primary.project(snapshot.sessionId, usage, snapshot.model)
+      const contextTokens = usage && usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
       if (manual) {
         const detection = detectionFrom(config)
         if (!detection.enabled || !detection.detectManual) return
-        void live.run(snapshot, 'manual').catch(() => undefined)
+        void live.run(snapshot, 'manual', contextTokens).catch(() => undefined)
         return
       }
-      void live.runAutomatic(snapshot).catch(() => undefined)
+      void live.runAutomatic(snapshot, contextTokens).catch(() => undefined)
     },
   })
   attention.remind = (text) => { runtime.queueAttentionReminder(text) }
@@ -235,7 +240,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
       throw new Error('prepare')
     },
   }
-  mountDetection(ctx, live, sessionLogs, () => reports.list(), prepareHidden, status)
+  mountDetection(ctx, live, sessionLogs, reports, prepareHidden, status, primary)
   mountStatus(
     ctx,
     status,
@@ -245,8 +250,11 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
       ...detectionFrom(config),
     }),
     {
-      reportsError: () => reports.loadError(),
+      reportsError: () => reports.loadError() ?? primary.error,
       spentBySession: () => reports.spentBySession(),
+      primary,
+      reports,
+      live,
     },
     {
       reports: () => reports.list(),
@@ -269,17 +277,24 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
       // Keep the request snapshot for isolation checks. Do not run a turn check.
       capture.recordRequest(request)
       return (async function* () {
-        for await (const chunk of next()) {
-          const usage = readTurnUsage(chunk)
-          if (usage !== undefined) live.noteHiddenUsage(request.sessionId, usage)
-          yield chunk
+        let usage: ReturnType<typeof readTurnUsage>
+        try {
+          for await (const chunk of next()) {
+            usage = readTurnUsage(chunk) ?? usage
+            yield chunk
+          }
+        } finally {
+          if (usage) live.noteHiddenUsage(request.sessionId, usage)
         }
       })()
     }
     const start = capture.telemetry().length
     if (request.sessionId !== undefined) {
       const logged = sessionLogs.read?.(request.sessionId)
-      if (logged !== undefined) capture.adoptLoggedSummaries(request.sessionId, logged, true)
+      if (logged !== undefined) {
+        capture.adoptLoggedSummaries(request.sessionId, logged, true)
+        void primary.sync(logged)
+      }
     }
     const snapshot = capture.recordRequest(request)
     const written = runtime.prepare(request)
@@ -289,6 +304,7 @@ export function apply(ctx: ObserveHost, config: ObservePluginConfig = {}): Obser
   ctx.on('session/event', (session, event) => {
     if (live.isInternalSession(session.id) || live.isInternalSession(parentOf(ctx, session.id))) return
     capture.recordEvent(session, event)
+    if (event.type === 'assistant/message') void primary.sync(session)
   })
   return capture
 }
@@ -396,11 +412,13 @@ function mountDetection(
   ctx: ObserveHost,
   live: LiveDetection,
   sessionLogs: { read?: (sessionId: string) => SessionLike | undefined },
-  reports: () => readonly { inspectorSessionId?: string, probeSessionIds?: readonly string[] }[],
+  reportStore: ReportStore,
   prepareHidden: { current: (sessionId: string) => Promise<void> },
   status: StatusBoard,
+  primary: SessionUsage,
 ): void {
   const host = ctx as CordisHost
+  const reports = () => reportStore.list()
   if (typeof host.inject === 'function') {
     host.inject(['llm', 'agents', 'sessions', 'sessionPersistence'], (scope) => {
       const services = scope as CordisHost & {
@@ -449,7 +467,25 @@ function mountDetection(
       const create = agents.create.bind(agents)
       const stream = llm.stream.bind(llm)
       const createFromData = agents.createFromData?.bind(agents)
+      primary.price = async (provider, model) => {
+        try {
+          return priceFromModelInfo(await llm.resolveModelInfo?.(provider, model), { provider, model })
+        } catch {
+          return priceFromModelInfo(undefined, { provider, model })
+        }
+      }
+      const loaded = services as CordisHost & {
+        on(event: 'session/created', listener: (session: SessionLike) => void): () => void
+      }
+      if (typeof loaded.on === 'function') loaded.on('session/created', session => {
+        if (!live.isInternalSession(session.id) && !live.isInternalSession(parentOf(services, session.id))) void primary.sync(session)
+      })
+      for (const id of new Set([...Object.keys(reportStore.spentBySession()), ...reports().map(row => row.sessionId)])) {
+        const session = sessionLogs.read?.(id)
+        if (session && !live.isInternalSession(id)) void primary.sync(session)
+      }
       live.bind({
+        primaryUsage: id => primary.get(id),
         cwdFor: (sessionId) => {
           const cwd = services.sessions?.get?.(sessionId)?.header?.cwd
           return typeof cwd === 'string' ? cwd : undefined
@@ -459,21 +495,14 @@ function mountDetection(
           appendLiveDescriptor(descriptorSession(handle.agent.session), 'check')
           return handle
         },
-        loadStored: (sessionId) => loadStoredSession(
-          services.sessions?.get?.(sessionId),
-          services.agents?.get?.(sessionId),
-          sessionId,
-          status.latestPrefixBytes(sessionId),
-        ),
-        contextWindow: (provider, model) => readContextWindow(llm, provider, model),
-        modelPrice: async (provider, model) => {
-          if (typeof llm.resolveModelInfo !== 'function') return priceFromModelInfo(undefined, { provider, model })
-          try {
-            return priceFromModelInfo(await llm.resolveModelInfo(provider, model), { provider, model })
-          } catch {
-            return priceFromModelInfo(undefined, { provider, model })
-          }
+        loadStored: async (sessionId) => {
+          const logged = sessionLogs.read?.(sessionId)
+          if (logged) await primary.sync(logged)
+          return loadStoredSession(services.sessions?.get?.(sessionId), services.agents?.get?.(sessionId),
+            sessionId, status.latestPrefixBytes(sessionId))
         },
+        contextWindow: (provider, model) => readContextWindow(llm, provider, model),
+        modelPrice: primary.price,
         ...createFromData === undefined ? {} : {
           readParentEvents: (parentSessionId) => parentEvents(services, parentSessionId),
           forkSession: (request) => openProbeFork({
@@ -599,6 +628,9 @@ function mountStatus(
   persistence?: {
     reportsError: () => string | undefined
     spentBySession: () => Record<string, number>
+    primary: SessionUsage
+    reports: ReportStore
+    live: LiveDetection
   },
   detection?: {
     reports: () => DetectionReport[]
@@ -628,8 +660,16 @@ function mountStatus(
           cap: current.extraCostCap,
           reports,
           ticks: view.ticks,
-          ...persistence === undefined ? {} : { spentBySession: persistence.spentBySession() },
-        }),
+          ...persistence === undefined ? {} : {
+            spentBySession: persistence.spentBySession(),
+            primaryBySession: persistence.primary.all(),
+            detectionUsage: (id: string) => persistence.reports.detectionUsage(id),
+          },
+        }).map(row => ({
+          ...row,
+          automatic: persistence?.live.automaticStatus(row.sessionId),
+          counts: persistence?.reports.counts(row.sessionId),
+        })),
       }
     }
     scope.effect(() => server.register({

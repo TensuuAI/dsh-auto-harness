@@ -137,7 +137,7 @@ export interface StatusStoreOptions {
 }
 
 /**
- * Recent checks for the settings page. A path reloads the last 32 sanitized
+ * Recent checks for the settings page. A path reloads each session's last 32 sanitized
  * notes on startup and writes them back after each check. Notes keep ticks,
  * probe verdicts, and the rule matrix. They do not keep prompts or replies.
  */
@@ -157,7 +157,14 @@ export class StatusBoard {
     const stored = sanitizeNote(note)
     if (stored === undefined) return
     this.notes.push(stored)
-    if (this.notes.length > HISTORY_LIMIT) this.notes.splice(0, this.notes.length - HISTORY_LIMIT)
+    let seen = 0
+    for (let index = this.notes.length - 1; index >= 0; index--) {
+      if (this.notes[index]?.tick.sessionId !== stored.tick.sessionId) continue
+      if (++seen > HISTORY_LIMIT) {
+        this.notes.splice(index, 1)
+        break
+      }
+    }
     this.save()
   }
 
@@ -219,10 +226,15 @@ function loadNotes(path: string): StatusNote[] {
     if (typeof parsed !== 'object' || parsed === null) return []
     const body = parsed as { v?: unknown, notes?: unknown }
     if (body.v !== STATUS_VERSION || !Array.isArray(body.notes)) return []
-    return body.notes.flatMap((item) => {
+    const counts = new Map<string, number>()
+    return body.notes.reverse().flatMap((item) => {
       const note = noteFrom(item)
-      return note === undefined ? [] : [note]
-    }).slice(-HISTORY_LIMIT)
+      if (note === undefined) return []
+      const id = note.tick.sessionId ?? ''
+      const count = (counts.get(id) ?? 0) + 1
+      counts.set(id, count)
+      return count <= HISTORY_LIMIT ? [note] : []
+    }).reverse()
   } catch {
     return []
   }

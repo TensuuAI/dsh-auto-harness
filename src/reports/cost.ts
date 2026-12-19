@@ -33,7 +33,6 @@ export function metricsFrom(input: {
   branch: readonly (TurnUsage | undefined)[]
   inspector: readonly (TurnUsage | undefined)[]
   latencyMs: number
-  /** Bytes already sent. The uncached-token share uses this divided by 4. */
   prefixBytes?: number
   branchPrice?: ModelPrice
   inspectorPrice?: ModelPrice
@@ -44,20 +43,16 @@ export function metricsFrom(input: {
   const prompt = branch.inputTokens + branch.cacheReadTokens + branch.cacheWriteTokens
   const extraTokens = all.inputTokens + all.cacheWriteTokens + all.outputTokens
   const priced = priceUsage(branch, input.branchPrice, inspector, input.inspectorPrice)
-  const prefixTokens = input.prefixBytes === undefined ? undefined : Math.max(1, Math.round(input.prefixBytes / 4))
   const inputRate = priced.inputUsdPerToken
-  const estimatedCostRatio = priced.usd === undefined || prefixTokens === undefined || inputRate === undefined || !(inputRate > 0)
-    ? null
-    : priced.usd / (prefixTokens * inputRate)
   return {
     branchCacheHitRate: prompt > 0 ? branch.cacheReadTokens / prompt : null,
     inputTokens: all.inputTokens,
     cacheReadTokens: all.cacheReadTokens,
     outputTokens: all.outputTokens,
     extraTokens,
-    extraUncachedTokenRatio: prefixTokens === undefined ? null : extraTokens / prefixTokens,
+    extraUncachedTokenRatio: null,
     estimatedCostUsd: priced.usd ?? null,
-    estimatedCostRatio,
+    estimatedCostRatio: null,
     pricingSource: priced.source,
     ...priced.route === undefined ? {} : { pricingRoute: priced.route },
     ...inputRate === undefined ? {} : { pricingInputUsdPerToken: inputRate },
@@ -93,25 +88,56 @@ export function priceFromModelInfo(info: unknown, route?: { provider: string, mo
   return { source: 'unknown', ...label === undefined ? {} : { route: label } }
 }
 
-/** Extra check tokens divided by the conversation length. The length is `prefixBytes / 4`. */
-export function extraCostRatio(spentExtraTokens: number, prefixBytes: number): number {
-  const prefixTokens = Math.max(1, Math.round(prefixBytes / 4))
-  return spentExtraTokens / prefixTokens
+export interface PrimaryUsage {
+  uncachedTokens: number
+  totalTokens: number
+  estimatedCostUsd: number | null
+  complete: boolean
 }
 
-export function overCostCap(spentExtraTokens: number, prefixBytes: number, cap: number): boolean {
-  if (!(cap > 0)) return false
-  return extraCostRatio(spentExtraTokens, prefixBytes) >= cap
+export interface DetectionUsage {
+  extraTokens: number
+  totalTokens: number | null
+  estimatedCostUsd: number | null
+  complete: boolean
+}
+
+function share(extra: number | null, primary: number | null | undefined): number | null {
+  if (extra === null || !Number.isFinite(extra) || extra < 0) return null
+  if (primary == null || !Number.isFinite(primary) || primary <= 0) return null
+  return extra / primary
+}
+
+export function usageRatios(primary: PrimaryUsage | undefined, detection: DetectionUsage) {
+  const complete = primary?.complete && detection.complete
+  return {
+    extraTotalTokenRatio: complete ? share(detection.totalTokens, primary.totalTokens) : null,
+    estimatedExtraCostRatio: complete ? share(detection.estimatedCostUsd, primary.estimatedCostUsd) : null,
+  }
+}
+
+type BudgetState = 'unknown' | 'available' | 'reached' | 'disabled'
+
+export function budgetStatus(primary: PrimaryUsage | undefined, detection: DetectionUsage, limit: number) {
+  const cap = clampCap(limit)
+  const ratio = primary?.complete && detection.complete ? share(detection.extraTokens, primary.uncachedTokens) : null
+  const state: BudgetState = cap === 0 ? 'disabled' : ratio === null ? 'unknown' : ratio >= cap ? 'reached' : 'available'
+  return { state, ratio, cap }
+}
+
+export function overCostCap(spentExtraTokens: number, uncachedTokens: number, cap: number): boolean {
+  const ratio = share(spentExtraTokens, uncachedTokens)
+  return cap > 0 && ratio !== null && ratio >= cap
 }
 
 export interface SessionCostStatus {
   sessionId: string
-  /** True when extra non-cached check tokens are at or above the cap for the latest prefix. */
+  budgetState: BudgetState
+  primaryTotalTokens: number | null
+  primaryUncachedTokens: number | null
+  detectionTotalTokens: number | null
+  extraTotalTokenRatio: number | null
   costCapReached: boolean
-  /**
-   * Spent extra non-cached tokens divided by the latest conversation length.
-   * This is the cap ratio. It is not a dollar share. Null when that length is unknown.
-   */
   extraCostRatio: number | null
   /** Same number as `extraCostRatio`, named as a token share. */
   extraUncachedTokenRatio: number | null
@@ -119,7 +145,6 @@ export interface SessionCostStatus {
   cacheHitRate: number | null
   /** Sum of estimated extra dollars. Null when any saved report has no price. */
   estimatedExtraCostUsd: number | null
-  /** That sum divided by the input price of the current conversation length. Null when either side is unknown. */
   estimatedExtraCostRatio: number | null
   /** Price source of the latest report. Null when no report recorded one. */
   pricingSource: PricingSource | null
@@ -156,9 +181,11 @@ export function sessionCostStatuses(input: {
   ticks: readonly CostTick[]
   /** Totals that remain after reports leave the saved list. A listed session uses this instead of summing reports. */
   spentBySession?: Readonly<Record<string, number>>
+  primaryBySession?: ReadonlyMap<string, PrimaryUsage>
+  detectionUsage?: (id: string) => DetectionUsage
 }): SessionCostStatus[] {
   const cap = clampCap(input.cap)
-  const ids = new Set<string>()
+  const ids = new Set(input.primaryBySession?.keys())
   for (const report of input.reports) {
     if (report.sessionId.length > 0) ids.add(report.sessionId)
   }
@@ -172,11 +199,10 @@ export function sessionCostStatuses(input: {
   }
   const rows: SessionCostStatus[] = []
   for (const sessionId of [...ids].sort()) {
-    let spent = 0
     let contextTokens: number | undefined
     let cacheHitRate: number | null = null
     let pricingSource: PricingSource | null = null
-    let inputRate: number | undefined
+    let reportedTokens = 0
     let estimatedUsd = 0
     let estimateKnown = true
     let sawReport = false
@@ -187,7 +213,7 @@ export function sessionCostStatuses(input: {
       if (report.sessionId !== sessionId) continue
       sawReport = true
       const extra = report.metrics?.extraTokens
-      if (listed === undefined && typeof extra === 'number' && Number.isFinite(extra) && extra > 0) spent += extra
+      if (typeof extra === 'number' && Number.isFinite(extra) && extra > 0) reportedTokens += extra
       if (typeof report.contextTokens === 'number' && Number.isFinite(report.contextTokens) && report.contextTokens > 0) {
         contextTokens = report.contextTokens
       }
@@ -197,13 +223,11 @@ export function sessionCostStatuses(input: {
       if (source === 'model-info' || source === 'published-fallback' || source === 'mixed' || source === 'unknown') {
         pricingSource = source
       }
-      const rate = report.metrics?.pricingInputUsdPerToken
-      if (typeof rate === 'number' && Number.isFinite(rate) && rate > 0) inputRate = rate
       const usd = report.metrics?.estimatedCostUsd
       if (typeof usd === 'number' && Number.isFinite(usd) && usd >= 0) estimatedUsd += usd
       else estimateKnown = false
     }
-    if (typeof listed === 'number' && Number.isFinite(listed) && listed >= 0) spent = listed
+    const spent = listed ?? reportedTokens
     let prefixBytes: number | null = null
     for (let index = input.ticks.length - 1; index >= 0; index -= 1) {
       const tick = input.ticks[index]
@@ -214,23 +238,29 @@ export function sessionCostStatuses(input: {
       }
     }
     if (prefixBytes === null && contextTokens !== undefined) prefixBytes = Math.round(contextTokens * 4)
-    const ratio = prefixBytes === null ? null : extraCostRatio(spent, prefixBytes)
-    const prefixTokens = prefixBytes === null ? undefined : Math.max(1, Math.round(prefixBytes / 4))
-    const estimatedExtraCostUsd = !sawReport || !estimateKnown ? null : estimatedUsd
-    const estimatedExtraCostRatio = estimatedExtraCostUsd === null || prefixTokens === undefined || inputRate === undefined
-      ? null
-      : estimatedExtraCostUsd / (prefixTokens * inputRate)
+    const primary = input.primaryBySession?.get(sessionId)
+    const detection = input.detectionUsage?.(sessionId) ?? {
+      extraTokens: spent,
+      totalTokens: null,
+      complete: true,
+      estimatedCostUsd: sawReport && estimateKnown && reportedTokens === spent ? estimatedUsd : null,
+    }
+    const { state, ratio } = budgetStatus(primary, detection, cap)
     rows.push({
       sessionId,
-      costCapReached: prefixBytes !== null && overCostCap(spent, prefixBytes, cap),
+      budgetState: state,
+      primaryTotalTokens: primary?.complete ? primary.totalTokens : null,
+      primaryUncachedTokens: primary?.complete ? primary.uncachedTokens : null,
+      detectionTotalTokens: detection.complete ? detection.totalTokens : null,
+      costCapReached: state === 'reached',
       extraCostRatio: ratio,
       extraUncachedTokenRatio: ratio,
       cacheHitRate,
-      estimatedExtraCostUsd,
-      estimatedExtraCostRatio,
+      estimatedExtraCostUsd: detection.complete ? detection.estimatedCostUsd : null,
+      ...usageRatios(primary, detection),
       pricingSource,
       extraCostCap: cap,
-      spentExtraTokens: spent,
+      spentExtraTokens: detection.extraTokens,
       prefixBytes,
     })
   }

@@ -64,18 +64,28 @@ export function crossedSizeNode(
   contextWindow: number | undefined,
   fired: readonly string[],
 ): string | undefined {
-  const tokens = prefixBytes / 4
+  return evaluateNodes(prefixBytes / 4, configured, contextWindow, fired, 0).candidate
+}
+
+export function evaluateNodes(
+  tokens: number,
+  configured: string,
+  contextWindow: number | undefined,
+  fired: readonly string[],
+  baseline: number,
+) {
   const nodes = resolveSizeNodes(configured, contextWindow)
-  let ceiling = -1
+  let ceiling = baseline
   for (const node of nodes) {
     if (fired.includes(node.label) && node.tokens > ceiling) ceiling = node.tokens
   }
-  let chosen: ResolvedSizeNode | undefined
-  for (const node of nodes) {
-    if (node.tokens <= ceiling || tokens < node.tokens || fired.includes(node.label)) continue
-    if (chosen === undefined || node.tokens > chosen.tokens) chosen = node
-  }
-  return chosen?.label
+  const reached = nodes.filter(node => node.tokens <= tokens).at(-1)
+  const candidate = reached && reached.tokens > ceiling ? reached.label : undefined
+  const next = nodes.find(node => node.tokens > Math.max(tokens, ceiling))?.label ?? null
+  const reason = reached === undefined ? 'below-threshold'
+    : fired.includes(reached.label) ? 'already-fired'
+    : reached.tokens <= baseline ? 'covered-by-compaction' : 'covered-by-higher-node'
+  return { candidate, next, reason } as const
 }
 
 function resolveSizePart(part: string, limit: number): ResolvedSizeNode | undefined {

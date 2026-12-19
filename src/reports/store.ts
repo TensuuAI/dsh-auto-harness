@@ -1,21 +1,25 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { sanitizeDetectionReports } from './sanitize.ts'
+import type { DetectionUsage } from './cost.ts'
 import type { DetectionExperiment, DetectionQa, DetectionReport, PricingSource } from './types.ts'
 import { redactText } from './redact.ts'
 
-const STORE_VERSION = 1
+const STORE_VERSION = 2
 const HISTORY_LIMIT = 32
 
 interface FiredRow {
   sessionId: string
   nodes: string[]
   compaction: number | null
+  baseline: number
+  pending?: boolean
+  initialize?: boolean
 }
 
-interface SpendRow {
+interface SpendRow extends DetectionUsage {
   sessionId: string
-  extraTokens: number
+  counts: { manual: number, compaction: number, size: number }
 }
 
 interface StoreFile {
@@ -23,6 +27,7 @@ interface StoreFile {
   reports: DetectionReport[]
   fired: FiredRow[]
   spent: SpendRow[]
+  issued: number
 }
 
 /**
@@ -65,11 +70,23 @@ export class ReportStore {
     return number
   }
 
-  append(report: DetectionReport): void {
+  append(report: DetectionReport, complete = true): void {
     const stored = redactReport(report)
+    const { sessionId, triggerNode, compactionCount } = stored
     this.reports.push(stored)
-    this.addSpent(stored.sessionId, stored.metrics.extraTokens)
-    if (this.reports.length > HISTORY_LIMIT) this.reports.splice(0, this.reports.length - HISTORY_LIMIT)
+    this.issued = Math.max(this.issued, Number(stored.reportNumber.replace('#', '')) || 0)
+    const spent = this.recordUsage(sessionId, stored.metrics, complete)
+    spent.counts[triggerNode === 'manual' || triggerNode === 'compaction' ? triggerNode : 'size']++
+    if (triggerNode !== 'manual') {
+      const row = this.ensure(sessionId)
+      if (row.compaction === null) row.compaction = compactionCount
+      if (row.compaction === compactionCount) {
+        if (triggerNode === 'compaction') row.pending = false
+        else if (!row.nodes.includes(triggerNode)) row.nodes.push(triggerNode)
+      }
+    }
+    const history = this.reports.filter(item => item.sessionId === sessionId)
+    if (history.length > HISTORY_LIMIT) this.reports.splice(this.reports.indexOf(history[0]!), 1)
     this.save()
   }
 
@@ -97,11 +114,24 @@ export class ReportStore {
     this.save()
   }
 
-  /**
-   * First sight of a session records the compaction count and does not fire.
-   * A later increase says a check should run, and does not store that count.
-   * {@link commitCompaction} stores it after the check succeeds.
-   */
+  observeCycle(sessionId: string, count: number, tokens: number, detect: boolean) {
+    const row = this.ensure(sessionId)
+    if (row.compaction !== null && count < row.compaction) return undefined
+    if (row.compaction !== count || row.initialize) {
+      const advanced = row.compaction !== null && row.compaction < count
+      if (advanced) row.nodes = []
+      row.baseline = advanced || row.initialize ? tokens : 0
+      row.pending = advanced && detect
+      row.compaction = count
+      delete row.initialize
+      this.save()
+    } else if (row.pending && !detect) {
+      row.pending = false
+      this.save()
+    }
+    return { baseline: row.baseline, pending: row.pending === true, nodes: [...row.nodes] }
+  }
+
   compactionEdge(sessionId: string, summaryCount: number): boolean {
     const row = this.ensure(sessionId)
     if (row.compaction === null) {
@@ -109,19 +139,38 @@ export class ReportStore {
       this.save()
       return false
     }
-    return summaryCount > row.compaction
+    return summaryCount > row.compaction || (summaryCount === row.compaction && row.pending === true)
   }
 
   /** Remember a compaction count only after the check for it has been saved. */
   commitCompaction(sessionId: string, summaryCount: number): void {
     const row = this.ensure(sessionId)
-    if (row.compaction !== null && summaryCount <= row.compaction) return
+    if (row.compaction !== null && summaryCount < row.compaction) return
+    if (row.compaction !== summaryCount) {
+      row.nodes = []
+      row.baseline = 0
+    }
+    row.pending = false
     row.compaction = summaryCount
     this.save()
   }
 
   spentExtraTokens(sessionId: string): number {
     return this.spent.find((row) => row.sessionId === sessionId)?.extraTokens ?? 0
+  }
+
+  detectionUsage(sessionId: string): DetectionUsage {
+    const { extraTokens, totalTokens, estimatedCostUsd, complete } = this.spent.find(row => row.sessionId === sessionId) ?? emptySpend(sessionId)
+    return { extraTokens, totalTokens, estimatedCostUsd, complete }
+  }
+
+  counts(sessionId: string): SpendRow['counts'] {
+    return { ...(this.spent.find(row => row.sessionId === sessionId) ?? emptySpend(sessionId)).counts }
+  }
+
+  recordFailure(sessionId: string, metrics: DetectionReport['metrics'], complete: boolean): void {
+    this.recordUsage(sessionId, metrics, complete)
+    this.save()
   }
 
   /** Session totals that stay after reports are trimmed or deleted. */
@@ -138,7 +187,7 @@ export class ReportStore {
   private ensure(sessionId: string): FiredRow {
     const found = this.row(sessionId)
     if (found !== undefined) return found
-    const created = { sessionId, nodes: [], compaction: null }
+    const created = { sessionId, nodes: [], compaction: null, baseline: 0 }
     this.fired.push(created)
     return created
   }
@@ -152,11 +201,12 @@ export class ReportStore {
     return max
   }
 
-  private addSpent(sessionId: string, extraTokens: number): void {
-    if (sessionId.length === 0 || !Number.isFinite(extraTokens) || extraTokens <= 0) return
-    const found = this.spent.find((row) => row.sessionId === sessionId)
-    if (found === undefined) this.spent.push({ sessionId, extraTokens })
-    else found.extraTokens += extraTokens
+  private recordUsage(sessionId: string, metrics: DetectionReport['metrics'], complete: boolean): SpendRow {
+    const found = this.spent.find(row => row.sessionId === sessionId)
+    const row = found ?? emptySpend(sessionId)
+    Object.assign(row, withDetection(row, metrics, complete))
+    if (!found) this.spent.push(row)
+    return row
   }
 
   private load(path: string): void {
@@ -181,12 +231,11 @@ export class ReportStore {
       this.keepUnreadable()
       return
     }
-    const sanitized = sanitizeDetectionReports(file.reports)
-    this.reports = sanitized.reports
+    this.reports = file.reports
+    this.issued = file.issued
     this.fired = file.fired
     this.spent = file.spent
-    // Persist scrubbed ratios/context once so history and exports stay clean.
-    if (sanitized.changed) this.save()
+    if (file.v === 1) this.save()
   }
 
   private keepUnreadable(): void {
@@ -203,7 +252,7 @@ export class ReportStore {
       const directory = dirname(this.path)
       mkdirSync(directory, { recursive: true })
       const temporary = `${this.path}.${String(process.pid)}.tmp`
-      const body: StoreFile = { v: STORE_VERSION, reports: this.reports, fired: this.fired, spent: this.spent }
+      const body: StoreFile = { v: STORE_VERSION, issued: this.issued, reports: this.reports, fired: this.fired, spent: this.spent }
       writeFileSync(temporary, `${JSON.stringify(body)}\n`, { mode: 0o600 })
       renameSync(temporary, this.path)
       chmodSync(this.path, 0o600)
@@ -239,18 +288,44 @@ function redactReport(report: DetectionReport): DetectionReport {
 
 function fileFrom(value: unknown): StoreFile | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const body = value as { v?: unknown, reports?: unknown, fired?: unknown, spent?: unknown }
-  if (body.v !== STORE_VERSION || !Array.isArray(body.reports)) return undefined
-  const reports = body.reports.flatMap((item) => {
+  const body = value as { v?: unknown, reports?: unknown, fired?: unknown, spent?: unknown, issued?: unknown }
+  if ((body.v !== STORE_VERSION && body.v !== 1) || !Array.isArray(body.reports)) return undefined
+  const history = body.reports.flatMap((item) => {
     const report = reportFrom(item)
     return report === undefined ? [] : [report]
-  }).slice(-HISTORY_LIMIT)
+  })
+  const reports = body.v === 1 ? sanitizeDetectionReports(history).reports : history
   const fired = Array.isArray(body.fired) ? body.fired.flatMap((item) => {
     const row = firedFrom(item)
     return row === undefined ? [] : [row]
-  }).slice(-HISTORY_LIMIT) : []
-  const spent = spentFrom(body, reports)
-  return { v: STORE_VERSION, reports, fired, spent }
+  }) : []
+  const spent = spentFrom(body.spent, reports, body.v === 1)
+  const issued = reports.reduce((n, report) => Math.max(n, whole(Number(report.reportNumber.slice(1)))), whole(body.issued))
+  if (body.v === 1) {
+    for (const report of reports) {
+      report.metrics.extraUncachedTokenRatio = null
+      report.metrics.estimatedCostRatio = null
+    }
+    for (const { sessionId } of spent) {
+      if (!fired.some(row => row.sessionId === sessionId)) fired.push({ sessionId, compaction: null, nodes: [], baseline: 0 })
+    }
+    for (const row of fired) {
+      const usage = spent.find(item => item.sessionId === row.sessionId)
+      if (usage) usage.counts.size = Math.max(usage.counts.size, new Set(row.nodes).size)
+      const current = reports.filter(report => report.sessionId === row.sessionId && report.compactionCount === row.compaction)
+      if (row.compaction !== 0) row.nodes = row.nodes.filter(node => current.some(report => report.triggerNode === node))
+      const baseline = current.find(report => report.triggerNode === 'compaction')?.contextTokens
+      if (baseline !== undefined) row.baseline = baseline
+      else if (row.compaction !== 0) row.initialize = true
+    }
+  }
+  const retained = new Map<string, number>()
+  const bounded = reports.reverse().filter(({ sessionId }) => {
+    const count = retained.get(sessionId) ?? 0
+    retained.set(sessionId, count + 1)
+    return count < HISTORY_LIMIT
+  }).reverse()
+  return { v: body.v, reports: bounded, fired, spent, issued }
 }
 
 function reportFrom(value: unknown): DetectionReport | undefined {
@@ -454,36 +529,57 @@ function pricingSourceFrom(value: unknown): PricingSource | undefined {
   return undefined
 }
 
-function spentFrom(body: { spent?: unknown }, reports: readonly DetectionReport[]): SpendRow[] {
-  if (Array.isArray(body.spent)) {
-    const rows: SpendRow[] = []
-    for (const item of body.spent) {
-      if (typeof item !== 'object' || item === null) continue
-      const row = item as { sessionId?: unknown, extraTokens?: unknown }
-      if (typeof row.sessionId !== 'string' || row.sessionId.length === 0) continue
-      if (typeof row.extraTokens !== 'number' || !Number.isFinite(row.extraTokens) || row.extraTokens < 0) continue
-      const found = rows.find((entry) => entry.sessionId === row.sessionId)
-      if (found === undefined) rows.push({ sessionId: row.sessionId, extraTokens: row.extraTokens })
-      else found.extraTokens += row.extraTokens
-    }
-    return rows
+function whole(value: unknown): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0
+}
+
+function emptySpend(sessionId: string): SpendRow {
+  return { sessionId, extraTokens: 0, totalTokens: 0, estimatedCostUsd: 0, complete: true, counts: { manual: 0, compaction: 0, size: 0 } }
+}
+
+export function withDetection(before: DetectionUsage, metrics: DetectionReport['metrics'], complete: boolean): DetectionUsage {
+  return {
+    extraTokens: before.extraTokens + whole(metrics.extraTokens),
+    totalTokens: !complete || before.totalTokens === null ? null : before.totalTokens + whole(metrics.extraTokens) + whole(metrics.cacheReadTokens),
+    estimatedCostUsd: !complete || before.estimatedCostUsd === null || metrics.estimatedCostUsd === null ? null : before.estimatedCostUsd + metrics.estimatedCostUsd,
+    complete: before.complete && complete,
   }
-  const seeded: SpendRow[] = []
+}
+
+function spentFrom(value: unknown, reports: readonly DetectionReport[], legacy: boolean): SpendRow[] {
+  const rows = new Map<string, SpendRow>()
   for (const report of reports) {
-    const extra = report.metrics.extraTokens
-    if (!Number.isFinite(extra) || extra <= 0) continue
-    const found = seeded.find((entry) => entry.sessionId === report.sessionId)
-    if (found === undefined) seeded.push({ sessionId: report.sessionId, extraTokens: extra })
-    else found.extraTokens += extra
+    const { sessionId, triggerNode } = report
+    const row = rows.get(sessionId) ?? emptySpend(sessionId)
+    Object.assign(row, withDetection(row, report.metrics, true))
+    row.counts[triggerNode === 'manual' || triggerNode === 'compaction' ? triggerNode : 'size']++
+    rows.set(sessionId, row)
   }
-  return seeded
+  for (const item of Array.isArray(value) ? value : []) {
+    if (typeof item !== 'object' || item === null) continue
+    const entry = item as Partial<SpendRow>
+    if (!entry.sessionId || typeof entry.sessionId !== 'string' || whole(entry.extraTokens) !== entry.extraTokens) continue
+    const row = rows.get(entry.sessionId) ?? emptySpend(entry.sessionId)
+    if (!legacy) {
+      row.totalTokens = whole(entry.totalTokens) === entry.totalTokens ? entry.totalTokens : null
+      row.estimatedCostUsd = optionalMetric(entry.estimatedCostUsd) ?? null
+      row.complete = entry.complete === true
+      row.counts = { manual: whole(entry.counts?.manual), compaction: whole(entry.counts?.compaction), size: whole(entry.counts?.size) }
+    } else if (entry.extraTokens !== row.extraTokens) {
+      row.totalTokens = null
+      row.estimatedCostUsd = null
+    }
+    row.extraTokens = entry.extraTokens
+    rows.set(entry.sessionId, row)
+  }
+  return [...rows.values()]
 }
 
 function firedFrom(value: unknown): FiredRow | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const row = value as { sessionId?: unknown, nodes?: unknown, compaction?: unknown }
+  const row = value as Partial<FiredRow>
   if (typeof row.sessionId !== 'string' || !Array.isArray(row.nodes)) return undefined
-  const nodes = row.nodes.filter((item): item is string => typeof item === 'string').slice(0, 16)
-  const compaction = typeof row.compaction === 'number' ? row.compaction : null
-  return { sessionId: row.sessionId, nodes, compaction }
+  const nodes = row.nodes.filter((item): item is string => typeof item === 'string')
+  const compaction = whole(row.compaction) === row.compaction ? row.compaction : null
+  return { sessionId: row.sessionId, nodes, compaction, baseline: whole(row.baseline), pending: row.pending === true, initialize: row.initialize === true }
 }

@@ -141,7 +141,9 @@ describe('legacy report sanitization', () => {
     assert.equal(listed[0]?.metrics.extraUncachedTokenRatio, null)
     assert.equal(listed[0]?.metrics.estimatedCostRatio, null)
     assert.equal(listed[0]?.contextTokens, undefined)
-    assert.equal(listed[1]?.metrics.extraUncachedTokenRatio, 0.117)
+    assert.equal(listed[1]?.metrics.extraUncachedTokenRatio, null)
+    assert.equal(listed[1]?.metrics.estimatedCostRatio, null)
+    assert.equal(listed[1]?.metrics.estimatedCostUsd, 0.000313)
     assert.equal(listed[1]?.contextTokens, 11_666)
     assert.equal(store.spentExtraTokens('session-a'), 2837)
     const saved = JSON.parse(readFileSync(path, 'utf8')) as { reports: { metrics: { extraUncachedTokenRatio: unknown }, contextTokens?: number }[] }

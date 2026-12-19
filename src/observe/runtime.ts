@@ -36,7 +36,7 @@ export interface HarnessRuntimeOptions {
   tracePath?: string
   status?: StatusBoard
   /** Fired after a live turn is recorded. Replay does not call it. */
-  onTurnComplete?: (snapshot: InferenceSnapshot, manual: boolean) => void
+  onTurnComplete?: (snapshot: InferenceSnapshot, manual: boolean, usage?: TurnUsage) => void | Promise<void>
 }
 
 /**
@@ -268,7 +268,7 @@ export class HarnessRuntime {
     this.note(snapshot, decided.decision, action.decision, evidence.commands.length, report, semantic, usage)
     this.trace(decided.decision, action.decision, snapshot, evidence.commands.length, semantic)
     this.injectedRuleId = null
-    if (!replaying && this.options.onTurnComplete !== undefined) this.options.onTurnComplete(snapshot, manual)
+    if (!replaying) await this.options.onTurnComplete?.(snapshot, manual, usage)
   }
 
   private async semantic(

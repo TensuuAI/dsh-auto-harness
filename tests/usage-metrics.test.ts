@@ -56,7 +56,7 @@ describe('separate usage, cache, and estimated cost', () => {
       branchPrice: custom,
     })
     assert.equal(unknown.extraTokens, 1_000_000)
-    assert.equal(unknown.extraUncachedTokenRatio, 1)
+    assert.equal(unknown.extraUncachedTokenRatio, null)
     assert.equal(unknown.branchCacheHitRate, 0)
     assert.equal(unknown.estimatedCostUsd, null)
     assert.equal(unknown.estimatedCostRatio, null)
@@ -70,11 +70,11 @@ describe('separate usage, cache, and estimated cost', () => {
       branchPrice: listed,
     })
     assert.equal(priced.extraTokens, 0)
-    assert.equal(priced.extraUncachedTokenRatio, 0)
+    assert.equal(priced.extraUncachedTokenRatio, null)
     assert.equal(priced.branchCacheHitRate, 1)
     assert.equal(priced.estimatedCostUsd, 0.2)
     assert.equal(priced.pricingSource, 'model-info')
-    assert.equal(priced.estimatedCostRatio, 0.2 / (1_000_000 * (2 / 1_000_000)))
+    assert.equal(priced.estimatedCostRatio, null)
 
     const fallback = metricsFrom({
       branch: [usage],
@@ -90,6 +90,7 @@ describe('separate usage, cache, and estimated cost', () => {
 
   it('puts the three figures on a session row without changing the cap', () => {
     const rows = sessionCostStatuses({
+      primaryBySession: new Map([['session-a', { uncachedTokens: 2_000, totalTokens: 20_000, complete: true, estimatedCostUsd: null }]]),
       cap: 0.05,
       reports: [{
         sessionId: 'session-a',
@@ -111,6 +112,7 @@ describe('separate usage, cache, and estimated cost', () => {
     assert.equal(rows[0]?.pricingSource, 'unknown')
 
     const priced = sessionCostStatuses({
+      primaryBySession: new Map([['session-b', { uncachedTokens: 1_000, totalTokens: 10_000, complete: true, estimatedCostUsd: 0.5 }]]),
       cap: 0.05,
       reports: [
         {
@@ -138,7 +140,7 @@ describe('separate usage, cache, and estimated cost', () => {
     })
     assert.equal(priced[0]?.cacheHitRate, 0.8)
     assert.equal(priced[0]?.estimatedExtraCostUsd, 0.03)
-    assert.equal(priced[0]?.estimatedExtraCostRatio, 0.03 / (1_000 * 0.000002))
+    assert.equal(priced[0]?.estimatedExtraCostRatio, 0.03 / 0.5)
     assert.equal(priced[0]?.costCapReached, false)
   })
 
@@ -179,7 +181,7 @@ describe('separate usage, cache, and estimated cost', () => {
     assert.equal(report.metrics.pricingSource, 'model-info')
     assert.equal(report.metrics.branchCacheHitRate, 30 / 40)
     assert.equal(report.metrics.extraTokens, 12)
-    assert.equal(typeof report.metrics.extraUncachedTokenRatio, 'number')
+    assert.equal(report.metrics.extraUncachedTokenRatio, null)
     assert.equal(typeof report.metrics.estimatedCostUsd, 'number')
     assert.equal((report.metrics.estimatedCostUsd ?? 0) > 0, true)
     const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')

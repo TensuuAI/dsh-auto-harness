@@ -6,6 +6,7 @@ import { overCostCap, sessionCostStatuses } from '../src/reports/cost.ts'
 describe('session extra-cost cap status', () => {
   it('marks a session when extra tokens reach the cap and keeps the ratio', () => {
     const under = sessionCostStatuses({
+      primaryBySession: new Map([['session-a', { uncachedTokens: 1_000, totalTokens: 50_000, complete: true, estimatedCostUsd: null }]]),
       cap: 0.05,
       reports: [{ sessionId: 'session-a', metrics: { extraTokens: 10 } }],
       ticks: [{ sessionId: 'session-a', prefixBytes: 4_000 }],
@@ -18,6 +19,7 @@ describe('session extra-cost cap status', () => {
     assert.equal(under[0]?.prefixBytes, 4_000)
 
     const reached = sessionCostStatuses({
+      primaryBySession: new Map([['session-a', { uncachedTokens: 2_000, totalTokens: 50_000, complete: true, estimatedCostUsd: null }]]),
       cap: 0.05,
       reports: [
         { sessionId: 'session-a', metrics: { extraTokens: 40 }, contextTokens: 10 },
@@ -32,9 +34,10 @@ describe('session extra-cost cap status', () => {
     assert.equal(reached[0]?.prefixBytes, 8_000)
     assert.equal(reached[0]?.extraCostRatio, 100 / 2_000)
     assert.equal(reached[0]?.costCapReached, true)
-    assert.equal(overCostCap(100, 8_000, 0.05), true)
+    assert.equal(overCostCap(100, 2_000, 0.05), true)
 
     const exact = sessionCostStatuses({
+      primaryBySession: new Map([['session-b', { uncachedTokens: 1_000, totalTokens: 50_000, complete: true, estimatedCostUsd: null }]]),
       cap: 0.05,
       reports: [{ sessionId: 'session-b', metrics: { extraTokens: 50 } }],
       ticks: [{ sessionId: 'session-b', prefixBytes: 4_000 }],
@@ -67,7 +70,8 @@ describe('session extra-cost cap status', () => {
       ticks: [],
     })
     assert.equal(fromReport[0]?.prefixBytes, 2_000)
-    assert.equal(fromReport[0]?.costCapReached, true)
+    assert.equal(fromReport[0]?.costCapReached, false)
+    assert.equal(fromReport[0]?.budgetState, 'unknown')
 
     const rows = sessionCostStatuses({
       cap: undefined,

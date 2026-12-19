@@ -75,8 +75,8 @@ export function snapshotFromStoredContext(input: {
  * Conversation length in tokens for a stored manual check.
  *
  * Prefer, in order:
- * 1. Observed prefix bytes from this process (`prefixBytesHint / 4`)
- * 2. The latest assistant usage prompt total (`input + cacheRead + cacheWrite`)
+ * 1. The latest assistant usage prompt total in this cycle
+ * 2. Observed prefix bytes before any compaction
  * 3. Reconstructed prefix material from the post-compaction log (`prefixBytes / 4`)
  *
  * Never uses `JSON.stringify(events)` — that is the whole event log, not the
@@ -86,12 +86,12 @@ export function storedContextTokens(
   events: readonly StoredEvent[],
   prefixBytesHint?: number,
 ): number {
-  // A zero hint is "unknown", not a one-token conversation — fall through.
-  if (typeof prefixBytesHint === 'number' && Number.isFinite(prefixBytesHint) && prefixBytesHint > 0) {
-    return Math.max(1, Math.round(prefixBytesHint / 4))
-  }
   const fromUsage = promptTokensFromUsage(events)
   if (fromUsage !== undefined) return fromUsage
+  if (typeof prefixBytesHint === 'number' && Number.isFinite(prefixBytesHint) && prefixBytesHint > 0
+    && !events.some(event => event.type === 'compaction/summary' || event.type === 'session/end-seed')) {
+    return Math.max(1, Math.round(prefixBytesHint / 4))
+  }
   const material = promptMaterialFromStored(events)
   const draft = {
     snapshotId: 'stored-length',
@@ -130,9 +130,7 @@ export function latestPrefixBytes(
 }
 
 /**
- * Bytes used for ratios and `report.contextTokens`.
- * A positive `contextTokens` override (stored manual path) wins so metrics and
- * the displayed length share one denominator. Otherwise the snapshot prefix.
+ * Context measurement for report display, independent of the spending ledger.
  */
 export function conversationPrefixBytes(
   snapshot: { prefixBytes: number },
@@ -147,6 +145,7 @@ export function conversationPrefixBytes(
 function promptTokensFromUsage(events: readonly StoredEvent[]): number | undefined {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index]
+    if (event?.type === 'compaction/summary' || event?.type === 'session/end-seed') break
     if (event === undefined || event.type !== 'assistant/message') continue
     if (typeof event.data !== 'object' || event.data === null) continue
     const usage = (event.data as { usage?: unknown }).usage
