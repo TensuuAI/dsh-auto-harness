@@ -95,6 +95,12 @@ export interface DetectionReport {
   modelProvider?: string
   modelName?: string
   reasoningEffort?: string
+  /** Provider of the model the inspector agent actually used. Older rows may omit it. */
+  inspectorModelProvider?: string
+  /** Model of the inspector agent's actual call. Older rows may omit it. */
+  inspectorModelName?: string
+  /** Reasoning effort resolved on the inspector agent's actual call. Older rows may omit it. */
+  inspectorReasoningEffort?: string
   contextTokens?: number
   /** Inclusive main-log sequence frozen once when this check started. */
   checkpointSeq?: number

@@ -379,6 +379,15 @@ function linkFields(row: Partial<DetectionReport>): Partial<DetectionReport> {
   if (typeof row.modelProvider === 'string' && row.modelProvider.length > 0) extra.modelProvider = redactText(row.modelProvider, 80)
   if (typeof row.modelName === 'string' && row.modelName.length > 0) extra.modelName = redactText(row.modelName, 80)
   if (typeof row.reasoningEffort === 'string' && row.reasoningEffort.length > 0) extra.reasoningEffort = redactText(row.reasoningEffort, 40)
+  if (typeof row.inspectorModelProvider === 'string' && row.inspectorModelProvider.length > 0) {
+    extra.inspectorModelProvider = redactText(row.inspectorModelProvider, 80)
+  }
+  if (typeof row.inspectorModelName === 'string' && row.inspectorModelName.length > 0) {
+    extra.inspectorModelName = redactText(row.inspectorModelName, 80)
+  }
+  if (typeof row.inspectorReasoningEffort === 'string' && row.inspectorReasoningEffort.length > 0) {
+    extra.inspectorReasoningEffort = redactText(row.inspectorReasoningEffort, 40)
+  }
   if (typeof row.contextTokens === 'number' && Number.isFinite(row.contextTokens)) extra.contextTokens = row.contextTokens
   if (typeof row.checkpointSeq === 'number' && Number.isSafeInteger(row.checkpointSeq) && row.checkpointSeq >= 0) {
     extra.checkpointSeq = row.checkpointSeq

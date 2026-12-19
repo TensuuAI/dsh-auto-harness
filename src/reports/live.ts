@@ -26,7 +26,13 @@ interface AgentLike {
   followup(message: unknown): void
   whenIdle(): Promise<void>
   cancel(cause: { kind: 'hook', reason: string }): void
-  session?: { deriveMessages?: () => readonly { role?: string, content?: unknown }[] }
+  session?: {
+    deriveMessages?: () => readonly { role?: string, content?: unknown }[]
+    /** Last logged request envelope: the resolved call config after adapter defaults. */
+    requestHeader?: () => {
+      config?: { provider?: unknown, model?: unknown, reasoningEffort?: unknown }
+    } | undefined
+  }
 }
 
 interface AgentHandleLike {
@@ -403,6 +409,14 @@ export class LiveDetection {
     if (snapshot.model.reasoningEffort !== undefined && snapshot.model.reasoningEffort.length > 0) {
       report.reasoningEffort = snapshot.model.reasoningEffort
     }
+    const inspectorModel = resolvedInspectorModel(this.inspectors.get(attempt.inspectorId), {
+      provider: route.provider,
+      model: route.model,
+      reasoningEffort: settings.inspectorReasoningEffort,
+    })
+    report.inspectorModelProvider = inspectorModel.provider
+    report.inspectorModelName = inspectorModel.model
+    if (inspectorModel.reasoningEffort !== undefined) report.inspectorReasoningEffort = inspectorModel.reasoningEffort
     report.contextTokens = Math.max(0, Math.round(lengthBytes / 4))
     if (retention === 'research') {
       report.experiment = {
@@ -649,6 +663,26 @@ function lastAssistantText(agent: AgentLike): string {
     if (text.length > 0) return text
   }
   return ''
+}
+
+function resolvedInspectorModel(
+  agent: AgentLike | undefined,
+  requested: { provider: string, model: string, reasoningEffort: string },
+): { provider: string, model: string, reasoningEffort?: string } {
+  let config: { provider?: unknown, model?: unknown, reasoningEffort?: unknown } | undefined
+  try {
+    config = agent?.session?.requestHeader?.()?.config
+  } catch {
+    config = undefined
+  }
+  const provider = nonEmpty(config?.provider) ?? requested.provider
+  const model = nonEmpty(config?.model) ?? requested.model
+  const effort = config === undefined ? nonEmpty(requested.reasoningEffort) : nonEmpty(config.reasoningEffort)
+  return { provider, model, ...effort === undefined ? {} : { reasoningEffort: effort } }
+}
+
+function nonEmpty(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
 function blockText(content: unknown): string {
